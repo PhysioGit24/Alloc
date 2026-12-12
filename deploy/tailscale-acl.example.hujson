@@ -1,0 +1,13 @@
+// Example access rules for the Tailscale admin console (Access controls).
+// Only your two people can reach the dashboard port; nothing else on the server is opened to them by this rule.
+{
+  "tagOwners": { "tag:finance-server": ["autogroup:admin"] },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["you@example.com", "partner@example.com"],
+      "dst": ["tag:finance-server:8443"]
+    }
+    // Keep your existing rules for SSH and your other services below.
+  ]
+}

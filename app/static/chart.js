@@ -1,0 +1,31 @@
+// Reads a value off a line chart: hover, tap or drag shows the nearest day's amounts
+// under the chart. The chart itself is complete without this file.
+for (const box of document.querySelectorAll(".chart-box")) {
+  const points = JSON.parse(box.dataset.points);
+  const svg = box.querySelector("svg");
+  const cursor = svg.querySelector(".cursor");
+  const readout = box.querySelector(".chart-readout");
+  const resting = readout.textContent;
+
+  const show = (event) => {
+    const rect = svg.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * svg.viewBox.baseVal.width;
+    const near = points.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    cursor.setAttribute("x1", near.x);
+    cursor.setAttribute("x2", near.x);
+    box.classList.add("reading");
+    const values = near.values.length === 1
+      ? near.values[0].text
+      : near.values.map((v) => `${v.name} ${v.text}`).join(" · ");
+    readout.textContent = `${near.label}: ${values}`;
+  };
+  const rest = () => {
+    box.classList.remove("reading");
+    readout.textContent = resting;
+  };
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") rest(); // after a tap the amount stays readable
+  });
+}

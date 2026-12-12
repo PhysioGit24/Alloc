@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Decision log{% endblock %}
+{% block content %}
+<h1>Decision log</h1>
+{% if not entries %}<p>No approved months yet.</p>{% endif %}
+{% for e in entries %}
+<section class="card">
+  <h2><a href="/session/{{ e.session.month }}">{{ e.session.month }}</a></h2>
+  <p>Saved <strong>{{ e.session.savings_amount|money }}</strong> · approved by {{ e.approvers|join(' and ') }} on {{ e.session.approved_at[:10] }}</p>
+  <ul>{% for b, amt in e.allocations.items() %}<li>{{ BUCKETS[b] }}: {{ amt|money }}</li>{% endfor %}</ul>
+  {% if e.answers.large_expense %}<p><strong>Upcoming:</strong> {{ e.answers.large_expense }}</p>{% endif %}
+  {% if e.answers.expenses_changed %}<p><strong>Expenses:</strong> {{ e.answers.expenses_changed }}</p>{% endif %}
+  {% if e.answers.goal_changes %}<p><strong>Goals:</strong> {{ e.answers.goal_changes }}</p>{% endif %}
+  {% if e.session.notes %}<p><strong>Notes:</strong> {{ e.session.notes }}</p>{% endif %}
+  <p class="muted">{{ e.transfers|selectattr('done')|list|length }} of {{ e.transfers|length }} transfers done</p>
+</section>
+{% endfor %}
+{% endblock %}

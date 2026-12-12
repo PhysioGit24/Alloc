@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Calculator{% endblock %}
+{% block content %}
+<h1>Dynamic investment calculator</h1>
+<p class="muted">The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.</p>
+
+<form method="get" action="/calculator" class="card stack">
+  <h2>Try an amount</h2>
+  <label>Portfolio
+    <select name="portfolio">{% for k, l in CALC_PORTFOLIOS.items() %}<option value="{{ k }}" {% if k == chosen %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Amount to invest (₪, 0 to only rebalance) <input name="amount" inputmode="decimal" value="{{ amount_text }}"></label>
+  <button class="primary">Calculate</button>
+</form>
+
+{% if result %}
+<section class="card" id="result">
+  <h2>{{ CALC_PORTFOLIOS[result.portfolio] }}: {{ result.amount|money }}</h2>
+  {% with r=result %}{% include "_plan.html" %}{% endwith %}
+  {% for p in result.plans %}{% if p.lines %}
+  <form method="post" action="/accounts/record-plan">
+    <input type="hidden" name="group" value="{{ result.portfolio }}">
+    <input type="hidden" name="amount" value="{{ amount_text }}">
+    <input type="hidden" name="plan_index" value="{{ loop.index0 }}">
+    <button class="secondary block">Record {{ '“' ~ p.label ~ '”' if result.plans|length > 1 else 'these purchases' }} as done</button>
+  </form>
+  {% endif %}{% endfor %}
+</section>
+{% endif %}
+
+{% for key, label in CALC_PORTFOLIOS.items() %}
+{% set rows = drift[key] %}
+<section class="card" id="{{ key }}">
+  <h2>{{ label }}</h2>
+  {% if not rows %}
+    <p class="muted">No funds yet. <a href="/accounts/add?g={{ key }}">Add a fund</a>.</p>
+  {% else %}
+  <div class="scroll"><table class="calc">
+    <thead><tr><th>Fund</th><th class="num">Value</th><th>Now vs target</th><th class="num">Target</th><th class="num">Unit price</th></tr></thead>
+    <tbody>
+    {% for d in rows %}{% set f = d.fund %}
+      <tr>
+        <td>{{ f.name }}</td>
+        <td class="num">{{ f.value|money }}</td>
+        <td>
+          {% set scale = [d.high, d.now, 1]|max * 1.15 %}
+          <svg class="drift" viewBox="0 0 200 18" role="img" aria-label="{{ '%.1f'|format(d.now) }}% now, target {{ f.target_pct }}%">
+            <rect class="track" x="0" y="7" width="200" height="4" rx="2"></rect>
+            {% if f.target_pct %}<rect class="band" x="{{ (d.low / scale * 200)|round(1) }}" y="3" width="{{ ((d.high - d.low) / scale * 200)|round(1) }}" height="12" rx="2"></rect>
+            <line class="target" x1="{{ (f.target_pct / scale * 200)|round(1) }}" x2="{{ (f.target_pct / scale * 200)|round(1) }}" y1="1" y2="17"></line>{% endif %}
+            <circle class="now {{ 'ok' if d.ok else 'off' }}" cx="{{ (d.now / scale * 200)|round(1) }}" cy="9" r="5"></circle>
+          </svg>
+          <span class="state {{ 'ok' if d.ok else 'below' if d.now < d.low else 'above' }}">{{ '%.1f'|format(d.now) }}%</span>
+        </td>
+        <td class="num">{{ '%g'|format(f.target_pct) }}%</td>
+        <td class="num">{% if f.price %}{{ f.price|money }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% set total = rows|sum(attribute='fund.target_pct') %}
+  <p class="{{ 'muted' if (total - 100)|abs < 0.01 else 'error' }}">Targets add up to {{ '%g'|format(total) }}%{% if (total - 100)|abs >= 0.01 %}; they should add up to 100%{% endif %}.</p>
+  <a class="button" href="/accounts/goal/{{ key }}">Edit targets</a>
+  {% endif %}
+</section>
+{% endfor %}
+
+<form method="post" action="/calculator/settings" class="card stack" id="rules">
+  <h2>Rules</h2>
+  <label>Balanced when within ± (% of the target) <input name="band_pct" inputmode="decimal" value="{{ rules.band_pct|round(2) }}"></label>
+  <p class="muted">With 10, a fund with a 30% target counts as balanced anywhere from 27% to 33%.</p>
+  <label>Fee per trade (₪) <input name="fee" inputmode="decimal" value="{{ '%.2f'|format(rules.fee / 100) }}"></label>
+  <label>Skip trades smaller than (₪) <input name="min_trade" inputmode="decimal" value="{{ '%.0f'|format(rules.min_trade / 100) }}"></label>
+  <label>Always leave in the account (₪) <input name="reserve" inputmode="decimal" value="{{ '%.0f'|format(rules.reserve / 100) }}"></label>
+  <button class="primary">Save rules</button>
+</form>
+{% endblock %}

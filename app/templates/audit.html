@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Activity log{% endblock %}
+{% block content %}
+<h1>Activity log</h1>
+<p class="muted">Every sign-in and change, newest first. This log cannot be edited.</p>
+<table><thead><tr><th>When (UTC)</th><th>Who</th><th>What</th><th>Detail</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.ts[:16]|replace('T', ' ') }}</td><td>{{ r.user }}</td><td>{{ r.action }}</td><td class="muted">{{ r.detail }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

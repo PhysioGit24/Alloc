@@ -1,0 +1,7 @@
+[Unit]
+Description=Family Finance encrypted backup
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/finance-dashboard/deploy/backup.sh

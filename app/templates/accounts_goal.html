@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="/accounts?g={{ key }}">Accounts</a></p>
+    <h1>{{ label }}</h1>
+  </div>
+  <a class="button secondary" href="/accounts/add?g={{ key }}">Add a fund</a>
+</div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if request.query_params.get('saved') %}<p class="banner ok">Saved.</p>{% endif %}
+
+{% if rows %}
+<p class="muted">Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.</p>
+<form method="post" action="/accounts/goal/{{ key }}/funds" class="funds-editor" data-targets>
+  <ul class="fund-rows">
+    {% for r in rows %}{% set f = r.fund %}
+    <li class="card fund-row">
+      <div class="fund-row-head">
+        <div class="name">
+          {% if r.acc %}<a href="/accounts/{{ r.acc.id }}/edit"><bdi>{{ f.name }}</bdi></a>{% else %}<bdi>{{ f.name }}</bdi>{% endif %}
+          <span>{% if f.symbol %}{{ f.symbol }} · {% endif %}{{ '%.1f'|format(r.now_pct) }}% of the bucket now</span>
+        </div>
+        <div class="side-val">{{ f.value|money }}
+          {% if r.gl %}<span class="{{ 'gain' if r.gl.gain >= 0 else 'loss' }}">{{ '%+.1f'|format(r.gl.pct) }}%</span>{% endif %}
+        </div>
+      </div>
+      {% if r.acc %}
+      <div class="fund-row-fields">
+        <label>Units
+          {% if r.priced %}
+          <input name="units_{{ r.acc.id }}" inputmode="decimal" autocomplete="off" value="{{ r.acc.shares|units(false) }}" placeholder="—">
+          {% else %}
+          <span class="readonly" title="This fund has no market price, so its balance is typed on the Accounts page.">—</span>
+          {% endif %}
+        </label>
+        <label>Target %
+          <input name="target_{{ r.acc.id }}" inputmode="decimal" autocomplete="off" data-target value="{{ '%g'|format(r.acc.target_pct) if r.acc.target_pct else '' }}" placeholder="0">
+        </label>
+      </div>
+      {% if r.acc.shares and f.price %}
+      <p class="fund-math">{{ r.acc.shares|units }} units × {{ f.price|unit_price }} now = <strong>{{ f.value|money }}</strong>
+        {%- if r.gl %} · <span class="{{ 'gain' if r.gl.gain >= 0 else 'loss' }}">{{ '+' if r.gl.gain >= 0 else '−' }}{{ (r.gl.gain|abs)|money }} {{ 'since ' ~ (r.gl.since|date_label) if r.gl.since else 'on ' ~ (r.gl.basis|money) ~ ' invested' }}</span>{% endif %}</p>
+      {% elif r.priced and r.acc.shares is none %}
+      <p class="fund-math">Add your units and the value will follow the price every day.</p>
+      {% endif %}
+      {% else %}
+      <p class="muted">Part of a multi-fund account; its details can't be edited here.</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  <section class="card funds-total">
+    <div class="row"><span>Total of these funds</span><strong>{{ total_value|money }}</strong></div>
+    {% if total_gl %}<div class="row"><span>Gain or loss {{ total_gl.text }}{% if total_gl.partial %} (funds held in units){% endif %}</span><strong class="{{ 'gain' if total_gl.gain >= 0 else 'loss' }}">{{ '%+.0f'|format(total_gl.gain / 100) }}₪ ({{ '%+.1f'|format(total_gl.pct) }}%)</strong></div>{% endif %}
+    <div class="row"><span>Targets add up to</span><strong data-target-sum class="{{ '' if (target_sum - 100)|abs < 0.05 else 'warn' }}">{{ '%g'|format(target_sum) }}%</strong></div>
+    <p class="hint" data-target-hint {% if (target_sum - 100)|abs < 0.05 %}hidden{% endif %}>Targets should add up to 100%.</p>
+    <button class="primary block">Save</button>
+  </section>
+</form>
+<script src="/static/targets.js"></script>
+{% else %}
+<section class="card"><p class="muted">No funds here yet. <a href="/accounts/add?g={{ key }}">Add one</a>.</p></section>
+{% endif %}
+{% endblock %}

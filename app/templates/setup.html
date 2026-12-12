@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Set up{% endblock %}
+{% block main_class %}narrow-page setup{% endblock %}
+{% macro nav(label) %}
+  {% if request.query_params.get('from') == 'review' %}<input type="hidden" name="then" value="review">{% endif %}
+  <div class="step-nav"><a class="back" href="/setup{% if back != 'welcome' %}?step={{ back }}{% endif %}">Back</a><button class="primary block">{{ label }}</button></div>
+{% endmacro %}
+{% block content %}
+{% if number %}
+<p class="eyebrow">Step {{ number }} of {{ steps|length }}</p>
+<ol class="steps setup-steps">
+  {% for key, label in steps.items() %}<li class="{{ 'current' if loop.index == number else 'done' if loop.index < number else '' }}" {% if loop.index == number %}aria-current="step"{% endif %}><a href="/setup?step={{ key }}">{{ label }}</a></li>{% endfor %}
+</ol>
+{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if step == 'welcome' %}
+<h1 class="question">Let's set up your savings</h1>
+<p>Five short steps: your goals, how you feel about ups and downs, your split, your accounts and your funds.</p>
+<p class="muted">You can skip any step and change every answer later. Setup never moves any money.</p>
+<p><a class="button block" href="/setup?step=goals">{{ 'Continue setup' if draft else 'Start' }}</a></p>
+<form method="post" action="/setup/skip"><button class="link">Skip setup, I'll add things myself</button></form>
+
+{% elif step == 'goals' %}
+<h1 class="question">What are you saving for?</h1>
+<p class="muted">Most people save for several things at once, so pick as many as you like. Amounts and years are optional.</p>
+<form method="post" action="/setup/goals">
+  <section class="card">
+    <h3>Emergency fund</h3>
+    <p class="muted">For surprises. A few months of expenses, easy to reach.</p>
+    <div class="goal-picks">
+      <input class="sr-only" type="checkbox" id="emergency" name="emergency" value="1" {% if draft.emergency %}checked{% endif %}><label class="chip" for="emergency">Save for emergencies</label>
+      <div class="goal-detail"><label>Your monthly expenses (₪) <input name="monthly_expenses" inputmode="decimal" placeholder="Not sure yet" value="{{ draft.expenses|money_input }}"></label></div>
+    </div>
+  </section>
+  {% for bucket, (title, hint, options) in GOALS.items() %}
+  <section class="card">
+    <h3>{{ title }}</h3>
+    <p class="muted">{{ hint }}</p>
+    <div class="goal-picks">
+      {% for key, label in options.items() %}{% set g = goals.get(key) %}
+      <input class="sr-only" type="checkbox" id="goal_{{ key }}" name="goal_{{ key }}" value="1" {% if g %}checked{% endif %}><label class="chip" for="goal_{{ key }}">{{ label }}</label>
+      <div class="goal-detail" role="group" aria-label="{{ label }}">
+        {% if key.endswith('_other') %}<label>What is it for? <input name="name_{{ key }}" maxlength="80" value="{{ g.name if g and g.name != label else '' }}"></label>
+        {% else %}<strong>{{ label }}</strong>{% endif %}
+        <div class="field-pair">
+          <label>Amount (₪) <input name="amount_{{ key }}" inputmode="decimal" placeholder="Not sure yet" value="{{ g.amount|money_input if g else '' }}"></label>
+          <label>By year <input name="year_{{ key }}" inputmode="numeric" maxlength="4" placeholder="No date" value="{{ g.year if g else '' }}"></label>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+  {{ nav('Continue') }}
+</form>
+
+{% elif step == 'comfort' %}
+<h1 class="question">In a bad year, how big a drop could you sit through?</h1>
+<p class="muted">Think of ₪100,000 in long-term savings. Your answer is shown next to your split. It doesn't choose a split for you. Leave it empty to skip.</p>
+<form method="post" action="/setup/comfort">
+  {% for pct, left in DROPS.items() %}
+  <label class="choice option"><input type="radio" name="drop" value="{{ pct }}" {% if draft.drop == pct %}checked{% endif %}>
+    <span><span class="title">Up to {{ pct }}%</span><span class="why">₪100,000 becomes ₪{{ '{:,}'.format(left) }}</span></span></label>
+  {% endfor %}
+  {{ nav('Continue') }}
+</form>
+
+{% elif step == 'split' %}
+<h1 class="question">How do you want to split your long-term savings?</h1>
+<p class="muted">Your own target for stocks, bonds and cash, adding up to 100%. Your emergency fund and short-term goals stay separate. Leave it empty to skip.</p>
+<form method="post" action="/setup/split" data-split>
+  <section class="card">
+    {% for key, label in PARTS.items() %}
+    <div class="split-row">
+      <span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span>
+      <label for="part_{{ key }}">{{ label }}</label>
+      <button type="button" class="step-btn" data-by="-5" data-for="part_{{ key }}" aria-label="Less {{ label|lower }}" hidden>−</button>
+      <input id="part_{{ key }}" name="{{ key }}" inputmode="numeric" maxlength="3" data-part data-fall="{{ BAD_YEAR[key] }}" placeholder="0" value="{{ split[key] if split else '' }}">
+      <span aria-hidden="true">%</span>
+      <button type="button" class="step-btn" data-by="5" data-for="part_{{ key }}" aria-label="More {{ label|lower }}" hidden>+</button>
+    </div>
+    {% endfor %}
+    <p class="split-total" data-split-total role="status">{% if split %}Adds up to 100%{% endif %}</p>
+  </section>
+  <section class="card" data-bad-year {% if bad_year is none %}hidden{% endif %}>
+    <p><strong>In an example bad year, about <span data-bad-year-pct>{{ bad_year if bad_year is not none else 0 }}</span>% down</strong></p>
+    {% if draft.drop %}<p>You said you could sit through a drop of up to {{ draft.drop }}%.</p>{% endif %}
+    <p class="muted">The example has stocks down {{ BAD_YEAR.stocks }}%, bonds down {{ BAD_YEAR.bonds }}% and cash unchanged. It is not a forecast, and real years can be worse.</p>
+  </section>
+  {{ nav('Continue') }}
+</form>
+<script src="/static/setup.js"></script>
+
+{% elif step == 'accounts' %}
+<h1 class="question">Which accounts do you have?</h1>
+<p class="muted">We never ask for a bank or broker password. Balances are optional; you can type them in your first monthly session.</p>
+<form method="post" action="/setup/accounts">
+  {% set have = draft.accounts or {} %}
+  {% for key, (label, hint) in ACCOUNTS.items() %}
+  <div class="pick">
+    <label class="choice option"><input type="checkbox" name="has_{{ key }}" value="1" {% if key in have %}checked{% endif %}>
+      <span><span class="title">{{ label }}</span><span class="why">{{ hint }}</span></span></label>
+    {% if key in WITH_BALANCE %}
+    <div class="pick-detail field-pair">
+      <label>Balance today (₪) <input name="balance_{{ key }}" inputmode="decimal" placeholder="Later" value="{{ have[key].balance|money_input if key in have else '' }}"></label>
+      {% if key == 'bank' %}<label>Counts toward <select name="bank_bucket">{% for b in ('emergency', 'short_term') %}<option value="{{ b }}" {% if key in have and have[key].bucket == b %}selected{% endif %}>{{ BUCKETS[b] }}</option>{% endfor %}</select></label>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {{ nav('Continue') }}
+</form>
+
+{% elif step == 'funds' %}
+<h1 class="question">Add the funds you already hold</h1>
+<p class="muted">Type each fund's TASE number or ticker and how many units you have. You can also do this later.</p>
+{% if split and funds %}<p class="muted">Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.</p>{% endif %}
+{% for key, label in PARTS.items() %}
+<section class="card">
+  <div class="row-head"><span class="name"><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ label }}</span>{% if split %}<span class="muted">{{ split[key] }}% of your split</span>{% endif %}</div>
+  <ul class="lines">
+    {% for f in funds if f.kind == key %}
+    <li><div class="main"><strong><bdi>{{ f.name }}</bdi></strong><span class="muted">{{ f.units|units }} units{% if f.name != f.symbol %} · {{ f.symbol }}{% endif %} · {{ PLACES[f.place] }}{% if f.target %} · target {{ '%g'|format(f.target) }}%{% endif %}{% if not f.found %} · not found yet, so it's kept under this number{% endif %}</span></div>
+      <form method="post" action="/setup/funds"><button class="link" name="remove" value="{{ f.place }}:{{ f.symbol }}" aria-label="Remove {{ f.name }}">Remove</button></form></li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/setup/funds" class="fund-add">
+    <input type="hidden" name="kind" value="{{ key }}">
+    <label class="grow">Number or ticker <input name="symbol" required maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    <label>Units <input name="units" required inputmode="decimal"></label>
+    {% if places|length > 1 %}<label>Held in <select name="place">{% for p in places %}<option value="{{ p }}">{{ PLACES[p] }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="place" value="{{ places[0] }}">{% endif %}
+    <button class="secondary">Add</button>
+  </form>
+</section>
+{% endfor %}
+<div class="step-nav"><a class="back" href="/setup?step=accounts">Back</a><a class="button block" href="/setup?step=review">{{ 'Continue' if funds else 'Skip for now' }}</a></div>
+
+{% else %}
+<h1 class="question">Check your setup</h1>
+<p class="muted">Nothing is saved to your accounts until you finish. You can change it all later.</p>
+<section class="card lines-card">
+  {% for name, value, edit in summary %}
+  <a class="line" href="/setup?step={{ edit }}&amp;from=review"><span><small class="muted">{{ name }}</small><br><strong>{{ value }}</strong></span></a>
+  {% endfor %}
+</section>
+<form method="post" action="/setup/finish"><div class="step-nav"><a class="back" href="/setup?step=funds">Back</a><button class="primary block">Finish setup</button></div></form>
+{% endif %}
+{% endblock %}

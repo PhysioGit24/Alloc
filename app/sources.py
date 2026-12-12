@@ -1,0 +1,452 @@
+"""Public market data. No logins, no personal data is sent anywhere: each request asks
+only for a public price, rate or fund return.
+
+Every fetcher returns plain rows and raises SourceError on any problem; the daily job
+records the failure and keeps the last good value.
+"""
+import csv
+import io
+import json
+import os
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+USER_AGENT = "Mozilla/5.0 (family-finance daily job)"
+TIMEOUT = 30
+
+# The complete set of price_source values an account/holding can have. "" means no
+# daily estimate. gemelnet/pensianet/maya symbols are fund or security numbers
+# (digits only); yahoo symbols are tickers.
+PRICE_SOURCES = {"", "yahoo", "gemelnet", "pensianet", "maya"}
+DIGIT_SYMBOL_SOURCES = {"gemelnet", "pensianet", "maya"}
+# Sources that fetch a per-unit price (currency, [(date, price)]) - stored as
+# market_data kind 'price'. The rest (gemelnet/pensianet) fetch a monthly % return
+# instead - stored as kind 'monthly_return'. Maps to the *name* of the fetch
+# function (not the function itself), so callers do getattr(sources, name) and
+# monkeypatching sources.fetch_price in tests still takes effect.
+PRICE_FETCHERS = {"yahoo": "fetch_price", "maya": "fetch_maya"}
+
+
+class SourceError(Exception):
+    pass
+
+
+def _fetch(url: str, headers: dict | None = None, body: dict | None = None) -> str:
+    """The response text of a GET, or of a JSON POST when there is a body."""
+    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers={
+        "User-Agent": USER_AGENT, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {}), **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            return resp.read().decode("utf-8")
+    except Exception as exc:
+        raise SourceError(f"{urllib.parse.urlsplit(url).netloc}: {exc}") from exc
+
+
+def _get_json(url: str, headers: dict | None = None, body: dict | None = None):
+    text = _fetch(url, headers, body)
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise SourceError(f"{urllib.parse.urlsplit(url).netloc}: {exc}") from exc
+
+
+# ---- Bank of Israel representative exchange rates ---------------------------
+
+BOI_URL = "https://boi.org.il/PublicApi/GetExchangeRates"
+
+
+def parse_boi(data: dict) -> list[tuple[str, str, float]]:
+    """-> [(date, currency, ILS per unit)]"""
+    out = []
+    for r in data.get("exchangeRates", []):
+        unit = r.get("unit") or 1
+        when = (r.get("lastUpdate") or "")[:10]
+        if r.get("key") and r.get("currentExchangeRate") and when:
+            out.append((when, r["key"].upper(), float(r["currentExchangeRate"]) / float(unit)))
+    if not out:
+        raise SourceError("Bank of Israel: no rates in response")
+    return out
+
+
+def fetch_fx() -> list[tuple[str, str, float]]:
+    return parse_boi(_get_json(BOI_URL))
+
+
+# ---- Prices for funds and ETFs with a ticker (Yahoo Finance chart endpoint) ---
+# Full history, weekly: enough to judge a long-running fund (like an S&P 500 ETF) by its
+# actual track record, not just the last few months. Only the first and last price of
+# the series are used for the historical-yield estimate, so weekly resolution is plenty.
+# query1 and query2 are independent Yahoo hosts serving the same data: trying both guards
+# against a transient per-host problem (not against Yahoo itself being down).
+
+YAHOO_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
+YAHOO_PATH = "/v8/finance/chart/{symbol}?range=max&interval=1wk"
+
+
+def parse_yahoo(data: dict) -> tuple[str, list[tuple[str, float]]]:
+    """-> (currency, [(date, close)])"""
+    try:
+        result = data["chart"]["result"][0]
+        currency = result["meta"].get("currency", "")
+        stamps = result.get("timestamp") or []
+        closes = result["indicators"]["quote"][0]["close"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise SourceError(f"Yahoo: unexpected response ({exc})")
+    rows = [
+        (datetime.fromtimestamp(t, timezone.utc).date().isoformat(), float(c))
+        for t, c in zip(stamps, closes) if c is not None
+    ]
+    if not rows:
+        raise SourceError("Yahoo: no prices in response")
+    return currency, rows
+
+
+# Twelve Data (twelvedata.com): a real second provider, not just another Yahoo host.
+# Needs your own free API key (FD_TWELVEDATA_KEY) since keyless providers get scraped
+# into putting up bot challenges (see Stooq). Only tried when Yahoo fails outright.
+
+TWELVEDATA_URL = "https://api.twelvedata.com/time_series?symbol={symbol}&interval=1week&outputsize=5000&apikey={key}"
+
+
+def parse_twelvedata(data: dict) -> tuple[str, list[tuple[str, float]]]:
+    """-> (currency, [(date, close)])"""
+    if data.get("status") == "error":
+        raise SourceError(f"Twelve Data: {data.get('message', 'unknown error')}")
+    try:
+        currency = data["meta"].get("currency", "")
+        rows = sorted({(v["datetime"][:10], float(v["close"])) for v in data["values"]})
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SourceError(f"Twelve Data: unexpected response ({exc})")
+    if not rows:
+        raise SourceError("Twelve Data: no prices in response")
+    return currency, rows
+
+
+def fetch_price_twelvedata(symbol: str) -> tuple[str, list[tuple[str, float]]]:
+    key = os.environ.get("FD_TWELVEDATA_KEY")
+    if not key:
+        raise SourceError("Twelve Data: FD_TWELVEDATA_KEY is not set")
+    url = TWELVEDATA_URL.format(symbol=urllib.parse.quote(symbol), key=urllib.parse.quote(key))
+    return parse_twelvedata(_get_json(url))
+
+
+def _first_text(data, keys: tuple[str, ...]) -> str:
+    """The first non-empty string under any of `keys` (case-insensitive) in a dict,
+    or in the first item of a list. The undocumented endpoints name things
+    differently, so a fund's name is looked for rather than assumed."""
+    if isinstance(data, list):
+        data = data[0] if data and isinstance(data[0], dict) else {}
+    if not isinstance(data, dict):
+        return ""
+    lower = {k.lower(): v for k, v in data.items()}
+    for key in keys:
+        v = lower.get(key.lower())
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
+def parse_yahoo_name(data: dict) -> str:
+    try:
+        meta = data["chart"]["result"][0]["meta"]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    return _first_text(meta, ("longName", "shortName"))
+
+
+def fetch_price_info(symbol: str) -> dict:
+    """{"name", "currency", "rows"}; the name is blank when Yahoo doesn't give one."""
+    errors = []
+    for host in YAHOO_HOSTS:
+        try:
+            data = _get_json(f"https://{host}{YAHOO_PATH.format(symbol=urllib.parse.quote(symbol))}")
+            currency, rows = parse_yahoo(data)
+            return {"name": parse_yahoo_name(data), "currency": currency, "rows": rows}
+        except SourceError as exc:
+            errors.append(str(exc))
+    if os.environ.get("FD_TWELVEDATA_KEY"):
+        try:
+            currency, rows = fetch_price_twelvedata(symbol)
+            return {"name": "", "currency": currency, "rows": rows}
+        except SourceError as exc:
+            errors.append(str(exc))
+    raise SourceError("; ".join(errors))
+
+
+def fetch_price(symbol: str) -> tuple[str, list[tuple[str, float]]]:
+    info = fetch_price_info(symbol)
+    return info["currency"], info["rows"]
+
+
+# ---- Maya (TASE's public data site): Israeli securities and mutual funds ------
+# No key. Two different, undocumented endpoints depending on what the number is:
+# a tradable security (stock/ETF - most TASE-listed funds) or a mutual fund ("קרן
+# נאמנות"). Tried in that order since securities are the common case here. Always
+# ILS; a security's CloseRate is agorot, a mutual fund's price is ILS directly.
+
+MAYA_SECURITY_URL = "https://api.tase.co.il/api/security/historyeod"
+MAYA_FUND_URL = "https://maya.tase.co.il/api/v1/funds/mutual/{symbol}/history"
+MAYA_HISTORY_DAYS = 45  # one page of daily closes; plenty for "today's price"
+
+
+TASE_HEADERS = {"Cache-Control": "no-cache", "referer": "https://www.tase.co.il/"}
+MAYA_HEADERS = {"referer": "https://maya.tase.co.il/"}
+
+
+def parse_maya_security(data: dict) -> list[tuple[str, float]]:
+    """-> [(date, close price in ILS)]"""
+    rows = []
+    for r in data.get("Items", []):
+        close, trade_date = r.get("CloseRate"), r.get("TradeDate")
+        if close is None or not trade_date:
+            continue
+        d, m, y = trade_date.split("/")  # DD/MM/YYYY
+        rows.append((f"{y}-{m}-{d}", close / 100))  # CloseRate is agorot
+    if not rows:
+        raise SourceError("Maya: no security prices in response")
+    return sorted(set(rows))
+
+
+def _maya_security(symbol: str, first: date, last: date) -> dict:
+    return _get_json(MAYA_SECURITY_URL, TASE_HEADERS, {
+        "oId": symbol, "dFrom": first.isoformat(), "dTo": last.isoformat(), "pageNum": 1, "pType": "8", "TotalRec": 1, "lang": "1"})
+
+
+def parse_maya_fund(data: list) -> list[tuple[str, float]]:
+    """-> [(date, unit price in ILS)]"""
+    rows = []
+    for r in data:
+        price, trade_date = r.get("sellPrice"), r.get("tradeDate")
+        if price is None or not trade_date:
+            continue
+        rows.append((trade_date[:10], float(price)))
+    if not rows:
+        raise SourceError("Maya: no fund prices in response")
+    return sorted(set(rows))
+
+
+def _maya_fund(symbol: str, first: date, last: date) -> list[tuple[str, float]]:
+    data = _get_json(MAYA_FUND_URL.format(symbol=urllib.parse.quote(symbol)), MAYA_HEADERS, {
+        "pageNumber": 1, "pageSize": 30, "period": 4,  # 4 = CUSTOM, needs fromDate/toDate
+        "fromDate": f"{first}T00:00:00.000Z", "toDate": f"{last}T00:00:00.000Z"})
+    if not isinstance(data, list):
+        raise SourceError("Maya: unexpected fund response")
+    return parse_maya_fund(data)
+
+
+def fetch_maya(symbol: str) -> tuple[str, list[tuple[str, float]]]:
+    today = datetime.now(timezone.utc).date()
+    first = today - timedelta(days=MAYA_HISTORY_DAYS)
+    try:
+        return "ILS", parse_maya_security(_maya_security(symbol, first, today))
+    except SourceError as sec_err:
+        try:
+            return "ILS", _maya_fund(symbol, first, today)
+        except SourceError as fund_err:
+            raise SourceError(f"{sec_err}; {fund_err}")
+
+
+# ---- One past day's price and exchange rate, for a purchase date ------------------
+
+PAST_WINDOW_DAYS = 10  # far enough back to cross any holiday
+
+
+def _closing_by(rows: list[tuple[str, float]], day: str) -> float:
+    """The close on `day`, else the last one before it, else the first after it."""
+    before = [r for r in rows if r[0] <= day]
+    if not rows:
+        raise SourceError(f"no price around {day}")
+    return (max(before) if before else min(rows))[1]
+
+
+def parse_maya_adjusted(data: dict) -> list[tuple[str, float]]:
+    """Like parse_maya_security, in today's units: TASE leaves old closes as they were, so
+    a fund later split 100 to 1 looks 100 times dearer. Its adjusted close shows the split
+    (and small dividend corrections, which are left out)."""
+    factors = {}
+    for r in data.get("Items", []):
+        close, adjusted = r.get("CloseRate"), r.get("AdjustmentRate")
+        if close and adjusted and r.get("TradeDate"):
+            d, m, y = r["TradeDate"].split("/")
+            ratio = close / adjusted
+            factors[f"{y}-{m}-{d}"] = round(ratio) if ratio > 1.5 else 1 / round(1 / ratio) if ratio < 0.67 else 1
+    return [(d, price / factors.get(d, 1)) for d, price in parse_maya_security(data)]
+
+
+def fetch_price_on(source: str, symbol: str, day: str) -> tuple[str, float]:
+    """-> (currency, price of one of today's units on `day`)."""
+    on = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    start, end = on - timedelta(days=PAST_WINDOW_DAYS), on + timedelta(days=PAST_WINDOW_DAYS)
+    quoted = urllib.parse.quote(symbol)
+    if source == "yahoo":
+        path = (f"/v8/finance/chart/{quoted}?period1={int(start.timestamp())}"
+                f"&period2={int(end.timestamp())}&interval=1d")
+        for i, host in enumerate(YAHOO_HOSTS):
+            try:
+                currency, rows = parse_yahoo(_get_json(f"https://{host}{path}"))
+                return currency, _closing_by(rows, day)
+            except SourceError:
+                if i == len(YAHOO_HOSTS) - 1:
+                    raise
+    if source != "maya":
+        raise SourceError(f"no past prices from {source or 'nowhere'}")
+    first, last = start.date(), end.date()
+    try:
+        rows = parse_maya_adjusted(_maya_security(symbol, first, last))
+    except SourceError:
+        rows = _maya_fund(symbol, first, last)
+    return "ILS", _closing_by(rows, day)
+
+
+BOI_SERIES_URL = ("https://edge.boi.gov.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/EXR/1.0/"
+                  "RER_{currency}_ILS?startperiod={start}&endperiod={end}&format=csv")
+
+
+def parse_boi_series(text: str) -> list[tuple[str, float]]:
+    rows = [(r.get("TIME_PERIOD"), r.get("OBS_VALUE")) for r in csv.DictReader(io.StringIO(text))]
+    return sorted((d, float(v)) for d, v in rows if d and v)
+
+
+def fetch_fx_on(currency: str, day: str) -> float:
+    """Bank of Israel's shekel rate for one unit of `currency` on a past day."""
+    on = datetime.strptime(day, "%Y-%m-%d")
+    url = BOI_SERIES_URL.format(currency=urllib.parse.quote(currency), start=(on - timedelta(days=PAST_WINDOW_DAYS)).date(),
+                                end=on.date())
+    return _closing_by(parse_boi_series(_fetch(url, {"Accept": "*/*"})), day)
+
+
+# ---- Fund/security name lookup, for suggesting a name on the add/edit form --
+# Best-effort only: None (never an exception) on any failure, since this is a
+# convenience suggestion and must never block saving a fund.
+
+MAYA_SECURITY_NAME_URL = "https://api.tase.co.il/api/company/securitydata"
+MAYA_FUND_NAME_URL = "https://maya.tase.co.il/api/v1/funds/mutual/{symbol}"
+
+
+def _maya_name(url: str, headers: dict) -> str:
+    try:
+        return _first_text(_get_json(url, headers), ("LongName", "Name"))
+    except SourceError:
+        return ""
+
+
+def fetch_maya_name(symbol: str) -> str | None:
+    """A security's or mutual fund's real name by its number: securities first, the common case."""
+    query = urllib.parse.urlencode({"securityId": symbol, "lang": 0})
+    return (_maya_name(f"{MAYA_SECURITY_NAME_URL}?{query}", TASE_HEADERS)
+            or _maya_name(MAYA_FUND_NAME_URL.format(symbol=urllib.parse.quote(symbol)), MAYA_HEADERS) or None)
+
+
+# ---- Gemel-Net / Pensia-Net monthly returns (data.gov.il open data) ---------
+# Published by the Capital Market Authority. Columns as published there:
+# FUND_ID, REPORT_PERIOD (YYYYMM), MONTHLY_YIELD (percent).
+
+CKAN = "https://data.gov.il/api/3/action"
+DATASETS = {"gemelnet": "gemelnet", "pensianet": "pensia-net"}
+RETURN_MONTHS = 36
+
+
+def resource_ids(source: str) -> list[str]:
+    """The datastore resources holding a fund's monthly data, newest first. data.gov.il splits
+    each dataset by years (1999-2022, 2023, 2024-today, ...), so the latest returns are only in
+    the last ones. A single one can be pinned with FD_GEMELNET_RESOURCE / FD_PENSIANET_RESOURCE."""
+    pinned = os.environ.get(f"FD_{source.upper()}_RESOURCE")
+    if pinned:
+        return [pinned]
+    data = _get_json(f"{CKAN}/package_show?" + urllib.parse.urlencode({"id": DATASETS[source]}))
+    resources = [r for r in data.get("result", {}).get("resources", []) if r.get("datastore_active")]
+    # The dataset also lists a "changes to the format" sheet; the data resources are named "נתוני ...".
+    data_only = [r for r in resources if "שינויים" not in (r.get("name") or "")]
+    ids = [r["id"] for r in (data_only or resources)]
+    if not ids:
+        raise SourceError(f"data.gov.il: no {source} dataset found")
+    return ids[::-1]
+
+
+def _fund_data(source: str, fund_id: str) -> dict:
+    """data.gov.il records for one fund, newest first, reaching back through older resources
+    until there are enough months. -> {"result": {"records": [...]}}"""
+    records = []
+    for rid in resource_ids(source):
+        params = {
+            "resource_id": rid,
+            "filters": json.dumps({"FUND_ID": int(fund_id)}),
+            "sort": "REPORT_PERIOD desc",
+            "limit": RETURN_MONTHS,
+        }
+        records += _get_json(f"{CKAN}/datastore_search?" + urllib.parse.urlencode(params)).get("result", {}).get("records", [])
+        if len(records) >= RETURN_MONTHS:
+            break
+    return {"result": {"records": records}}
+
+
+def _field(row: dict, name: str):
+    for k, v in row.items():
+        if k.upper() == name:
+            return v
+    return None
+
+
+def parse_fund_returns(data: dict) -> list[tuple[str, float]]:
+    """-> [(YYYY-MM, monthly return %)]"""
+    out = []
+    for r in data.get("result", {}).get("records", []):
+        period, value = _field(r, "REPORT_PERIOD"), _field(r, "MONTHLY_YIELD")
+        if period is None or value in (None, ""):
+            continue
+        p = str(int(float(period)))
+        out.append((f"{p[:4]}-{p[4:6]}", float(value)))
+    if not out:
+        raise SourceError("data.gov.il: no monthly returns for this fund")
+    return sorted(set(out))
+
+
+def fetch_fund_returns(source: str, fund_id: str) -> list[tuple[str, float]]:
+    return parse_fund_returns(_fund_data(source, fund_id))
+
+
+def fetch_fund_info(source: str, fund_id: str) -> dict:
+    """A Gemel-Net / Pensia-Net fund's name and manager plus its monthly returns:
+    {"name", "manager", "rows"}. Used when adding a fund by its number."""
+    data = _fund_data(source, fund_id)
+    rows = parse_fund_returns(data)
+    records = data["result"]["records"]
+    return {"name": _first_text(records, ("FUND_NAME",)),
+            "manager": _first_text(records, ("MANAGING_CORPORATION", "CONTROLLING_CORPORATION")),
+            "rows": rows}
+
+
+# ---- Central Bureau of Statistics: general Consumer Price Index --------------
+# Free, keyless. id=120010 is the general CPI, base "2024 average" = 100. Used by
+# app/tax.py to turn a nominal shekel gain into a real (inflation-adjusted) one for
+# Israeli capital gains tax. A `referer` header isn't required by this endpoint
+# (confirmed directly), but a browser-like User-Agent is - the default urllib one
+# gets a connection reset.
+
+CBS_CPI_URL = "https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false"
+CBS_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+def parse_cbs_cpi(data: dict) -> list[tuple[str, float]]:
+    """-> [(YYYY-MM, index value)]. `currBase.value` is the index on the series'
+    current base (currently "2024 average" = 100) - the base itself doesn't matter
+    for this app, since only the ratio between two dates is ever used."""
+    out = []
+    for series in data.get("month", []):
+        for row in series.get("date", []):
+            year, month = row.get("year"), row.get("month")
+            base = row.get("currBase") or {}
+            value = base.get("value")
+            if year and month and value is not None:
+                out.append((f"{year:04d}-{month:02d}", float(value)))
+    if not out:
+        raise SourceError("CBS: no CPI values in response")
+    return sorted(set(out))
+
+
+def fetch_cbs_cpi() -> list[tuple[str, float]]:
+    return parse_cbs_cpi(_get_json(CBS_CPI_URL, {"User-Agent": CBS_USER_AGENT}))

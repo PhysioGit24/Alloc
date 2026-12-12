@@ -1,0 +1,194 @@
+"""First-time setup: a draft until it's finished, then goals, settings, accounts and funds."""
+import json
+from datetime import date
+
+import pytest
+
+from app import alerts, planner, setup
+
+FUNDS = {"1111111": ("World Stock Fund", "maya", 12_000), "2222222": ("Emerging Fund", "maya", 5_000), "3333333": ("Bond Fund", "maya", 10_000)}
+
+
+@pytest.fixture
+def fresh(client, monkeypatch):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+
+    def lookup(conn, q, bucket=""):
+        if q == "999":
+            return {"found": True, "price_source": "gemelnet", "symbol": q, "name": "Study fund", "currency": "ILS",
+                    "exposure_market": "", "exposure_currency": ""}
+        if q not in FUNDS:
+            return {"found": False, "message": "no"}
+        name, source, price = FUNDS[q]
+        conn.execute("INSERT OR REPLACE INTO market_data VALUES (?, ?, date('now'), 'price', ?, 'ILS', 'x')", (source, q, price / 100))
+        conn.commit()
+        return {"found": True, "price_source": source, "symbol": q, "name": name, "currency": "ILS",
+                "exposure_market": "", "exposure_currency": ""}
+    monkeypatch.setattr("app.lookup.lookup", lookup)
+    return client
+
+
+def post(client, step, **data):
+    r = client.post(f"/setup/{step}", data=data, follow_redirects=False)
+    assert r.status_code == 303
+    return r.headers["location"]
+
+
+def add(client, symbol, kind="stocks", units="10", **more):
+    return post(client, "funds", symbol=symbol, kind=kind, units=units, **more)
+
+
+def setting(client, key):
+    row = client.db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def test_an_empty_app_opens_setup_and_a_used_one_never_does(fresh):
+    assert fresh.get("/", follow_redirects=False).headers["location"] == "/setup"
+    fresh.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Old', 'long_term')")
+    fresh.db.commit()
+    assert fresh.get("/", follow_redirects=False).status_code == 200
+    assert fresh.get("/setup", follow_redirects=False).headers["location"] == "/"
+    assert post(fresh, "goals", goal_car="1") == "/"
+    assert post(fresh, "finish") == "/"
+    assert fresh.db.execute("SELECT COUNT(*) c FROM goals").fetchone()["c"] == 0
+
+
+def test_the_whole_wizard(fresh):
+    assert post(fresh, "goals", emergency="1", monthly_expenses="12,000", goal_car="1", amount_car="80,000", year_car="2099",
+                goal_vacation="1", goal_retirement="1", goal_long_other="1", name_long_other="Piano school") == "/setup?step=comfort"
+    assert post(fresh, "comfort", drop="15") == "/setup?step=split"
+    assert post(fresh, "split", stocks="75", bonds="25", cash="") == "/setup?step=accounts"
+    assert post(fresh, "accounts", has_bank="1", balance_bank="30000", bank_bucket="short_term", has_broker="1", has_ira="1",
+                has_pension="1") == "/setup?step=funds"
+    for args in (("1111111", "stocks"), ("2222222", "stocks"), ("3333333", "bonds")):
+        assert add(fresh, *args, place="long_term") == "/setup?step=funds"
+    add(fresh, "1111111", "stocks", "2.5", place="ira")
+    page = fresh.get("/setup?step=funds").text
+    assert "World Stock Fund" in page and "target 37.5%" in page
+    review = fresh.get("/setup?step=review").text
+    assert "Car (₪80,000 by 2099), Vacation" in review and "Piano school" in review and "Stocks 75%, Bonds 25%" in review
+    # Nothing is written before the end.
+    assert fresh.db.execute("SELECT COUNT(*) c FROM accounts").fetchone()["c"] == 0
+
+    assert post(fresh, "finish") == "/"
+    rows = {(r["name"], r["portfolio"]): r for r in fresh.db.execute("SELECT * FROM accounts")}
+    assert rows[("World Stock Fund", "")]["target_pct"] == 37.5 and rows[("World Stock Fund", "ira")]["target_pct"] == 75
+    assert rows[("Bond Fund", "")]["target_pct"] == 25 and rows[("Bank savings", "")]["bucket"] == "short_term"
+    assert len(rows) == 6  # bank, pension and four funds
+    balances = {r["name"]: r["balance"] for r in fresh.db.execute("SELECT a.name, s.balance FROM snapshots s JOIN accounts a ON a.id = s.account_id WHERE a.portfolio = ''")}
+    assert balances["Bank savings"] == 3_000_000 and balances["World Stock Fund"] == 120_000 and "Pension" not in balances
+    goals = {r["name"]: r for r in fresh.db.execute("SELECT * FROM goals")}
+    assert goals["Car"]["target_date"] == "2099-12-31" and goals["Piano school"]["bucket"] == "long_term"
+    assert setting(fresh, "monthly_expenses") == "1200000" and setting(fresh, "comfort_drop_pct") == "15"
+    assert json.loads(setting(fresh, "long_term_split")) == {"stocks": 75, "bonds": 25, "cash": 0}
+    assert setting(fresh, "setup_done") == date.today().isoformat() and setting(fresh, "setup_draft") is None
+    # A goal without an amount is not "reached", and every page that lists goals copes.
+    assert {p.goal["name"]: p.status for p in planner.goal_plans(fresh.db)}["Vacation"] == "no_amount"
+    assert "No amount" in fresh.get("/goals").text and "No amount set yet" in fresh.get("/?view=goals").text
+    assert post(fresh, "finish") == "/"
+    assert fresh.db.execute("SELECT COUNT(*) c FROM accounts").fetchone()["c"] == 6
+
+
+def test_every_step_can_be_skipped(fresh):
+    for step, then in (("goals", "comfort"), ("comfort", "split"), ("split", "accounts"), ("accounts", "funds")):
+        assert fresh.get(f"/setup?step={step}").status_code == 200
+        assert post(fresh, step) == f"/setup?step={then}"
+    assert post(fresh, "finish") == "/"
+    assert fresh.get("/", follow_redirects=False).status_code == 200
+
+
+def test_skip_setup(fresh):
+    post(fresh, "skip")
+    assert fresh.get("/", follow_redirects=False).status_code == 200
+    assert fresh.get("/setup", follow_redirects=False).headers["location"] == "/"
+
+
+@pytest.mark.parametrize("step,data,message", [
+    ("split", {"stocks": "60", "bonds": "30"}, "adds up to 90%"), ("split", {"stocks": "-5", "bonds": "105"}, "whole percentages"),
+    ("split", {"stocks": "²"}, "whole percentages"),
+    ("goals", {"goal_car": "1", "amount_car": "lots"}, "type an amount"), ("goals", {"goal_car": "1", "amount_car": "inf"}, "type an amount"),
+    ("goals", {"goal_car": "1", "year_car": "1999"}, "or later"), ("accounts", {"has_bank": "1", "balance_bank": "-4"}, "type an amount"),
+    ("funds", {"symbol": "1111111", "kind": "stocks", "units": "nan"}, "how many units"),
+    ("funds", {"symbol": "999", "kind": "stocks", "units": "3"}, "no daily price"),
+    ("funds", {"symbol": "1111111", "kind": "gold", "units": "3"}, "what kind"),
+])
+def test_mistakes_are_explained_and_not_saved(fresh, step, data, message):
+    location = post(fresh, step, **data)
+    assert location.startswith(f"/setup?step={step}&error=")
+    assert message in fresh.get(location).text
+    assert setting(fresh, "setup_draft") is None
+
+
+def test_funds_can_be_removed_and_not_added_twice(fresh):
+    add(fresh, "1111111")
+    assert "already" in add(fresh, "1111111")
+    post(fresh, "funds", remove="long_term:1111111")
+    assert json.loads(setting(fresh, "setup_draft"))["funds"] == []
+
+
+def test_unknown_fund_is_kept_under_its_number(fresh):
+    add(fresh, "7654321")
+    assert "not found yet" in fresh.get("/setup?step=funds").text
+    post(fresh, "finish")
+    row = fresh.db.execute("SELECT * FROM accounts").fetchone()
+    assert (row["name"], row["price_source"], row["shares"]) == ("7654321", "maya", 10)
+
+
+def test_finishing_again_after_a_problem_adds_nothing_twice(fresh):
+    add(fresh, "1111111")
+    add(fresh, "3333333", "bonds")
+    draft = json.loads(setting(fresh, "setup_draft"))
+    draft["funds"][1]["source"] = "nonsense"
+    fresh.db.execute("UPDATE settings SET value = ? WHERE key = 'setup_draft'", (json.dumps(draft),))
+    fresh.db.commit()
+    assert "step=review&error=Bond+Fund" in post(fresh, "finish")
+    post(fresh, "funds", remove="long_term:3333333")
+    assert post(fresh, "finish") == "/"
+    assert [r["name"] for r in fresh.db.execute("SELECT name FROM accounts")] == ["World Stock Fund"]
+
+
+def test_edit_from_the_review_returns_to_it(fresh):
+    assert 'name="then" value="review"' in fresh.get("/setup?step=split&from=review").text
+    assert post(fresh, "split", then="review", stocks="100") == "/setup?step=review"
+
+
+def test_targets_always_add_up_to_the_split():
+    draft = {"split": {"stocks": 100, "bonds": 0, "cash": 0}, "funds": [{"place": "long_term", "kind": "stocks"}] * 3}
+    assert setup.targets(draft) == [33.34, 33.33, 33.33]
+
+
+def test_names_are_escaped(fresh):
+    post(fresh, "goals", goal_short_other="1", name_short_other="<script>x</script>")
+    assert "<script>x" not in fresh.get("/setup?step=review").text
+
+
+def test_a_fund_in_dollars_has_a_value_right_after_setup(fresh, monkeypatch):
+    monkeypatch.setattr("app.sources.fetch_fx", lambda: [("2026-12-01", "USD", 3.5)])
+    add(fresh, "1111111")
+    draft = json.loads(setting(fresh, "setup_draft"))
+    draft["funds"][0]["currency"] = "USD"
+    fresh.db.execute("UPDATE settings SET value = ? WHERE key = 'setup_draft'", (json.dumps(draft),))
+    fresh.db.execute("UPDATE market_data SET currency = 'USD'")
+    fresh.db.commit()
+    post(fresh, "finish")
+    assert fresh.db.execute("SELECT balance FROM snapshots").fetchone()["balance"] == 420_000  # 10 x $120 x 3.5
+
+
+def test_a_new_household_is_not_told_about_last_month(fresh):
+    post(fresh, "skip")
+    today = date.today().replace(day=20)
+    assert not any(k.startswith("session:") for k in alerts.evaluate(fresh.db, today))
+    fresh.db.execute("UPDATE settings SET value = '2020-01-01' WHERE key = 'setup_done'")
+    assert any(k.startswith("session:") for k in alerts.evaluate(fresh.db, today))
+
+
+def test_early_retirement_fills_in_financial_independence_not_retirement(fresh):
+    post(fresh, "goals", goal_retirement="1", goal_independence="1")
+    post(fresh, "finish")
+    page = fresh.get("/goals?income=10,000").text
+    assert "Your Financial independence goal has no amount yet" in page
+    fresh.post("/goals/fire", data={"income": "10,000"})
+    goals = {r["name"]: r["target_amount"] for r in fresh.db.execute("SELECT * FROM goals")}
+    assert goals == {"Retirement": 0, "Financial independence": 300_000_000}

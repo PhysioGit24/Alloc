@@ -1,0 +1,40 @@
+services:
+  app:
+    image: ghcr.io/physiogit24/family-finance:latest
+    restart: unless-stopped
+    # Reachable from this computer only. For your phone, put HTTPS in front of it:
+    # Tailscale (deploy/SETUP.md) or a reverse proxy such as Caddy.
+    ports:
+      - "127.0.0.1:${FD_PORT:-8080}:8080"
+    # Optional settings; see .env.example.
+    env_file: &env
+      - path: .env
+        required: false
+    volumes: &data
+      # A Docker volume by default, or a folder of your own (it must belong to uid 10001).
+      - ${FD_DATA:-finance-data}:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Fetches exchange rates, prices and fund returns once a day.
+  prices:
+    image: ghcr.io/physiogit24/family-finance:latest
+    restart: unless-stopped
+    command: sh -c "while true; do python -m app.jobs daily; sleep 86400; done"
+    init: true
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    env_file: *env
+    volumes: *data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  finance-data: {}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ h.name }}{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+{# A fund inside a multi-fund account, in the same one-line-at-a-time design as accounts_edit.html. #}
+{% macro line(field, label, value, set=true) %}
+  <details class="line" name="fund-line">
+    <summary><span>{{ label }}</span><strong class="{{ '' if set else 'unset' }}"><bdi>{{ value }}</bdi></strong></summary>
+    <form method="post" action="/accounts/holdings/{{ h.id }}">
+      {% if field != 'name' %}<input type="hidden" name="name" value="{{ h.name }}">{% endif %}
+      {% if field == 'target_pct' %}<input type="hidden" name="full_form" value="1">{% endif %}
+      {{ caller() }}
+      <button class="primary">Save</button>
+    </form>
+  </details>
+{% endmacro %}
+<p class="eyebrow"><a href="{{ back }}">{{ back_label }}</a></p>
+<h1 class="fund-name"><bdi>{{ h.name }}</bdi></h1>
+<p class="fund-total">{{ (balance_now or 0)|money }}</p>
+<p class="fund-sub">Part of the {{ h.account_name }} account</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% elif saved %}<p class="banner ok" role="status">Saved.</p>{% endif %}
+<section class="card lines-card fields">
+  {% call line('name', 'Name', h.name) %}<input name="name" aria-label="Name" value="{{ h.name }}" required>{% endcall %}
+  {% call line('balance', 'Balance today', balance_now|money if balance_now is not none else 'not set', balance_now is not none) %}
+    <input name="balance" aria-label="Balance today in shekels" inputmode="decimal" autocomplete="off" placeholder="{{ '%.0f'|format(balance_now / 100) if balance_now else 'e.g. 50,000' }}" required>
+  {% endcall %}
+  {% call line('target_pct', 'Target', '%g%%'|format(h.target_pct) if h.target_pct else 'not set', h.target_pct) %}
+    <input name="target_pct" aria-label="Target percent of the bucket" inputmode="decimal" autocomplete="off" value="{{ '%g'|format(h.target_pct) if h.target_pct else '' }}" placeholder="% of the bucket">
+    {% if other_targets %}<p class="hint">The other funds in this bucket add up to {{ '%g'|format(other_targets) }}%{% if other_targets < 100 %}, so {{ '%g'|format(100 - other_targets) }}% here completes it{% endif %}.</p>{% endif %}
+  {% endcall %}
+</section>
+{% endblock %}

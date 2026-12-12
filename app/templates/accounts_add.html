@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Add a fund{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+<p class="eyebrow"><a href="{{ return_to }}">{{ GROUPS[group] if group else (back_label or 'Accounts') }}</a></p>
+<div class="page-head">
+  <h1>Add a fund</h1>
+  {% if group %}<a class="button secondary" href="/accounts/add-several?g={{ group }}">Add several</a>{% endif %}
+</div>
+<section class="card">
+  {% with acc=none, locked_group=group, default_bucket=default_bucket or 'long_term', return_to=return_to, locked_institution=held_at %}{% include "_account_form.html" %}{% endwith %}
+</section>
+{% endblock %}

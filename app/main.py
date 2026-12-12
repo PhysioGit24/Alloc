@@ -1,0 +1,1359 @@
+import asyncio
+import json
+import os
+import secrets
+from urllib.parse import quote, urlencode
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import alerts, auth, calculator, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
+from . import portfolio as pm
+from .charts import band_chart, pie_chart, year_bars
+from .db import BUCKETS, audit, transaction
+from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
+
+HERE = Path(__file__).parent
+
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
+
+def _secret_key() -> str:
+    key = os.environ.get("FD_SECRET_KEY")
+    path = os.environ.get("FD_SECRET_KEY_FILE")
+    if not key and path and os.path.exists(path):
+        key = Path(path).read_text().strip()
+    if key:
+        return key
+    # None given: make one on the first start and keep it next to the database.
+    made = Path(db.db_path()).with_name("secret_key")
+    if not made.exists():
+        made.parent.mkdir(parents=True, exist_ok=True)
+        with open(os.open(made, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as f:
+            f.write(secrets.token_hex(32))
+    return made.read_text()
+
+
+def _err(exc: Exception) -> str:
+    return urlencode({"error": str(exc)})
+
+
+class NotSignedIn(Exception):
+    pass
+
+
+def _clamp(value: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, value))
+
+
+def _whatif_query_num(request: Request, name: str, default: float) -> float:
+    """A GET query param as a float, clamped nowhere here (each caller clamps to
+    its own sane range) - just falls back to `default` for anything unparseable,
+    so a hand-edited or stale URL can never 500."""
+    raw = request.query_params.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def retirement_whatif(request: Request, conn, proj: dict) -> dict:
+    """The /retirement page's what-if sliders - age/monthly savings/monthly pension
+    deposits/real return, read from the query string (so it works without
+    JavaScript - app/static/whatif.js mirrors this same future_value() math only
+    to update the numbers live while dragging). Never writes to settings."""
+    totals = estimates.bucket_totals(conn)
+    pension_balance = totals.get("pension", (0, False))[0]
+    savings_balance = totals.get("long_term", (0, False))[0]  # already includes IRA (same bucket internally)
+    expected_rate = proj["scenarios"][1]["rate"]  # "Expected", whichever basis produced it
+    default_monthly_savings = planner.recent_monthly(conn, "long_term")
+    default_monthly_pension = (int(db.get_setting(conn, "pension_monthly_contribution") or 0)
+                                + int(db.get_setting(conn, "hishtalmut_monthly") or 0))
+    factor = float(db.get_setting(conn, "pension_conversion_factor") or 200)
+
+    years = int(_clamp(_whatif_query_num(request, "age", proj["years"]), 0, 60))
+    monthly_savings = round(_clamp(_whatif_query_num(request, "monthly", default_monthly_savings / 100), 0, 100_000) * 100)
+    monthly_pension = round(_clamp(_whatif_query_num(request, "pension_monthly", default_monthly_pension / 100), 0, 100_000) * 100)
+    rate = _clamp(_whatif_query_num(request, "rate", expected_rate * 100), 0, 8) / 100
+
+    pension_total = projection.future_value(pension_balance, monthly_pension, years, rate)
+    savings_total = projection.future_value(savings_balance, monthly_savings, years, rate)
+    total = pension_total + savings_total
+    current_plan_total = (
+        projection.future_value(pension_balance, default_monthly_pension, proj["years"], expected_rate)
+        + projection.future_value(savings_balance, default_monthly_savings, proj["years"], expected_rate)
+    )
+    return {
+        "years": years, "monthly_savings": monthly_savings, "monthly_pension": monthly_pension, "rate": rate,
+        "factor": factor, "pension_balance": pension_balance, "savings_balance": savings_balance,
+        "total": total, "monthly_income": round(total / factor),
+        "current_plan_total": current_plan_total, "difference": total - current_plan_total,
+    }
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.filters["money"] = logic.fmt_money
+    templates.env.filters["units"] = logic.fmt_units
+    templates.env.filters["money_input"] = logic.fmt_money_input
+    templates.env.filters["unit_price"] = logic.fmt_unit_price
+    templates.env.filters["months"] = logic.fmt_months
+    templates.env.filters["month_label"] = logic.fmt_month_label
+    templates.env.filters["date_label"] = logic.fmt_date_label
+    templates.env.globals["BUCKETS"] = BUCKETS
+    templates.env.globals["APP_NAME"] = db.app_name()
+    templates.env.globals["GROUPS"] = pm.GROUPS
+    templates.env.globals["year_bars"] = year_bars
+    templates.env.globals["EXPOSURE_MARKETS"] = exposure.EXPOSURE_MARKETS
+    templates.env.globals["MAKEUP_PROFILES"] = makeup.PROFILES
+    templates.env.globals["SOURCE_LABELS"] = lookup.SOURCE_LABELS
+    templates.env.globals["CALC_PORTFOLIOS"] = calculator.PORTFOLIOS
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+    marker = os.environ.get("FD_DATA_MARKER")
+    if marker and not os.path.exists(marker):
+        raise RuntimeError(f"{marker} is missing: the encrypted data volume is not mounted. Run deploy/unlock.sh")
+    conn = db.connect()
+    db.init(conn)
+    gains.set_up(conn)
+    # Two users, tiny load: handling one request at a time keeps every transaction simple and safe.
+    one_at_a_time = asyncio.Lock()
+    # Throttles alerts.refresh() on the overview page; independent of the daily job's own call.
+    _alerts_refreshed_at = {"at": None}
+    ALERTS_REFRESH_INTERVAL = timedelta(minutes=5)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        # Same-origin check on every state-changing request (CSRF defence on top of SameSite=strict).
+        # Only our own name (or loopback, for the health check) is accepted: stops DNS rebinding.
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]")
+        if host not in (auth.rp_id(), "127.0.0.1", "localhost", "::1"):
+            return PlainTextResponse("Unknown host.", status_code=421)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            sent = request.headers.get("origin")
+            if sent != auth.origin():
+                return PlainTextResponse("Cross-origin request blocked.", status_code=403)
+        request.state.db = conn
+        # Static assets never touch `conn`, so they don't need to queue behind
+        # whatever dynamic request is currently holding the lock.
+        if request.url.path.startswith("/static/"):
+            response = await call_next(request)
+        else:
+            async with one_at_a_time:
+                response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        # "no-referrer" would make browsers send "Origin: null" on form posts and break the origin check.
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Cache-Control"] = "no-store"
+        if auth.origin().startswith("https://"):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
+
+    # Added after `guard`, so it runs first and request.session is ready inside guard.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=_secret_key(),
+        # "__Host-" makes browsers refuse the cookie unless it is Secure, host-only and Path=/.
+        session_cookie="__Host-fd_session" if auth.origin().startswith("https://") else "fd_session",
+        max_age=auth.SESSION_HOURS * 3600,
+        same_site="strict",
+        https_only=auth.origin().startswith("https://"),
+    )
+
+    @app.exception_handler(NotSignedIn)
+    async def to_login(request: Request, exc: NotSignedIn):
+        return RedirectResponse("/login", status_code=303)
+
+    @app.exception_handler(logic.LockedError)
+    async def locked(request: Request, exc: logic.LockedError):
+        return templates.TemplateResponse(request, "error.html", {"message": str(exc)}, status_code=409)
+
+    def current_user(request: Request) -> dict:
+        user = auth.session_user(request)
+        if not user:
+            request.session.clear()
+            raise NotSignedIn()
+        return user
+
+    app.state.current_user = current_user
+
+    def render(request, name, user, **ctx):
+        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **ctx})
+
+    app.include_router(auth.router)
+
+    @app.get("/manifest.json")
+    def manifest():
+        name = db.app_name()
+        return JSONResponse({
+            "name": name, "short_name": name if len(name) <= 12 else name.split()[-1][:12], "start_url": "/", "display": "standalone",
+            "background_color": "#F4F3EE", "theme_color": "#3F6B3A",
+            "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}, media_type="application/manifest+json")
+
+    @app.get("/healthz")
+    def healthz():
+        return PlainTextResponse("ok")
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request):
+        return templates.TemplateResponse(request, "login.html", {"user": None})
+
+    @app.get("/register", response_class=HTMLResponse)
+    def register_page(request: Request, code: str = ""):
+        return templates.TemplateResponse(request, "register.html", {"user": None, "code": code})
+
+    # ---- overview ------------------------------------------------------------
+
+    OVERVIEW_RANGES = {"1y": "1 year", "all": "All time", "retire": "Retirement"}
+    OVERVIEW_VIEWS = {"buckets": "Buckets", "goals": "Goals", "exposure": "Exposure"}
+    OVERVIEW_BUCKET_ORDER = ("emergency", "short_term", "long_term", "ira", "hishtalmut", "pension")
+
+    @app.get("/", response_class=HTMLResponse)
+    def overview(request: Request, user=Depends(current_user)):
+        if setup.is_fresh(conn):
+            return RedirectResponse("/setup", status_code=303)
+        now = datetime.now(timezone.utc)
+        if _alerts_refreshed_at["at"] is None or now - _alerts_refreshed_at["at"] > ALERTS_REFRESH_INTERVAL:
+            alerts.refresh(conn)  # keeps "needs attention" current between daily runs
+            _alerts_refreshed_at["at"] = now
+        summaries = logic.bucket_summaries(conn)
+        by_key = {s.key: s for s in summaries}
+        month = logic.current_month()
+        session = conn.execute("SELECT * FROM sessions WHERE month = ?", (month,)).fetchone()
+        chosen_range = request.query_params.get("range")
+        chosen_range = chosen_range if chosen_range in OVERVIEW_RANGES else "1y"
+        view = request.query_params.get("view")
+        view = view if view in OVERVIEW_VIEWS else "buckets"
+
+        values = estimates.current_values(conn)
+        nw = projection.net_worth(conn, values=values)
+        pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
+        nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
+                          "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
+        tax_summary = tax.portfolio_tax(conn, values=values)
+        net_worth_after_tax = nw["net"] - tax_summary["total_tax"]
+
+        # The chart on top: savings (entered and estimated) over 12 months or all time, or the pension
+        # projection (Cautious/Expected/Strong) out to retirement.
+        proj = None
+        if chosen_range == "retire":
+            proj = projection.retirement(conn, values=values)
+            chart = band_chart(proj["chart"]) if proj["chart"] else None
+        else:
+            points = projection.value_history(conn, days=365 if chosen_range == "1y" else None, values=values,
+                                              exclude=("pension",))
+            if len(points) == 1:  # first day with data: a flat line that grows from here
+                points = points * 2
+            chart = band_chart({"Savings": points}) if points else None
+        # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
+        today = date.today()
+        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), nw_no_pension["savings"], today)
+        any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
+
+        plans = planner.goal_plans(conn)
+        paces = {}
+        for p in plans:
+            if p.remaining <= 0:
+                continue
+            pace = planner.recent_monthly(conn, p.goal["bucket"])
+            yield_ = projection.bucket_annual_yield(conn, p.goal["bucket"], values=values)
+            paces[p.goal["id"]] = planner.projected_months(p.remaining, pace, p.funded, yield_)
+
+        # One list under the chart, switched by the Buckets / Goals / Exposure tabs.
+        rows = []
+        if view == "buckets":
+            # Same values as the hero and the Accounts page (daily estimates, units ×
+            # price) and IRA on its own row as there, so the rows add up to the total.
+            group_value = dict.fromkeys(OVERVIEW_BUCKET_ORDER, 0)
+            group_est = set()
+            for acc in conn.execute("SELECT id, bucket, portfolio FROM accounts WHERE active = 1"):
+                key = "ira" if acc["portfolio"] == "ira" else acc["bucket"]
+                if key in group_value and acc["id"] in values:
+                    group_value[key] += values[acc["id"]][0]
+                    if values[acc["id"]][1]:
+                        group_est.add(key)
+            total = sum(group_value.values()) or 1
+            for i, key in enumerate(OVERVIEW_BUCKET_ORDER):
+                b = by_key.get(key)
+                balance = group_value[key]
+                if key == "ira" and not balance:
+                    continue
+                target = b.target if b else 0
+                percent = round(balance * 100 / target) if target else None
+                note = (f"{percent}% of {logic.fmt_money(target)} target" if percent is not None
+                        else f"{round(balance * 100 / total)}% of savings")
+                if b and b.last_updated:
+                    note += f" · updated {logic.fmt_date_label(b.last_updated)}"
+                href = "/retirement" if key in ("hishtalmut", "pension") else f"/accounts?g={key}"
+                rows.append({"name": b.label if b else pm.GROUPS[key], "value": logic.fmt_money(balance), "note": note,
+                             "estimate": key in group_est,
+                             "href": href, "pct": min(100, percent) if percent is not None else round(balance * 100 / total),
+                             "color": i})
+        elif view == "goals":
+            for i, p in enumerate(plans):
+                months = paces.get(p.goal["id"])
+                if p.status == "no_amount":
+                    rows.append({"name": p.goal["name"], "value": "—", "href": "/goals",
+                                 "note": "No amount set yet", "pct": 0, "color": i})
+                    continue
+                if p.remaining <= 0:
+                    pace = "Reached"
+                elif months is None:
+                    pace = "No recent saving toward it, so no pace yet"
+                else:
+                    pace = f"At this rate, reached in {logic.fmt_months(months)}"
+                rows.append({"name": p.goal["name"], "value": f"{min(p.percent, 100)}%", "href": "/goals",
+                             "note": f"{logic.fmt_money(p.funded)} of {logic.fmt_money(p.goal['target_amount'])} · {pace}",
+                             "pct": min(p.percent, 100), "color": i})
+        else:
+            market = exposure.breakdown(conn, "market", values=values)
+            total = sum(market.values()) or 1
+            for i, (label, value) in enumerate(sorted(market.items(), key=lambda kv: (kv[0] == "Untagged", -kv[1]))):
+                pct = round(value * 100 / total)
+                rows.append({"name": label, "value": f"{pct}%", "note": logic.fmt_money(value), "pct": pct, "color": i,
+                             "href": "/exposure?by=market"})
+
+        return render(
+            request, "overview.html", user,
+            nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax,
+            month=month, session=session, alerts=alerts.display(conn),
+            ranges=OVERVIEW_RANGES, chosen_range=chosen_range, views=OVERVIEW_VIEWS, view=view,
+            chart=chart, proj=proj, rows=rows, changes=changes, any_estimate=any_estimate,
+            year_card=year_module.offered_year(date.today()),
+        )
+
+    @app.get("/more", response_class=HTMLResponse)
+    def more_page(request: Request, user=Depends(current_user)):
+        return render(request, "more.html", user)
+
+    # ---- monthly session -----------------------------------------------------
+
+    @app.get("/session")
+    def session_now(request: Request, user=Depends(current_user)):
+        step = request.query_params.get("step")
+        suffix = f"?step={step}" if step in SESSION_STEPS else ""
+        return RedirectResponse(f"/session/{logic.current_month()}{suffix}", status_code=303)
+
+    def _month(month: str) -> str:
+        try:
+            datetime.strptime(month, "%Y-%m")
+        except ValueError:
+            raise HTTPException(404)
+        return month
+
+    SESSION_STEPS = {"balances": "Balances", "amount": "Amount", "split": "Split", "buy": "Buy", "approve": "Approve"}
+
+    def manual_funds(values):
+        """Funds whose balance only changes when it's typed in: no units to price them.
+        Pension and Hishtalmut are here too; their monthly return only estimates between entries."""
+        latest = logic.latest_balances(conn)
+        rows = []
+        for acc in conn.execute(
+            "SELECT * FROM accounts WHERE active = 1 AND shares IS NULL "
+            "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY bucket, name"
+        ):
+            last = latest.get(acc["id"])
+            v = values.get(acc["id"])
+            rows.append({"acc": acc, "group": pm.group_of(acc) or acc["bucket"], "last": last,
+                         "estimate": v[0] if v and v[1] else None})
+        return rows
+
+    @app.get("/session/{month}", response_class=HTMLResponse)
+    def session_page(request: Request, month: str, user=Depends(current_user)):
+        session = logic.get_or_create_session(conn, _month(month))
+        alloc = logic.allocations(conn, session["id"])
+        _, hints = logic.suggested_allocation(conn, session["savings_amount"])
+        if not alloc:
+            alloc = {logic.DEFAULT_DESTINATION: session["savings_amount"]}
+        # One step per screen. Without ?step= the session opens where it left off:
+        # the amount until one is saved, then the split.
+        step = request.query_params.get("step")
+        typed = conn.execute("SELECT 1 FROM snapshots WHERE session_id = ? LIMIT 1", (session["id"],)).fetchone()
+        funds_to_update = manual_funds(estimates.current_values(conn))
+        if step not in SESSION_STEPS:
+            step = "split" if session["savings_amount"] else ("amount" if typed or not funds_to_update else "balances")
+        return render(
+            request, "session.html", user, step=step, steps=SESSION_STEPS,
+            session=session, alloc=alloc, hints=hints,
+            calcs=logic.calculator_results(conn, session),
+            suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
+            approvers=logic.approvers(conn, session["id"]),
+            transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
+                       for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
+            fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
+                                      "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY name").fetchall(),
+            error=request.query_params.get("error"), funds_to_update=funds_to_update,
+        )
+
+    @app.post("/session/{month}/balances")
+    async def session_balances(request: Request, month: str, user=Depends(current_user)):
+        session = logic.get_or_create_session(conn, _month(month))
+        form = await request.form()
+        try:
+            balances = {int(k[4:]): logic.parse_money(str(v)) for k, v in form.items()
+                        if k.startswith("acc_") and str(v).strip()}
+            logic.save_balances(conn, session, balances, user["name"])
+        except ValueError as exc:
+            return RedirectResponse(f"/session/{month}?step=balances&{_err(exc)}", status_code=303)
+        return RedirectResponse(f"/session/{month}?step=amount", status_code=303)
+
+    SESSION_ALLOC_BUCKETS = ("long_term", "short_term")
+
+    @app.post("/session/{month}/plan")
+    async def session_plan(request: Request, month: str, user=Depends(current_user)):
+        session = logic.get_or_create_session(conn, _month(month))
+        form = await request.form()
+        try:
+            savings = logic.parse_money(form.get("savings_amount"))
+            allocation = {b: logic.parse_money(form.get(f"alloc_{b}")) for b in SESSION_ALLOC_BUCKETS}
+            # Long-term savings is the default: anything not placed elsewhere goes there.
+            placed = sum(v for b, v in allocation.items() if b != "long_term")
+            if not form.get("alloc_long_term", "").strip():
+                allocation["long_term"] = max(0, savings - placed)
+            logic.save_plan(conn, session, savings, allocation, {}, form.get("notes", ""), user["name"])
+        except ValueError as exc:
+            back = "amount" if form.get("next") == "split" else "split"
+            return RedirectResponse(f"/session/{month}?step={back}&{_err(exc)}", status_code=303)
+        next_step = form.get("next") if form.get("next") in SESSION_STEPS else "buy"
+        return RedirectResponse(f"/session/{month}?step={next_step}", status_code=303)
+
+    @app.post("/session/{month}/apply-suggestion")
+    def session_apply_suggestion(month: str, user=Depends(current_user)):
+        session = logic.get_or_create_session(conn, _month(month))
+        alloc = planner.as_allocation(planner.suggest_split(conn, session["savings_amount"]))
+        logic.save_plan(
+            conn, session, session["savings_amount"], alloc,
+            json.loads(session["answers"] or "{}"), session["notes"], user["name"],
+        )
+        return RedirectResponse(f"/session/{month}?step=buy", status_code=303)
+
+    @app.post("/session/{month}/approve")
+    def session_approve(month: str, user=Depends(current_user)):
+        session = logic.get_or_create_session(conn, _month(month))
+        try:
+            locked = logic.approve(conn, session, user["id"], user["name"])
+        except ValueError as exc:
+            return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)
+        if not locked:  # the first of the two: tell the other partner it's their turn
+            alerts.ping(f"{user['name']} approved {logic.fmt_month_label(month, short=True)}'s session. "
+                        "Your turn to approve it in the app.")
+        return RedirectResponse(f"/session/{month}?step=approve", status_code=303)
+
+    @app.post("/transfers/{transfer_id}")
+    async def transfer_toggle(request: Request, transfer_id: int, user=Depends(current_user)):
+        form = await request.form()
+        row = conn.execute(
+            "SELECT t.*, s.month FROM transfers t JOIN sessions s ON s.id = t.session_id WHERE t.id = ?",
+            (transfer_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404)
+        units = amount = None
+        fund_id = int(form["fund_id"]) if str(form.get("fund_id", "")).isdigit() else None
+        try:
+            if str(form.get("units", "")).strip():
+                units = float(str(form["units"]).replace(",", ""))
+            if str(form.get("amount", "")).strip():
+                amount = logic.parse_money(str(form["amount"]))
+        except ValueError:
+            return RedirectResponse(f"/session/{row['month']}?error=Check+the+units+and+amount#transfers", status_code=303)
+        logic.mark_transfer(conn, transfer_id, form.get("done") == "1", user["name"], units, amount, fund_id)
+        return RedirectResponse(f"/session/{row['month']}#transfers", status_code=303)
+
+    # ---- decision log & audit --------------------------------------------------
+
+    @app.get("/log", response_class=HTMLResponse)
+    def log_page(request: Request, user=Depends(current_user)):
+        return render(request, "log.html", user, entries=logic.decision_log(conn))
+
+    @app.get("/audit", response_class=HTMLResponse)
+    def audit_page(request: Request, user=Depends(current_user)):
+        rows = conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 200").fetchall()
+        return render(request, "audit.html", user, rows=rows)
+
+    # ---- retirement, tracks, net worth ---------------------------------------
+
+    @app.get("/retirement", response_class=HTMLResponse)
+    def retirement_page(request: Request, user=Depends(current_user)):
+        accounts = conn.execute(
+            "SELECT * FROM accounts WHERE active = 1 AND bucket IN ('pension', 'hishtalmut') ORDER BY bucket, owner, name"
+        ).fetchall()
+        proj = projection.retirement(conn)
+        whatif = retirement_whatif(request, conn, proj)
+        values = estimates.current_values(conn)
+        latest = logic.latest_balances(conn)
+        totals = {"pension": 0, "hishtalmut": 0}
+        funds = []
+        for a in accounts:
+            v = values.get(a["id"])
+            if v:
+                totals[a["bucket"]] += v[0]
+            liq = projection.hishtalmut_liquidity(a["opened_on"])
+            funds.append({"acc": a, "value": v[0] if v else None, "is_est": bool(v and v[1]),
+                          "last": latest.get(a["id"]), "liq": liq,
+                          "unlock": logic.fmt_months(max(1, round(liq["days"] / 30.44))) if liq and not liq["liquid"] else None})
+        return render(
+            request, "retirement.html", user, funds=funds, totals=totals,
+            any_estimate=any(f["is_est"] for f in funds),
+            proj=proj, chart=band_chart(proj["chart"]) if proj["chart"] else None, whatif=whatif,
+        )
+
+    @app.get("/tracks", response_class=HTMLResponse)
+    def tracks_page(request: Request, user=Depends(current_user)):
+        accounts = conn.execute("SELECT * FROM accounts WHERE active = 1 ORDER BY bucket, name").fetchall()
+        values = estimates.current_values(conn)
+        total = sum(v for v, _ in values.values()) or 1
+        returns = {}
+        for a in accounts:
+            if a["price_source"] in ("gemelnet", "pensianet") and a["symbol"]:
+                rows = conn.execute(
+                    "SELECT value FROM market_data WHERE source = ? AND symbol = ? AND kind = 'monthly_return' "
+                    "ORDER BY date DESC LIMIT 12", (a["price_source"], a["symbol"]),
+                ).fetchall()
+                if rows:
+                    returns[a["id"]] = {"last": rows[0]["value"], "twelve": (estimates.compound(rows) - 1) * 100, "months": len(rows)}
+            elif a["price_source"] == "yahoo" and a["symbol"]:
+                rows = conn.execute(
+                    "SELECT date, value FROM market_data WHERE source = 'yahoo' AND symbol = ? AND kind = 'price' "
+                    "ORDER BY date DESC", (a["symbol"],),
+                ).fetchall()
+                if len(rows) > 1:
+                    cutoff = (datetime.fromisoformat(rows[0]["date"]) - timedelta(days=30)).date().isoformat()
+                    month_ago = next((r for r in rows if r["date"] <= cutoff), rows[-1])
+                    returns[a["id"]] = {"last": (rows[0]["value"] / month_ago["value"] - 1) * 100, "twelve": None, "months": 0}
+        status = conn.execute("SELECT * FROM source_status ORDER BY source").fetchall()
+        return render(request, "tracks.html", user, accounts=accounts, values=values, total=total,
+                      returns=returns, status=status)
+
+    @app.get("/networth", response_class=HTMLResponse)
+    def networth_page(request: Request, user=Depends(current_user)):
+        values = estimates.current_values(conn)
+        nw = projection.net_worth(conn, values=values)
+        points = projection.net_worth_history(conn, nw["net"])
+        tax_summary = tax.portfolio_tax(conn, values=values)
+        return render(
+            request, "networth.html", user, nw=nw,
+            chart=band_chart({"Net worth": points}) if points else None, tax_summary=tax_summary,
+            net_worth_after_tax=nw["net"] - tax_summary["total_tax"],
+        )
+
+    @app.get("/returns", response_class=HTMLResponse)
+    def returns_page(request: Request, user=Depends(current_user)):
+        investable = {k: returns.bucket_returns(conn, k) for k in pm.GROUPS}
+        charts = {k: band_chart(v) if (v := returns.value_vs_benchmark_points(conn, k)) else None for k in pm.GROUPS}
+        payroll = {k: returns.fund_return(conn, k) for k in ("hishtalmut", "pension")}
+        return render(request, "returns.html", user, investable=investable, charts=charts, payroll=payroll)
+
+    @app.get("/exposure", response_class=HTMLResponse)
+    def exposure_page(request: Request, user=Depends(current_user)):
+        include_pension = request.query_params.get("include_pension", "1") == "1"
+        asked = request.query_params.getlist("by")
+        chosen = [k for k in exposure.BREAKDOWNS if k in asked] or exposure.DEFAULT_BREAKDOWNS
+        values = estimates.current_values(conn)
+
+        def link(pension: bool, by: list[str]) -> str:
+            params = [("include_pension", "1" if pension else "0")]
+            return "/exposure?" + urlencode(params + ([("by", k) for k in by] if by != exposure.DEFAULT_BREAKDOWNS else []))
+
+        # Each button adds or removes one breakdown; the last one left can't be removed.
+        options = [{"label": label, "on": key in chosen,
+                    "href": link(include_pension, [k for k in exposure.BREAKDOWNS if (k in chosen) != (k == key)] or [key])}
+                   for key, label in exposure.BREAKDOWNS.items()]
+        breakdowns = []
+        for key in chosen:
+            totals = exposure.breakdown(conn, key, include_pension, values=values)
+            chart = pie_chart([(label, "", v) for label, v in totals.items()])
+            rows = sorted(((label, v) for label, v in totals.items() if v > 0),
+                          key=lambda r: (r[0] == "Untagged", r[0] == "Other", -r[1]))
+            breakdowns.append({"label": exposure.BREAKDOWNS[key], "chart": chart,
+                               "rows": rows if chart and len(rows) > len(chart["slices"]) else []})
+        return render(
+            request, "exposure.html", user, include_pension=include_pension, options=options, breakdowns=breakdowns,
+            with_pension=link(True, chosen), without_pension=link(False, chosen),
+            funds=exposure.counted_as(conn, include_pension, values=values),
+            has_pension=exposure.has_pension(conn, values),
+        )
+
+    @app.get("/year")
+    def year_now(user=Depends(current_user)):
+        return RedirectResponse(f"/year/{year_module.last_full_year()}", status_code=303)
+
+    @app.get("/year/{year}", response_class=HTMLResponse)
+    def year_page(request: Request, year: int, user=Depends(current_user)):
+        if not 2000 <= year <= 2100:
+            raise HTTPException(404)
+        return render(request, "year.html", user, s=year_module.summary(conn, year), CHECKLIST_ITEMS=year_module.CHECKLIST_ITEMS)
+
+    @app.post("/year/{year}/checklist")
+    async def year_checklist_save(request: Request, year: int, user=Depends(current_user)):
+        form = await request.form()
+        checked = {k for k in form if k.startswith("item_")}
+        year_module.save_checklist(conn, year, {k[5:] for k in checked})
+        audit(conn, user["name"], "year_checklist_saved", {"year": year})
+        return RedirectResponse(f"/year/{year}", status_code=303)
+
+    @app.post("/year/{year}/income")
+    def year_income_save(year: int, user=Depends(current_user), income: str = Form("")):
+        try:
+            value = logic.parse_money(income) if income.strip() else None
+        except ValueError:
+            raise HTTPException(400, "Income must be a number.")
+        with transaction(conn):
+            db.set_setting(conn, f"income_{year}", str(value) if value is not None else "")
+            audit(conn, user["name"], "year_income_saved", {"year": year})
+        return RedirectResponse(f"/year/{year}", status_code=303)
+
+    @app.post("/networth")
+    def networth_save(
+        user=Depends(current_user),
+        id: int | None = Form(None), name: str = Form(""), kind: str = Form("asset"), value: str = Form(...),
+    ):
+        try:
+            amount = logic.parse_money(value)
+        except ValueError:
+            raise HTTPException(400, "Value must be a number.")
+        with transaction(conn):
+            if not id:
+                if kind not in ("asset", "liability") or not name.strip():
+                    raise HTTPException(400, "Name and type are required.")
+                cur = conn.execute("INSERT INTO net_items (name, kind) VALUES (?, ?)", (name.strip(), kind))
+                id = cur.lastrowid
+            conn.execute(
+                "INSERT INTO net_values (item_id, date, value, created_at) VALUES (?, date('now'), ?, ?)",
+                (id, amount, db.now()),
+            )
+            audit(conn, user["name"], "net_item_saved", {"item": id})
+        return RedirectResponse("/networth", status_code=303)
+
+    # ---- accounts, goals, settings -------------------------------------------
+
+    @app.get("/accounts", response_class=HTMLResponse)
+    def accounts_page(request: Request, user=Depends(current_user)):
+        rows = conn.execute("SELECT * FROM accounts ORDER BY active DESC, bucket, name").fetchall()
+        view = "broker" if request.query_params.get("view") == "broker" else "goal"
+
+        # Keren Hishtalmut and pension stay on the Pension page; these two views cover
+        # everything else (emergency, short-term, long-term, IRA).
+        investable = [a for a in rows if a["active"] and a["bucket"] not in ("hishtalmut", "pension")]
+
+        # Lightweight goal tiles - the rich pie+legend view lives on /accounts/goal/{key} now.
+        goal_tiles = {}
+        for key in pm.GROUPS:
+            accs = {a["id"]: a for a in pm.group_accounts(conn, key)}
+            funds = pm.group_funds(conn, key)
+            goal_tiles[key] = {"total": sum(f.value for f in funds), "gl": gains.total(
+                [(f.value, accs.get(f.real_id) if f.kind == "account" else None) for f in funds])}
+
+        # Same shape, but by broker - the rich view lives on /accounts/broker/{institution}.
+        broker_tiles = {}
+        for inst in sorted({(a["institution"] or "Other") for a in investable}):
+            accs = {a["id"]: a for a in pm.broker_accounts(conn, inst)}
+            funds = pm.broker_funds(conn, inst)
+            broker_tiles[inst] = {"total": sum(f.value for f in funds), "gl": gains.total(
+                [(f.value, accs.get(f.real_id) if f.kind == "account" else None) for f in funds])}
+
+        # "By goal" shows one bucket at a time (chips to switch), with its funds listed
+        # against their targets - the full edit forms stay on /accounts/goal/{key}.
+        group = request.query_params.get("g")
+        group = group if group in pm.GROUPS else "long_term"
+        band = pm.settings(conn)["band_pct"]
+        drift_rows = {d["fund"].account_id: d for d in pm.drift(conn, group)} if group in pm.CALC_KEYS else {}
+        group_total = goal_tiles[group]["total"]
+        wallet_funds, off_band = [], 0
+        accounts_by_id = {a["id"]: a for a in rows}
+        follows = estimates.all_estimates(conn)
+        for f in sorted(pm.group_funds(conn, group), key=lambda f: -f.value):
+            share = f.value * 100 / group_total if group_total else 0
+            d = drift_rows.get(f.account_id)
+            if d and f.target_pct:
+                status = "ok" if d["ok"] else ("below" if d["now"] < d["low"] else "above")
+                off_band += status != "ok"
+                detail = f"{d['now']:.1f}% now · target {f.target_pct:g}%"
+            elif f.target_pct:  # a bucket the buy planner doesn't cover can still have targets
+                gap = share - f.target_pct
+                status = "ok" if abs(gap) <= f.target_pct * band / 100 else "below" if gap < 0 else "above"
+                detail = f"{share:.1f}% now · target {f.target_pct:g}%"
+            else:
+                status, detail = None, f"{share:.0f}% of this bucket"
+            acc = accounts_by_id.get(f.real_id) if f.kind == "account" else None
+            wallet_funds.append({"fund": f, "share": share, "status": status, "detail": detail, "acc": acc,
+                                 "gl": gains.of(f.value, acc) or (gains.since_typed(f.value, follows.get(acc["id"])) if acc else None)})
+        # Which of them follow a daily price, and how fresh it is.
+        held = [w for w in wallet_funds if w["fund"].value]
+        days = gains.price_days(conn, [w["acc"] for w in held if w["acc"]])
+        following = [days[w["acc"]["id"]] for w in held if w["acc"] and days[w["acc"]["id"]]
+                     and (w["acc"]["shares"] is not None or w["acc"]["id"] in follows)]
+        prices = {"oldest": min(following, default=None),
+                  "by_hand": [w["fund"].name for w in held if not (w["acc"] and days[w["acc"]["id"]]
+                              and (w["acc"]["shares"] is not None or w["acc"]["id"] in follows))]}
+        summary = {s.key: s for s in logic.bucket_summaries(conn)}.get(group)
+        if group == "emergency":
+            expenses = int(db.get_setting(conn, "monthly_expenses") or 0)
+            lo, hi = db.get_setting(conn, "emergency_months_min") or "3", db.get_setting(conn, "emergency_months_max") or "4"
+            months = group_total / expenses if expenses else None
+            hero_note = (f"{months:.1f} months of living costs. Goal: {lo}–{hi}." if months is not None
+                         else "Set your monthly living costs in Settings to see how many months this covers.")
+            meter = min(100, round(months * 100 / float(hi))) if months is not None and float(hi) else None
+        elif summary and summary.percent is not None:
+            percent = round(group_total * 100 / summary.target)  # today's value, as on the overview
+            hero_note, meter = f"{percent}% of {logic.fmt_money(summary.target)} target.", min(100, percent)
+        elif drift_rows:
+            hero_note = (f"{off_band} fund{'s are' if off_band != 1 else ' is'} outside the ±{band:g}% band."
+                         if off_band else f"Every fund is inside the ±{band:g}% band.")
+            meter = None
+        else:
+            hero_note, meter = f"{len(wallet_funds)} fund{'s' if len(wallet_funds) != 1 else ''}.", None
+        if group == "long_term":
+            hero_note = "Buy only, so selling never triggers tax. " + hero_note
+        elif group == "ira":
+            hero_note = "Not taxed; rebalancing by selling is allowed. " + hero_note
+
+        return render(
+            request, "accounts.html", user, view=view,
+            broker_tiles=broker_tiles, goal_tiles=goal_tiles,
+            group=group, wallet_funds=wallet_funds, prices=prices, hero_note=hero_note, meter=meter,
+            recorded=request.query_params.get("recorded"),
+        )
+
+    @app.post("/accounts/record-plan")
+    def accounts_record_plan(user=Depends(current_user), group: str = Form(...), amount: str = Form(...),
+                             plan_index: int = Form(0)):
+        """"Record as bought": the plan shown on the Calculator, applied to each fund's units,
+        balance and money invested, as if each line had been ticked off."""
+        if group not in pm.CALC_KEYS:
+            raise HTTPException(400, "Unknown portfolio.")
+        try:
+            result = pm.calculate(conn, group, logic.parse_money(amount))
+            plan = result.plans[plan_index]
+        except (ValueError, IndexError):
+            raise HTTPException(400, "That plan can't be recorded.")
+        count = 0
+        with transaction(conn):
+            for line in plan.lines:
+                if line.account_id >= calculator.HOLDING_ID_OFFSET:
+                    continue  # a fund inside a multi-fund account: its balance is typed per holding
+                logic.apply_purchase(conn, line.account_id, line.units, line.amount, sell=line.action == "sell")
+                count += 1
+            audit(conn, user["name"], "plan_recorded", {"portfolio": group, "lines": count})
+        return RedirectResponse(f"/accounts?g={group}&recorded={count}", status_code=303)
+
+    @app.get("/accounts/goal/{key}", response_class=HTMLResponse)
+    def accounts_goal_page(request: Request, key: str, user=Depends(current_user)):
+        """Every fund in one bucket on one screen: units, money invested and target %
+        side by side, saved together, with the totals underneath."""
+        if key not in pm.GROUPS:
+            raise HTTPException(404)
+        accounts = {a["id"]: a for a in pm.group_accounts(conn, key)}
+        funds = pm.group_funds(conn, key)
+        total_value = sum(f.value for f in funds)
+        rows = []
+        for f in sorted(funds, key=lambda f: -f.value):
+            acc = accounts.get(f.real_id) if f.kind == "account" else None
+            rows.append({
+                "fund": f, "acc": acc, "gl": gains.of(f.value, acc),
+                "priced": bool(acc and acc["price_source"] in PRICE_FETCHERS and acc["symbol"]),
+                "now_pct": f.value * 100 / total_value if total_value else 0,
+            })
+        target_sum = sum(f.target_pct or 0 for f in funds)
+        return render(
+            request, "accounts_goal.html", user, key=key, label=pm.GROUPS[key], rows=rows,
+            total_value=total_value, target_sum=target_sum, total_gl=gains.total([(r["fund"].value, r["acc"]) for r in rows]),
+            error=request.query_params.get("error"),
+        )
+
+    def enter_balance(user_name: str, balance: int, account_id: int | None = None, holding_id: int | None = None) -> None:
+        """One balance typed on a fund's own page. It joins this month's session while that
+        is open; once the month is approved and locked, it's recorded on its own."""
+        session = logic.get_or_create_session(conn, logic.current_month())
+        if session["status"] == "draft":
+            return logic.save_balances(conn, session, {holding_id or account_id: balance}, user_name, holdings=bool(holding_id))
+        if holding_id:
+            account_id = conn.execute("SELECT account_id FROM holdings WHERE id = ?", (holding_id,)).fetchone()["account_id"]
+        with transaction(conn):
+            logic.record_balance(conn, account_id, balance, holding_id)
+            audit(conn, user_name, "balance_saved", {"account": account_id})
+
+    def other_targets(group: str | None, real_id: int, kind: str) -> float:
+        """What the rest of the bucket's targets add up to, for the hint by the target box."""
+        return round(sum(f.target_pct for f in pm.group_funds(conn, group)
+                         if (f.kind, f.real_id) != (kind, real_id)), 2) if group else 0
+
+    def seed_units(account_id: int, shares_val: float, user_name: str) -> None:
+        """Units seed (or refresh) one snapshot, exactly as if the balance had been
+        typed in, so a fund tracked by units never needs a balance typed."""
+        acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+        fund_price = pm.market_price(conn, acc)
+        if fund_price or shares_val == 0:
+            computed = round(shares_val * fund_price) if fund_price else 0
+            enter_balance(user_name, computed, account_id=account_id)
+        with transaction(conn):
+            gains.follow_units(conn, account_id)
+
+    @app.post("/accounts/goal/{key}/funds")
+    async def accounts_goal_save(request: Request, key: str, user=Depends(current_user)):
+        if key not in pm.GROUPS:
+            raise HTTPException(404)
+        form = await request.form()
+        changes, reseed = [], []
+        for acc in pm.group_accounts(conn, key):
+            i = acc["id"]
+            if not any(f"{n}_{i}" in form for n in ("units", "invested", "target")):
+                continue
+            units, invested, target = (str(form.get(f"{n}_{i}", "")).strip() for n in ("units", "invested", "target"))
+            try:
+                units_val = float(units.replace(",", "")) if units else None
+                invested_val = logic.parse_money(invested) if invested else acc["invested"]
+                target_val = float(target) if target else 0.0 if f"target_{i}" in form else acc["target_pct"]
+                if (units_val is not None and units_val < 0) or (invested_val is not None and invested_val < 0) \
+                        or not 0 <= (target_val or 0) <= 100:
+                    raise ValueError
+            except ValueError:
+                msg = f"Check the numbers for {acc['name']}: units and money are positive, target is 0 to 100."
+                return RedirectResponse(f"/accounts/goal/{key}?{urlencode({'error': msg})}", status_code=303)
+            priced = acc["price_source"] in PRICE_FETCHERS and acc["symbol"]
+            if not priced or f"units_{i}" not in form:
+                units_val = acc["shares"]  # units only apply to a fund with a market price
+            changes.append((units_val, invested_val, target_val, i))
+            if units_val is not None and units_val != acc["shares"]:
+                reseed.append((i, units_val))
+        with transaction(conn):
+            conn.executemany("UPDATE accounts SET shares = ?, invested = ?, target_pct = ? WHERE id = ?", changes)
+            audit(conn, user["name"], "funds_saved", {"group": key, "funds": len(changes)})
+        for account_id, units_val in reseed:
+            seed_units(account_id, units_val, user["name"])
+        return RedirectResponse(f"/accounts/goal/{key}?saved=1", status_code=303)
+
+    @app.get("/accounts/{account_id}/edit", response_class=HTMLResponse)
+    def account_edit_page(request: Request, account_id: int, user=Depends(current_user)):
+        acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+        if not acc:
+            raise HTTPException(404)
+        group = pm.group_of(acc)
+        value = estimates.current_values(conn).get(account_id, (None, False))[0]
+        total = sum(f.value for f in pm.group_funds(conn, group)) if group else 0
+        q = request.query_params
+        return render(request, "accounts_edit.html", user, acc=acc, back=f"/accounts?g={group}" if group else "/retirement",
+                      back_label=pm.GROUPS[group] if group else "Pension", balance_now=value,
+                      share=(value or 0) * 100 / total if total else None, gl=(gains.of(value, acc) or gains.since_typed(value, estimates.all_estimates(conn).get(account_id))) if value else None,
+                      price_day=gains.price_days(conn, [acc])[account_id],
+                      priced=acc["price_source"] in PRICE_FETCHERS and bool(acc["symbol"]),
+                      bucket="ira" if acc["portfolio"] == "ira" else acc["bucket"], bucket_names={**pm.GROUPS, **{
+                          k: BUCKETS[k] for k in ("hishtalmut", "pension")}},
+                      other_targets=other_targets(group, account_id, "account"), error=q.get("error"),
+                      saved=q.get("saved"), nodate=q.get("nodate"), opened=q.get("field") if q.get("error") else None)
+
+    @app.post("/accounts/{account_id}/set")
+    def account_set(account_id: int, user=Depends(current_user), field: str = Form(...), value: str = Form(""),
+                    back: str = Form("")):
+        """One line of a fund's screen. Everything else is passed on as it is, so the same
+        checks and follow-ups run as when a whole fund is saved."""
+        acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+        if not acc:
+            raise HTTPException(404)
+        value = value.strip()
+        amount = lambda agorot: f"{agorot / 100:.2f}" if agorot else ""
+        now = dict(
+            name=acc["name"], bucket="ira" if acc["portfolio"] == "ira" else acc["bucket"], institution=acc["institution"],
+            owner=acc["owner"], track=acc["track"], active=str(acc["active"]), price_source=acc["price_source"],
+            symbol=acc["symbol"], currency=acc["currency"], opened_on=acc["opened_on"] or "",
+            target_pct=repr(acc["target_pct"] or 0), unit_price=amount(acc["unit_price"]),
+            shares="" if acc["shares"] is None else repr(acc["shares"]), invested=None, tax_method=acc["tax_method"],
+            invested_date=acc["invested_date"] or "", invested_fx=amount(acc["invested_fx"]),
+            exposure_market=acc["exposure_market"], exposure_currency=acc["exposure_currency"], balance="",
+            exposure_index=acc["exposure_index"],
+        )
+        column = {"name": "name", "units": "shares", "balance": "balance", "bought": "invested_date", "opened": "opened_on",
+                  "target": "target_pct", "bucket": "bucket", "active": "active", "held_at": "institution",
+                  "holds": "exposure_index"}.get(field)
+        if not column:
+            raise HTTPException(400, "Unknown field.")
+        page = f"/accounts/{account_id}/edit"
+        if not value and field in ("name", "units", "balance", "bucket"):
+            return RedirectResponse(f"{page}?{urlencode({'error': 'Type something to save.', 'field': field})}", status_code=303)
+        now[column] = value.replace(",", "") if field in ("units", "target") else value
+        try:
+            done = account_save(user=user, id=account_id, return_to="/accounts", full_form="", **now)
+        except HTTPException as exc:
+            return RedirectResponse(f"{page}?{urlencode({'error': exc.detail, 'field': field})}", status_code=303)
+        if field == "active" and value == "1" and not acc["active"]:
+            before = logic.latest_entered(conn, account_id, nonzero=True)
+            if before and not logic.latest_entered(conn, account_id):
+                enter_balance(user["name"], before, account_id=account_id)
+        if field == "holds":
+            return RedirectResponse("/exposure", status_code=303)
+        if field == "held_at" and back == "broker":
+            return RedirectResponse("/accounts/broker/" + quote(value or "Other", safe=""), status_code=303)
+        if field == "active" and value == "0":
+            if logic.latest_entered(conn, account_id):
+                enter_balance(user["name"], 0, account_id=account_id)  # the history ends here
+            group = pm.group_of(acc)
+            return RedirectResponse(f"/accounts?g={group}" if group else "/retirement", status_code=303)
+        return RedirectResponse(f"{page}?{'nodate' if 'nodate' in done.headers['location'] else 'saved'}=1", status_code=303)
+
+    @app.get("/accounts/holdings/{holding_id}/edit", response_class=HTMLResponse)
+    def holding_edit_page(request: Request, holding_id: int, user=Depends(current_user)):
+        h = conn.execute("SELECT h.*, a.name AS account_name FROM holdings h JOIN accounts a ON a.id = h.account_id "
+                         "WHERE h.id = ?", (holding_id,)).fetchone()
+        if not h:
+            raise HTTPException(404)
+        group = pm.group_of(conn.execute("SELECT * FROM accounts WHERE id = ?", (h["account_id"],)).fetchone())
+        return render(request, "holding_edit.html", user, h=h, back=f"/accounts?g={group}" if group else "/retirement",
+                      back_label=pm.GROUPS[group] if group else "Pension",
+                      balance_now=estimates.holding_current_values(conn).get(holding_id, (None, False))[0],
+                      other_targets=other_targets(group, holding_id, "holding"),
+                      error=request.query_params.get("error"), saved=request.query_params.get("saved"))
+
+    @app.post("/accounts/holdings/{holding_id}")
+    def holding_save(holding_id: int, user=Depends(current_user), name: str = Form(""), balance: str = Form(""),
+                     target_pct: str | None = Form(None), full_form: str = Form("")):
+        """A fund inside a multi-fund account: its name, target and today's balance."""
+        h = conn.execute("SELECT * FROM holdings WHERE id = ?", (holding_id,)).fetchone()
+        if not h:
+            raise HTTPException(404)
+        try:
+            amount = logic.parse_money(balance) if balance.strip() else None
+            if amount is not None and amount < 0:
+                raise ValueError("The balance can't be negative.")
+            if not name.strip():
+                raise ValueError("Give the fund a name.")
+            target = h["target_pct"]
+            if full_form:
+                target_pct = target_pct or ""
+            if target_pct is not None:
+                try:
+                    target = float(target_pct) if target_pct.strip() else 0.0
+                except ValueError:
+                    target = -1
+                if not 0 <= target <= 100:
+                    raise ValueError("The target is a number from 0 to 100.")
+        except ValueError as exc:
+            return RedirectResponse(f"/accounts/holdings/{holding_id}/edit?{_err(exc)}", status_code=303)
+        if (name.strip(), target) != (h["name"], h["target_pct"]):
+            with transaction(conn):
+                conn.execute("UPDATE holdings SET name = ?, target_pct = ? WHERE id = ?", (name.strip(), target, holding_id))
+                audit(conn, user["name"], "holding_saved", {"holding": holding_id})
+        if amount is not None:
+            enter_balance(user["name"], amount, holding_id=holding_id)
+        return RedirectResponse(f"/accounts/holdings/{holding_id}/edit?saved=1", status_code=303)
+
+    @app.get("/accounts/broker/{institution}", response_class=HTMLResponse)
+    def accounts_broker_page(request: Request, institution: str, user=Depends(current_user)):
+        accounts = pm.broker_accounts(conn, institution)
+        funds = pm.broker_funds(conn, institution)
+        chart = pie_chart([(f.name, f.symbol, f.value) for f in funds])
+        by_id = {a["id"]: a for a in accounts}
+        fund_rows, total_value, total_invested = [], 0, 0
+        for f in funds:
+            acc = by_id.get(f.real_id) if f.kind == "account" else None
+            fund_invested = acc["invested"] if acc else None
+            fund_rows.append({"fund": f, "acc": acc, "gl": gains.of(f.value, acc)})
+            total_value += f.value
+            total_invested += fund_invested or 0
+        return render(
+            request, "accounts_broker.html", user, institution=institution, accounts=accounts,
+            brokers=sorted({r["institution"] for r in conn.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")}),
+            fund_rows=fund_rows, chart=chart, total_value=total_value, total_invested=total_invested,
+            total_gl=gains.total([(r["fund"].value, r["acc"]) for r in fund_rows]),
+        )
+
+    SAFE_REDIRECTS = {"/accounts", "/retirement", *[f"/accounts/goal/{k}" for k in pm.GROUPS],
+                      *[f"/accounts?g={k}" for k in pm.GROUPS]}
+
+    @app.get("/accounts/add", response_class=HTMLResponse)
+    def account_add_page(request: Request, user=Depends(current_user)):
+        group, held_at = request.query_params.get("g"), request.query_params.get("held_at", "")[:60]
+        if group in ("hishtalmut", "pension"):  # chosen on the form: the two share one page
+            return render(request, "accounts_add.html", user, held_at=held_at, group=None, default_bucket=group,
+                          back_label="Pension + Hishtalmut", return_to="/retirement")
+        group = group if group in pm.GROUPS else None
+        return render(request, "accounts_add.html", user, held_at=held_at, group=group,
+                      return_to=f"/accounts?g={group}" if group else "/accounts")
+
+    @app.get("/funds/lookup")
+    def fund_lookup(q: str = "", bucket: str = "", user=Depends(current_user)):
+        return JSONResponse(lookup.lookup(conn, q[:40], bucket))
+
+    @app.get("/accounts/add-several", response_class=HTMLResponse)
+    def account_add_several_page(request: Request, user=Depends(current_user)):
+        group = request.query_params.get("g")
+        group = group if group in pm.GROUPS else "long_term"
+        return render(request, "accounts_add_several.html", user, group=group, rows=range(6),
+                      error=request.query_params.get("error"))
+
+    @app.post("/accounts/add-several")
+    async def account_add_several(request: Request, user=Depends(current_user)):
+        """Several funds of one bucket at once: number or ticker, units, invested and target
+        per row. Each row is saved exactly like the one-fund form, lookup included."""
+        form = await request.form()
+        group = str(form.get("bucket", ""))
+        if group not in pm.GROUPS:
+            raise HTTPException(400, "Unknown bucket.")
+        added, problems = 0, []
+        for i in range(50):
+            symbol = str(form.get(f"symbol_{i}", "")).strip()
+            name = str(form.get(f"name_{i}", "")).strip()
+            if not symbol and not name:
+                continue
+            units = str(form.get(f"units_{i}", "")).strip()
+            found = lookup.lookup(conn, symbol, group) if symbol else {"found": False}
+            source = found["price_source"] if found["found"] else (lookup.infer_source(symbol, group) if symbol else "")
+            if units and source not in PRICE_FETCHERS:
+                problems.append(f"{symbol or name} has no daily price, so units can't value it. "
+                                "Add it with Add a fund and type its balance instead.")
+                continue
+            try:
+                new_account(
+                    user, name=name or found.get("name", ""), bucket=group, institution=found.get("institution", ""),
+                    price_source=source, symbol=found.get("symbol", symbol), currency=found.get("currency", "ILS"),
+                    target_pct=str(form.get(f"target_{i}", "")), shares=units, invested=str(form.get(f"invested_{i}", "")),
+                    invested_date=str(form.get(f"bought_{i}", "")), exposure_market=found.get("exposure_market", ""),
+                    exposure_currency=found.get("exposure_currency", ""),
+                )
+                added += 1
+            except HTTPException as exc:
+                problems.append(f"{symbol or name}: {exc.detail}")
+        if problems:
+            msg = f"Added {added}. " + " ".join(problems)
+            return RedirectResponse(f"/accounts/add-several?g={group}&{urlencode({'error': msg})}", status_code=303)
+        return RedirectResponse(f"/accounts/goal/{group}?saved=1" if added else f"/accounts?g={group}", status_code=303)
+
+    @app.post("/accounts")
+    def account_save(
+        user=Depends(current_user),
+        id: int | None = Form(None), name: str = Form(""), bucket: str = Form(...),
+        institution: str = Form(""), owner: str = Form("joint"), track: str = Form(""),
+        active: str = Form("1"), price_source: str = Form(""), symbol: str = Form(""),
+        currency: str = Form("ILS"), opened_on: str = Form(""), target_pct: str | None = Form(None), unit_price: str = Form(""),
+        shares: str = Form(""), invested: str | None = Form(None), return_to: str = Form(""),
+        tax_method: str = Form(""), invested_date: str = Form(""), invested_fx: str = Form(""),
+        exposure_market: str = Form(""), exposure_currency: str = Form(""), balance: str = Form(""),
+        exposure_index: str | None = Form(None), full_form: str = Form(""),
+    ):
+        # An emptied field arrives as None, just like one the form doesn't have. The fund's
+        # own form says it has them all, so there empty means cleared.
+        if full_form:
+            target_pct, exposure_index = target_pct or "", exposure_index or ""
+        # "IRA" is offered as a bucket choice, but internally it's long-term money
+        # tagged with portfolio='ira' (BUCKETS has no separate IRA bucket).
+        portfolio = "ira" if bucket == "ira" else ""
+        if bucket == "ira":
+            bucket = "long_term"
+        # Added by number or ticker alone (no script, or the lookup wasn't run): look it
+        # up now to fill in what was left blank, or at least infer the price source.
+        if symbol.strip() and not price_source:
+            found = lookup.lookup(conn, symbol, bucket)
+            if found["found"]:
+                price_source, symbol = found["price_source"], found["symbol"]
+                name = name.strip() or found["name"]
+                institution = institution.strip() or found.get("institution", "")
+                if currency.strip().upper() in ("", "ILS"):
+                    currency = found["currency"]
+                exposure_market = exposure_market or found["exposure_market"]
+                exposure_currency = exposure_currency or found["exposure_currency"]
+            else:
+                price_source = lookup.infer_source(symbol, bucket)
+        if not name.strip():
+            name = symbol.strip().upper()
+        if bucket not in BUCKETS or not name.strip():
+            raise HTTPException(400, "Name and a valid bucket are required.")
+        if price_source not in PRICE_SOURCES:
+            raise HTTPException(400, "Unknown price source.")
+        if price_source in DIGIT_SYMBOL_SOURCES and symbol.strip() and not symbol.strip().isdigit():
+            raise HTTPException(400, "Gemel-Net and Pensia-Net fund numbers are digits only.")
+        try:
+            if target_pct is None and id:  # a form without the field keeps the target
+                existing = conn.execute("SELECT target_pct FROM accounts WHERE id = ?", (id,)).fetchone()
+                target = existing["target_pct"] if existing else 0.0
+            else:
+                target = float(target_pct) if (target_pct or "").strip() else 0.0
+            price = logic.parse_money(unit_price) if unit_price.strip() else None
+            if not 0 <= target <= 100 or (price is not None and price <= 0):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Target % is 0 to 100 and the unit price is a positive number.")
+        try:
+            shares_val = float(shares) if shares.strip() else None
+            if invested is None and id:  # no form asks for it any more; what was typed once is kept
+                kept = conn.execute("SELECT invested FROM accounts WHERE id = ?", (id,)).fetchone()
+                invested_val = kept["invested"] if kept else None
+            else:
+                invested_val = logic.parse_money(invested) if (invested or "").strip() else None
+            balance_val = logic.parse_money(balance) if balance.strip() else None
+            if balance_val is not None and balance_val < 0:
+                raise ValueError
+            if shares_val is not None and shares_val < 0:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Shares must be a number and money invested must be an amount.")
+        if shares_val is not None and (price_source not in PRICE_FETCHERS or not symbol.strip()):
+            raise HTTPException(400, "Units only apply to a fund with a market price (a ticker or TASE number).")
+        if tax_method not in ("", "ils_cpi", "foreign_fx"):
+            raise HTTPException(400, "Unknown tax method.")
+        if exposure_market and exposure_market not in exposure.EXPOSURE_MARKETS:
+            raise HTTPException(400, "Unknown exposure market.")
+        if exposure_currency and exposure_currency not in ("USD", "ILS", "EUR", "other"):
+            raise HTTPException(400, "Unknown exposure currency.")
+        if exposure_index and exposure_index not in makeup.PROFILES:
+            raise HTTPException(400, "Unknown index.")
+        try:
+            invested_date_val = invested_date.strip() or None
+            if invested_date_val:
+                if not "1990-01-01" <= datetime.strptime(invested_date_val, "%Y-%m-%d").date().isoformat() <= date.today().isoformat():
+                    raise ValueError
+            invested_fx_val = round(float(invested_fx) * 100) if invested_fx.strip() else None
+            if invested_fx_val is not None and invested_fx_val < 0:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "The purchase date can't be in the future, and its cost must be a positive number.")
+        try:
+            opened = logic.parse_date(opened_on, latest=date.today())
+        except ValueError:
+            raise HTTPException(400, "Check the opening date: it can't be in the future.")
+        fields = (name.strip(), bucket, institution.strip(), owner.strip(), track.strip(),
+                  price_source, symbol.strip().upper(), (currency.strip() or "ILS").upper(), opened,
+                  portfolio, target, price, shares_val, invested_val, tax_method, invested_date_val, invested_fx_val,
+                  exposure_market, exposure_currency)
+        with transaction(conn):
+            old = conn.execute("SELECT * FROM accounts WHERE id = ?", (id,)).fetchone() if id else None
+            if id:
+                conn.execute(
+                    "UPDATE accounts SET name=?, bucket=?, institution=?, owner=?, track=?, price_source=?, symbol=?, "
+                    "currency=?, opened_on=?, portfolio=?, target_pct=?, unit_price=?, shares=?, invested=?, "
+                    "tax_method=?, invested_date=?, invested_fx=?, exposure_market=?, exposure_currency=?, "
+                    "active=? WHERE id=?",
+                    (*fields, 1 if active == "1" else 0, id),
+                )
+                account_id = id
+            else:
+                cur = conn.execute(
+                    "INSERT INTO accounts (name, bucket, institution, owner, track, price_source, symbol, currency, "
+                    "opened_on, portfolio, target_pct, unit_price, shares, invested, tax_method, invested_date, "
+                    "invested_fx, exposure_market, exposure_currency) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    fields,
+                )
+                account_id = cur.lastrowid
+            if exposure_index is not None:  # not every form that saves a fund has this field
+                conn.execute("UPDATE accounts SET exposure_index = ? WHERE id = ?", (exposure_index, account_id))
+            same_fund = old and (old["price_source"], old["symbol"]) == (price_source, symbol.strip().upper())
+            if old and not same_fund:
+                gains.restart(conn, account_id)
+            if same_fund and old["name"] != name.strip() and not old["exposure_index"]:
+                # A name of your own says nothing about what's inside, so keep what the old one told us.
+                known = makeup.profile_key(old)
+                renamed = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+                if known and not renamed["exposure_index"] and makeup.profile_key(renamed) != known:
+                    conn.execute("UPDATE accounts SET exposure_index = ? WHERE id = ?", (known, account_id))
+            audit(conn, user["name"], "account_saved", {"name": name.strip(), "bucket": bucket})
+        # Shares seed (or refresh) one snapshot automatically, exactly as if the balance
+        # had been typed in - this is what lets a shares-tracked fund skip the manual
+        # typing balances entirely from here on. A separate top-level
+        # transaction: save_balances() opens its own.
+        if shares_val is not None:
+            if not (same_fund and old["shares"] == shares_val):  # a new name alone is not a new balance
+                seed_units(account_id, shares_val, user["name"])
+        elif balance_val is not None:  # a fund without units: today's balance
+            enter_balance(user["name"], balance_val, account_id=account_id)
+        # Profit or loss from the purchase date, at that day's price.
+        no_price = False
+        if shares_val and not (same_fund and (old["invested_date"], old["shares"]) == (invested_date_val, shares_val)):
+            acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+            bought_at = gains.unit_price_on(conn, acc, invested_date_val) if invested_date_val else None
+            no_price = bool(invested_date_val and not bought_at)
+            rate = gains.rate_on(conn, acc, invested_date_val) if bought_at else None
+            with transaction(conn):
+                if bought_at:
+                    gains.count_from(conn, account_id, invested_date_val, bought_at, rate)
+                elif old and old["invested_date"] and acc["tracked_since"] == old["invested_date"]:
+                    gains.count_from_entry(conn, account_id)
+        dest = return_to if (return_to in SAFE_REDIRECTS or return_to.startswith("/accounts/broker/")) else "/accounts"
+        if no_price and dest.startswith("/accounts") and "/accounts/" not in dest:
+            dest += ("&" if "?" in dest else "?") + "nodate=1"
+        return RedirectResponse(dest, status_code=303)
+
+    def new_account(user, **fields) -> None:
+        """account_save for code that adds a fund: every field it doesn't give is blank."""
+        blank = dict.fromkeys(("institution", "track", "price_source", "symbol", "opened_on", "target_pct", "unit_price", "shares",
+                               "invested", "return_to", "tax_method", "invested_date", "invested_fx", "exposure_market",
+                               "exposure_currency", "balance", "full_form"), "")
+        account_save(**{**blank, "user": user, "id": None, "owner": "joint", "active": "1", "currency": "ILS",
+                        "exposure_index": None, **fields})
+
+    @app.get("/goals", response_class=HTMLResponse)
+    def goals_page(request: Request, user=Depends(current_user)):
+        rows = conn.execute("SELECT * FROM goals ORDER BY active DESC, bucket, target_date").fetchall()
+        plans = planner.goal_plans(conn)
+        pace = {b: planner.recent_monthly(conn, b) for b in {p.goal["bucket"] for p in plans}}
+        fire_goal = planner.fire_goal(conn)
+        income_text, fire, fire_error = request.query_params.get("income", "").strip(), None, None
+        if income_text:
+            try:
+                income = logic.parse_money(income_text)
+                if not 0 < income <= 1_000_000_00:
+                    raise ValueError
+                fire = planner.fire_plan(conn, income)
+            except ValueError:
+                fire_error = "Type the monthly income in shekels, like 15,000."
+        elif fire_goal and fire_goal["target_amount"]:  # what the present goal would pay
+            income_text = f"{round(fire_goal['target_amount'] / planner.RULE_OF_300 / 100):,}"
+        return render(request, "goals.html", user, goals=rows, plans=plans, pace=pace, fire=fire, fire_goal=fire_goal,
+                      income_text=income_text, fire_error=fire_error, fire_saved=request.query_params.get("fire_saved"),
+                      error=request.query_params.get("error"))
+
+    @app.post("/goals/fire")
+    def fire_save(user=Depends(current_user), income: str = Form(...)):
+        """Make the calculated amount the early-retirement goal, keeping its name and date."""
+        try:
+            amount = logic.parse_money(income)
+            if not 0 < amount <= 1_000_000_00:
+                raise ValueError
+        except ValueError:
+            return RedirectResponse(f"/goals?{urlencode({'income': income})}#early-retirement", status_code=303)
+        goal, target = planner.fire_goal(conn), amount * planner.RULE_OF_300
+        with transaction(conn):
+            if goal:
+                conn.execute("UPDATE goals SET target_amount = ? WHERE id = ?", (target, goal["id"]))
+            else:
+                conn.execute("INSERT INTO goals (name, bucket, target_amount) VALUES ('FIRE', 'long_term', ?)", (target,))
+            audit(conn, user["name"], "goal_saved", {"name": goal["name"] if goal else "FIRE", "bucket": "long_term"})
+        return RedirectResponse(f"/goals?{urlencode({'income': income, 'fire_saved': 1})}#early-retirement", status_code=303)
+
+    @app.post("/goals")
+    def goal_save(
+        user=Depends(current_user),
+        id: int | None = Form(None), name: str = Form(...), bucket: str = Form(...),
+        target_amount: str = Form(...), target_date: str = Form(""), active: str = Form("1"),
+    ):
+        if bucket not in BUCKETS or not name.strip():
+            raise HTTPException(400, "Name and a valid bucket are required.")
+        try:
+            amount = logic.parse_money(target_amount)
+        except ValueError:
+            raise HTTPException(400, "Target amount must be a number.")
+        try:
+            due = logic.parse_date(target_date)
+        except ValueError:
+            msg = f"{name.strip()} wasn't saved: check the target date, including the year."
+            return RedirectResponse(f"/goals?{urlencode({'error': msg})}", status_code=303)
+        with transaction(conn):
+            if id:
+                conn.execute(
+                    "UPDATE goals SET name=?, bucket=?, target_amount=?, target_date=?, active=? WHERE id=?",
+                    (name.strip(), bucket, amount, due, 1 if active == "1" else 0, id),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO goals (name, bucket, target_amount, target_date) VALUES (?, ?, ?, ?)",
+                    (name.strip(), bucket, amount, due),
+                )
+            audit(conn, user["name"], "goal_saved", {"name": name.strip(), "bucket": bucket})
+        return RedirectResponse("/goals", status_code=303)
+
+    setup.add_routes(app, conn, current_user, render, new_account)
+
+    # ---- dynamic investment calculator ----------------------------------------
+
+    @app.get("/calculator", response_class=HTMLResponse)
+    def calculator_page(request: Request, portfolio: str = "long_term", amount: str = "",
+                        user=Depends(current_user)):
+        chosen = portfolio if portfolio in calculator.PORTFOLIOS else "long_term"
+        result = None
+        if amount.strip():
+            try:
+                money = logic.parse_money(amount)
+            except ValueError:
+                raise HTTPException(400, "Please enter an amount in shekels.")
+            result = pm.calculate(conn, chosen, money)
+        return render(
+            request, "calculator.html", user, chosen=chosen, amount_text=amount, result=result,
+            drift={k: pm.drift(conn, k) for k in calculator.PORTFOLIOS},
+            rules=pm.settings(conn),
+        )
+
+    @app.post("/calculator/settings")
+    def calculator_settings(user=Depends(current_user), band_pct: str = Form("10"), fee: str = Form("0"),
+                            min_trade: str = Form("0"), reserve: str = Form("0")):
+        try:
+            band = float(band_pct)
+            fee_a, min_a, reserve_a = logic.parse_money(fee or "0"), logic.parse_money(min_trade or "0"), logic.parse_money(reserve or "0")
+            if not 0 <= band <= 100 or fee_a < 0 or min_a < 0 or reserve_a < 0:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Please enter numbers.")
+        with transaction(conn):
+            db.set_setting(conn, "calc_band_pct", f"{band:g}")
+            db.set_setting(conn, "calc_fee", str(fee_a))
+            db.set_setting(conn, "calc_min_trade", str(min_a))
+            db.set_setting(conn, "calc_reserve", str(reserve_a))
+            audit(conn, user["name"], "calculator_rules_saved")
+        return RedirectResponse("/calculator", status_code=303)
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request, user=Depends(current_user)):
+        values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
+        return render(request, "settings.html", user, values=values)
+
+    @app.post("/settings")
+    def settings_save(
+        user=Depends(current_user),
+        monthly_expenses: str = Form(...), emergency_months_min: str = Form("3"), emergency_months_max: str = Form("4"),
+        hishtalmut_monthly: str = Form("0"), years_to_retirement: str = Form("30"),
+        pension_monthly_contribution: str = Form("0"), pension_conversion_factor: str = Form("200"),
+        anomaly_pct: str = Form("5"), assumed_inflation_pct: str = Form("2.5"),
+        capital_gains_rate: str = Form("25"), include_surtax: str = Form("0"),
+        surtax_threshold: str = Form("721560"), exposure_max_pct: str = Form("70"),
+    ):
+        try:
+            lo, hi = float(emergency_months_min), float(emergency_months_max)
+            expenses = logic.parse_money(monthly_expenses)
+            hishtalmut = logic.parse_money(hishtalmut_monthly)
+            years = int(years_to_retirement)
+            contribution = logic.parse_money(pension_monthly_contribution)
+            factor, anomaly = float(pension_conversion_factor), float(anomaly_pct)
+            inflation = float(assumed_inflation_pct)
+            cg_rate = float(capital_gains_rate)
+            threshold = logic.parse_money(surtax_threshold)
+            exposure_max = float(exposure_max_pct)
+            if years < 0 or factor <= 0 or anomaly <= 0 or not 0 <= cg_rate <= 100 or not 0 < exposure_max <= 100:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Please enter numbers.")
+        if not 0 < lo <= hi:
+            raise HTTPException(400, "The minimum months must be positive and not above the maximum.")
+        with transaction(conn):
+            db.set_setting(conn, "monthly_expenses", str(expenses))
+            db.set_setting(conn, "emergency_months_min", f"{lo:g}")
+            db.set_setting(conn, "emergency_months_max", f"{hi:g}")
+            db.set_setting(conn, "hishtalmut_monthly", str(hishtalmut))
+            db.set_setting(conn, "years_to_retirement", str(years))
+            db.set_setting(conn, "pension_monthly_contribution", str(contribution))
+            db.set_setting(conn, "pension_conversion_factor", f"{factor:g}")
+            db.set_setting(conn, "anomaly_pct", f"{anomaly:g}")
+            db.set_setting(conn, "assumed_inflation_pct", f"{inflation:g}")
+            db.set_setting(conn, "capital_gains_rate", f"{cg_rate:g}")
+            db.set_setting(conn, "include_surtax", "1" if include_surtax == "1" else "0")
+            db.set_setting(conn, "surtax_threshold", str(threshold))
+            db.set_setting(conn, "exposure_max_pct", f"{exposure_max:g}")
+            audit(conn, user["name"], "settings_saved")
+        return RedirectResponse("/settings", status_code=303)
+
+    return app
+
+
+app = create_app() if os.environ.get("FD_NO_AUTOAPP") != "1" else None

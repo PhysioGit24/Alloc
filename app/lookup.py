@@ -1,0 +1,112 @@
+"""Add a fund by its number or ticker: work out where its daily estimate comes from,
+its name, currency and exposure, so the add-fund form only asks for what can't be
+looked up (bucket, units, target).
+
+A TASE number (digits) is looked up on Maya, or on Gemel-Net / Pensia-Net for a
+Keren Hishtalmut or pension fund; anything else is a ticker on Yahoo. The prices
+fetched along the way are cached in market_data exactly as the daily job stores
+them, so a fund saved with its units gets a balance right away.
+"""
+from . import estimates, portfolio, sources
+from .db import now, transaction
+
+# Words in a fund's name that tell its market, checked in order. Hebrew names on
+# TASE often mix Hebrew and the index's English name, so both are listed.
+MARKET_WORDS = [
+    ("us_tech", ("nasdaq", "נאסד", "tech", "טכנולוג")),
+    ("us_large", ("s&p", "s & p", "sp500", "sp 500", "אס אנד פי")),
+    ("emerging", ("emerging", "מתעוררים")),
+    ("gold", ("gold", "זהב")),
+    ("crypto", ("bitcoin", "crypto", "ביטקוין", "קריפטו")),
+    ("cash", ("money market", "כספית", "כספי")),
+    ("bonds", ("bond", "treasury", "אג\"ח", "אג״ח", "אגח", "שקלית")),
+    ("israel", ("ta-35", "ta-125", "ta 125", "ta 35", "ת\"א", "ת״א", "תל אביב", "israel")),
+    ("global", ("world", "acwi", "all-world", "all world", "global", "עולם", "גלובל", "msci")),
+]
+USD_MARKETS = {"us_large", "us_tech"}
+SOURCE_LABELS = {
+    "": "Nothing (I type the balance)", "maya": "TASE (Maya), daily price", "yahoo": "Ticker, daily price",
+    "gemelnet": "Gemel-Net, monthly return", "pensianet": "Pensia-Net, monthly return",
+}
+
+
+def guess_market(name: str) -> str:
+    text = (name or "").lower()
+    for market, words in MARKET_WORDS:
+        if any(w in text for w in words):
+            return market
+    return ""
+
+
+def cache_rows(conn, source: str, symbol: str, kind: str, currency: str, rows) -> None:
+    data = [(source, symbol, d, kind, v, currency, now()) for d, v in rows]
+    with transaction(conn):
+        conn.executemany("INSERT OR REPLACE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?)", data)
+
+
+def _fund(conn, source: str, number: str) -> dict:
+    info = sources.fetch_fund_info(source, number)
+    cache_rows(conn, source, number, "monthly_return", "", info["rows"])
+    last_month, last_return = info["rows"][-1]
+    return {"price_source": source, "symbol": number, "name": info["name"], "institution": info["manager"],
+            "currency": "ILS", "last_return": last_return, "last_date": last_month}
+
+
+def lookup(conn, query: str, bucket: str = "") -> dict:
+    """-> {"found": True, price_source, symbol, name, currency, exposure_market,
+    exposure_currency, ...} or {"found": False, "message"}. Never raises on a
+    source problem: the form still works by hand."""
+    q = (query or "").strip()
+    if not q:
+        return {"found": False, "message": "Type a TASE fund number or a ticker."}
+    try:
+        if q.isdigit():
+            if bucket in ("hishtalmut", "pension"):
+                out = _fund(conn, "gemelnet" if bucket == "hishtalmut" else "pensianet", q)
+            else:
+                try:
+                    currency, rows = sources.fetch_maya(q)
+                except sources.SourceError as maya_err:
+                    # A Hishtalmut or pension number typed under another bucket.
+                    for source in ("gemelnet", "pensianet"):
+                        try:
+                            out = _fund(conn, source, q)
+                            break
+                        except (sources.SourceError, ValueError):
+                            continue
+                    else:
+                        raise maya_err
+                else:
+                    cache_rows(conn, "maya", q, "price", currency, rows)
+                    out = {"price_source": "maya", "symbol": q, "name": sources.fetch_maya_name(q) or "", "currency": "ILS",
+                           "price": rows[-1][1], "last_date": rows[-1][0]}
+        else:
+            symbol = q.upper()
+            info = sources.fetch_price_info(symbol)
+            currency = (info["currency"] or "USD").upper()
+            cache_rows(conn, "yahoo", symbol, "price", currency, info["rows"])
+            major, price = estimates.in_major_units(currency, info["rows"][-1][1])
+            out = {"price_source": "yahoo", "symbol": symbol, "name": info["name"],
+                   "currency": major, "price": price,
+                   "last_date": info["rows"][-1][0]}
+    except (sources.SourceError, ValueError) as exc:
+        return {"found": False, "message": f"Couldn't find {q} right now ({exc}). You can still fill it in by hand."}
+
+    if out["price_source"] in sources.PRICE_FETCHERS:
+        out["unit_ils"] = portfolio.market_price(conn, out)  # agorot, for "≈ ₪ today" on the form
+    market = guess_market(out["name"])
+    out["exposure_market"] = market
+    out["exposure_currency"] = "USD" if market in USD_MARKETS else ("ILS" if market in ("israel", "cash") else
+                                                                    out["currency"] if out["currency"] in ("USD", "ILS", "EUR") else "")
+    out["found"] = True
+    return out
+
+
+def infer_source(symbol: str, bucket: str) -> str:
+    """The price source a symbol implies when nothing could be looked up."""
+    s = (symbol or "").strip()
+    if not s:
+        return ""
+    if s.isdigit():
+        return {"hishtalmut": "gemelnet", "pension": "pensianet"}.get(bucket, "maya")
+    return "yahoo"

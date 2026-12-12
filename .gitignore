@@ -1,0 +1,20 @@
+.env
+data/
+*.db
+*.db-*
+__pycache__/
+.pytest_cache/
+secret_key
+deploy/certs/
+.venv/
+
+# Claude Code local tooling state, not part of the app
+.claude/
+.agents/
+skills-lock.json
+
+# Personal finance files never belong in the repository
+*.xls
+*.xlsx
+*.csv
+import/

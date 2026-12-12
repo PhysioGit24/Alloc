@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Goals{% endblock %}
+{% block content %}
+<h1>Goals</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="muted">The emergency fund target comes from Settings (months of living expenses), so it needs no goal here.</p>
+
+{% if plans %}
+<section class="card">
+  <h2>Goal planner</h2>
+  <p class="muted">Each bucket's balance counts toward its goals, earliest date first. "Needed" is the monthly amount that reaches the goal on time.</p>
+  <table>
+    <thead><tr><th>Goal</th><th class="num">Saved</th><th class="num">Needed / month</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for p in plans %}
+      <tr>
+        <td>{{ p.goal.name }}<br><span class="muted">{{ BUCKETS[p.goal.bucket] }} · {{ p.goal.target_amount|money if p.goal.target_amount else 'no amount yet' }}{% if p.goal.target_date %} by {{ p.goal.target_date }}{% endif %}</span>
+          <progress max="100" value="{{ p.percent }}" aria-label="{{ p.percent }}% saved"></progress></td>
+        <td class="num">{{ p.funded|money }}</td>
+        <td class="num">{{ p.monthly_needed|money if p.months_left else '—' }}{% if p.months_left %}<br><span class="muted">{{ p.months_left }} months</span>{% endif %}</td>
+        <td><span class="status {{ p.status }}">{{ {'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'}[p.status] }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for b, amt in pace.items() %}<p class="muted">{{ BUCKETS[b] }}: you put in {{ amt|money }} a month on average over your last approved months.</p>{% endfor %}
+</section>
+{% endif %}
+<section class="card" id="early-retirement">
+  <h2>Early retirement</h2>
+  <form method="post" action="/goals/fire" class="fire-form">
+    <label>Monthly income you'll need (₪)
+      <input name="income" inputmode="decimal" autocomplete="off" required placeholder="e.g. 15,000" value="{{ income_text }}"></label>
+    <div class="buttons"><button class="primary">Set as my goal</button>
+      <button class="secondary" formmethod="get" formaction="/goals#early-retirement">Only calculate</button></div>
+  </form>
+  {% if fire_error %}<p class="error" role="alert">{{ fire_error }}</p>{% endif %}
+  {% if fire %}
+  <p class="eyebrow">You need</p>
+  <p class="fund-total">{{ fire.needed|money }}</p>
+  <p class="fund-sub fire-sub">{{ fire.income|money }} a month × 300</p>
+  <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8"></rect><rect class="fill" width="{{ '%.1f'|format(fire.percent) }}" height="8"></rect></svg>
+  <ul class="facts">
+    <li><span>You have now, with the IRA</span><strong>{{ fire.saved|money }} ({{ '%.0f'|format(fire.percent) }}%)</strong></li>
+    <li><span>That would pay today</span><strong>{{ fire.income_now|money }} a month</strong></li>
+    <li><span>Still to go</span><strong>{{ fire.remaining|money }}</strong></li>
+    <li><span>At {{ fire.pace|money }} a month</span><strong>{% if fire.months == 0 %}You're there{% elif fire.months is none %}No pace yet{% else %}in {{ fire.months|months }}{% endif %}</strong></li>
+  </ul>
+  {% if fire_saved %}<p class="banner ok" role="status">Saved as your {{ fire_goal.name }} goal.</p>
+  {% elif not fire_goal or fire_goal.target_amount != fire.needed %}
+  <p class="fund-sub">{% if fire_goal %}Your {{ fire_goal.name }} goal {{ 'is still ' ~ (fire_goal.target_amount|money) if fire_goal.target_amount else 'has no amount yet' }}.{% else %}Not saved as a goal yet.{% endif %}</p>
+  {% endif %}
+  {% endif %}
+  <p class="fine-print">The rule of 300: save 300 months of income and take out 4% a year. In today's shekels and before tax; the time assumes 4% growth a year after inflation. Pension isn't counted.</p>
+</section>
+{% for g in goals %}
+<details class="card">
+  <summary><strong>{{ g.name }}</strong> · {{ BUCKETS[g.bucket] }} · {{ g.target_amount|money if g.target_amount else 'no amount yet' }}{% if g.target_date %} by {{ g.target_date }}{% endif %}{% if not g.active %} · <em>archived</em>{% endif %}</summary>
+  {% with goal=g %}{% include "_goal_form.html" %}{% endwith %}
+</details>
+{% endfor %}
+<section class="card">
+  <h2>Add a goal</h2>
+  {% with goal=none %}{% include "_goal_form.html" %}{% endwith %}
+</section>
+{% endblock %}

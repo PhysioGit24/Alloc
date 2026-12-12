@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121510" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
+<title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
+</head>
+<body>
+{% set path = request.url.path %}
+{% from "_nav.html" import nav_groups, theme_toggle, is_here %}
+<div class="shell">
+  {% if user %}
+  <aside class="side">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">₪</span><span>{{ APP_NAME }}</span></a>
+    {{ nav_groups(path) }}
+    <div class="side-foot">{{ theme_toggle() }}</div>
+  </aside>
+  {% endif %}
+  <div class="content">
+    <main class="{% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+    </main>
+    {% if user %}
+    <footer>
+      Signed in as {{ user.name }} ·
+      <a href="/audit">Activity log</a> ·
+      <button type="button" class="link" id="logout">Sign out</button>
+    </footer>
+    {% endif %}
+  </div>
+</div>
+{% if user %}
+{% set on_tab = path == '/' or path.startswith('/session') or path.startswith('/accounts') %}
+<nav class="tabbar" aria-label="Main">
+  <a href="/" aria-current="{{ is_here(path, '/') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a href="/session" aria-current="{{ is_here(path, '/session') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M8 3v4 M16 3v4 M3 10h18 M9 15l2 2 4-4"/></svg>Session</a>
+  <a href="/accounts" aria-current="{{ is_here(path, '/accounts') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11 M16 14h.01"/></svg>Accounts</a>
+  <a href="/more" aria-current="{{ 'false' if on_tab else 'page' }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01 M12 12h.01 M19 12h.01"/></svg>More</a>
+</nav>
+<script src="/static/logout.js"></script>
+<script src="/static/fund-lookup.js"></script>
+<script src="/static/chart.js"></script>
+{% endif %}
+</body>
+</html>

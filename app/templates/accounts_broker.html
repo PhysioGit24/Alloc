@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ institution }}{% endblock %}
+{% block content %}
+<h1>{{ institution }}</h1>
+<p class="muted"><a href="/accounts?view=broker">&larr; All accounts</a></p>
+
+<section class="card">
+  <p class="amount">{{ total_value|money }}</p>
+  {% if total_gl %}
+  <p class="muted">{{ total_gl.text|capitalize ~ ':' if total_gl.since else 'Invested ' ~ (total_invested|money) ~ ' ·' }}
+    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ '%+.0f'|format(total_gl.gain / 100) }}₪ ({{ '%+.1f'|format(total_gl.pct) }}%)</span>{% if total_gl.partial %} on the funds held in units{% endif %}</p>
+  {% endif %}
+
+  {% if chart %}
+  <div class="pie-wrap">
+    <svg class="pie" viewBox="0 0 {{ chart.size }} {{ chart.size }}" role="img" aria-label="{{ institution }} by fund">
+      {% for s in chart.slices %}<path class="s{{ s.color }}" d="{{ s.path }}"><title>{{ s.label }}{% if s.ticker %} ({{ s.ticker }}){% endif %}: {{ s.value|money }} ({{ s.pct }}%)</title></path>{% endfor %}
+    </svg>
+    <ul class="pie-legend">
+      {% for s in chart.slices %}
+      <li><span class="swatch s{{ s.color }}"></span>
+        <span class="name"><bdi>{{ s.label }}</bdi>{% if s.ticker %} <span class="ticker">{{ s.ticker }}</span>{% endif %}</span>
+        <span class="num">{{ s.value|money }} <span class="muted">({{ s.pct }}%)</span></span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}<p class="muted">No funds yet.</p>{% endif %}
+</section>
+
+{% if fund_rows %}
+<section class="card lines-card" aria-label="Funds at {{ institution }}">
+  {% for row in fund_rows %}{% set f = row.fund %}
+  {% if row.acc %}
+  <details class="line" name="broker-line">
+    <summary><span><bdi>{{ f.name }}</bdi></span><strong>{{ f.value|money }}</strong></summary>
+    <form method="post" action="/accounts/{{ row.acc.id }}/set">
+      <input type="hidden" name="field" value="held_at"><input type="hidden" name="back" value="broker">
+      <label>Held at <input name="value" value="{{ row.acc.institution }}" placeholder="e.g. your bank or broker" list="brokers"></label>
+      <button class="primary">Save</button>
+      <p class="hint"><a href="/accounts/{{ row.acc.id }}/edit">Change its units, date or target</a></p>
+    </form>
+  </details>
+  {% else %}
+  <a class="line plain" href="/accounts/holdings/{{ f.real_id }}/edit"><span><bdi>{{ f.name }}</bdi></span><strong>{{ f.value|money }}</strong></a>
+  {% endif %}
+  {% endfor %}
+  <datalist id="brokers">{% for b in brokers %}<option value="{{ b }}">{% endfor %}</datalist>
+</section>
+{% endif %}
+<p class="muted">New here? <a href="/accounts/add?held_at={{ institution|urlencode }}">Add a fund at {{ institution }}</a></p>
+{% endblock %}

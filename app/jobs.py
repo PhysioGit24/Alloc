@@ -1,0 +1,164 @@
+"""Daily job: fetch public market data, record today's estimates, refresh alerts.
+
+    docker compose exec -T app python -m app.jobs daily
+    docker compose exec -T app python -m app.jobs check-sources
+"""
+import argparse
+import sys
+from datetime import date, timedelta
+
+from . import alerts, db, estimates, logic, lookup, returns, sources
+from .db import now, transaction
+
+
+def _status(conn, source: str, error: str | None) -> None:
+    with transaction(conn):
+        conn.execute("INSERT OR IGNORE INTO source_status (source) VALUES (?)", (source,))
+        if error:
+            conn.execute("UPDATE source_status SET last_try = ?, last_error = ? WHERE source = ?", (now(), error, source))
+        else:
+            conn.execute(
+                "UPDATE source_status SET last_try = ?, last_ok = ?, last_error = NULL WHERE source = ?",
+                (now(), now(), source),
+            )
+
+
+def update_fx(conn) -> None:
+    try:
+        rows = sources.fetch_fx()
+    except sources.SourceError as exc:
+        return _status(conn, "Bank of Israel rates", str(exc))
+    with transaction(conn):
+        conn.executemany("INSERT OR REPLACE INTO fx (date, currency, rate) VALUES (?, ?, ?)", rows)
+    _status(conn, "Bank of Israel rates", None)
+
+
+def update_cpi(conn) -> None:
+    try:
+        rows = sources.fetch_cbs_cpi()
+    except sources.SourceError as exc:
+        return _status(conn, "CBS consumer price index", str(exc))
+    lookup.cache_rows(conn, "cbs", "120010", "cpi", "", rows)
+    _status(conn, "CBS consumer price index", None)
+
+
+def update_accounts(conn) -> None:
+    """Every fund's prices or returns, and the S&P 500's, which app/returns.py compares with."""
+    in_use = {tuple(r) for r in conn.execute(
+        "SELECT DISTINCT price_source, symbol FROM accounts WHERE active = 1 AND price_source != '' AND symbol != ''")}
+    for source, symbol in sorted(in_use | {("yahoo", returns.BENCHMARK_SYMBOL)}):
+        label = f"{source} {symbol}"
+        try:
+            fetch_name = sources.PRICE_FETCHERS.get(source)
+            if fetch_name:
+                currency, rows = getattr(sources, fetch_name)(symbol)
+                kind = "price"
+            else:
+                currency, rows, kind = "", sources.fetch_fund_returns(source, symbol), "monthly_return"
+        except (sources.SourceError, ValueError) as exc:
+            _status(conn, label, str(exc))
+            continue
+        lookup.cache_rows(conn, source, symbol, kind, currency, rows)
+        _status(conn, label, None)
+
+
+START_PRICE_DAYS = 10
+
+
+def fill_start_prices(conn) -> None:
+    """A fund with a typed balance and no units follows its price from the day the balance
+    was typed, so it needs that day's price too. The regular history only goes back a few
+    weeks on TASE and is weekly on Yahoo; without this the fund would silently stand still."""
+    latest = logic.latest_balances(conn)
+    for acc in conn.execute("SELECT * FROM accounts WHERE active = 1 AND shares IS NULL AND symbol != ''").fetchall():
+        snap = latest.get(acc["id"])
+        if acc["price_source"] not in sources.PRICE_FETCHERS or not snap or "id" not in snap or not snap["balance"]:
+            continue
+        day = snap["date"][:10]
+        near = (date.fromisoformat(day) - timedelta(days=START_PRICE_DAYS)).isoformat()
+        if conn.execute("SELECT 1 FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price' AND date BETWEEN ? AND ?",
+                        (acc["price_source"], acc["symbol"], near, day)).fetchone():
+            continue
+        try:
+            currency, price = sources.fetch_price_on(acc["price_source"], acc["symbol"], day)
+        except (sources.SourceError, ValueError) as exc:
+            print(f"no price for {acc['symbol']} on {day}: {exc}", file=sys.stderr)
+            continue
+        lookup.cache_rows(conn, acc["price_source"], acc["symbol"], "price", currency, [(day, price)])
+
+
+def record_estimates(conn, today: date | None = None) -> int:
+    today = (today or date.today()).isoformat()
+    n = 0
+    with transaction(conn):
+        for e in estimates.all_estimates(conn).values():
+            if e.value == e.entered:
+                continue
+            already = conn.execute(
+                "SELECT 1 FROM snapshots WHERE account_id = ? AND kind = 'estimated' AND date = ?",
+                (e.account_id, today),
+            ).fetchone()
+            if not already:
+                conn.execute(
+                    "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'estimated', ?)",
+                    (e.account_id, today, e.value, now()),
+                )
+                n += 1
+    return n
+
+
+def daily(conn) -> None:
+    update_fx(conn)
+    update_cpi(conn)
+    update_accounts(conn)
+    fill_start_prices(conn)
+    new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
+    recorded = record_estimates(conn)
+    try:
+        sent = alerts.notify(conn)
+    except Exception as exc:  # a failed notification must not fail the job
+        sent = False
+        print(f"notification failed: {exc}", file=sys.stderr)
+    print(f"daily job: {recorded} estimates recorded, {new} new alerts, notification {'sent' if sent else 'not sent'}")
+
+
+def check_sources(conn) -> int:
+    failures = 0
+    def check(label, fn):
+        nonlocal failures
+        try:
+            print(f"OK    {label}: {fn()}")
+        except Exception as exc:
+            failures += 1
+            print(f"FAIL  {label}: {exc}")
+    check("Bank of Israel rates", lambda: f"{len(sources.fetch_fx())} currencies")
+    check("CBS consumer price index", lambda: f"{len(sources.fetch_cbs_cpi())} months")
+    check(f"S&P 500 benchmark ({returns.BENCHMARK_SYMBOL})",
+          lambda: "latest %s %.2f %s" % (lambda c, r: (r[-1][0], r[-1][1], c))(*sources.fetch_price(returns.BENCHMARK_SYMBOL)))
+    check("Gemel-Net dataset", lambda: sources.resource_ids("gemelnet")[0])
+    check("Pensia-Net dataset", lambda: sources.resource_ids("pensianet")[0])
+    for acc in conn.execute("SELECT * FROM accounts WHERE active = 1 AND price_source != '' AND symbol != ''"):
+        fetch_name = sources.PRICE_FETCHERS.get(acc["price_source"])
+        if fetch_name:
+            check(f"{acc['name']} ({acc['symbol']})", lambda a=acc, fn=fetch_name: "latest %s %.2f %s" % (
+                lambda c, r: (r[-1][0], r[-1][1], c))(*getattr(sources, fn)(a["symbol"])))
+        else:
+            check(f"{acc['name']} (fund {acc['symbol']})",
+                  lambda a=acc: "latest month %s: %.2f%%" % sources.fetch_fund_returns(a["price_source"], a["symbol"])[-1])
+    return failures
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="python -m app.jobs")
+    p.add_argument("command", choices=["daily", "check-sources"])
+    args = p.parse_args(argv)
+    conn = db.connect()
+    db.init(conn)
+    if args.command == "daily":
+        daily(conn)
+    else:
+        sys.exit(1 if check_sources(conn) else 0)
+
+
+if __name__ == "__main__":
+    main()

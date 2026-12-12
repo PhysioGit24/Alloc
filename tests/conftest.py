@@ -1,0 +1,37 @@
+import os
+
+import pytest
+
+os.environ["FD_NO_AUTOAPP"] = "1"
+os.environ["FD_SECRET_KEY"] = "test-secret"
+os.environ["FD_ORIGIN"] = "http://testserver"
+os.environ["FD_RP_ID"] = "testserver"
+
+
+@pytest.fixture
+def conn(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "t.db"))
+    from app import db
+    c = db.connect()
+    db.init(c)
+    return c
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "app.db"))
+    from fastapi.testclient import TestClient
+    from app import main, db
+
+    app = main.create_app()
+    c = db.connect()
+    c.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
+    c.execute("INSERT INTO settings (key, value) VALUES ('setup_done', '1')")  # tests/test_setup.py reopens it
+    c.commit()
+    users = {"Alex": {"id": 1, "name": "Alex"}, "Partner": {"id": 2, "name": "Partner"}}
+    state = {"user": users["Alex"]}
+    app.dependency_overrides[app.state.current_user] = lambda: state["user"]
+    tc = TestClient(app, headers={"Origin": "http://testserver"})
+    tc.switch = lambda name: state.update(user=users[name])
+    tc.db = c
+    return tc

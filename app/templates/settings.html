@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<form method="post" action="/settings" class="card stack">
+  <label>Monthly living expenses (₪)
+    <input name="monthly_expenses" inputmode="decimal" required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>
+  <label>Emergency fund: minimum months <input name="emergency_months_min" inputmode="decimal" value="{{ values.emergency_months_min }}"></label>
+  <label>Emergency fund: maximum months <input name="emergency_months_max" inputmode="decimal" value="{{ values.emergency_months_max }}"></label>
+  <label>Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)
+    <input name="hishtalmut_monthly" inputmode="decimal" value="{{ '%.0f'|format(values.hishtalmut_monthly|int / 100) }}"></label>
+  <p class="muted">Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then this Hishtalmut deposit, then long-term savings.</p>
+  <h2>Retirement projection</h2>
+  <label>Years until retirement <input name="years_to_retirement" inputmode="numeric" value="{{ values.years_to_retirement }}"></label>
+  <label>Total monthly pension deposits, both of you (₪) <input name="pension_monthly_contribution" inputmode="decimal" value="{{ '%.0f'|format(values.pension_monthly_contribution|int / 100) }}"></label>
+  <label>Conversion factor (balance ÷ factor = monthly pension; check your fund's report) <input name="pension_conversion_factor" inputmode="decimal" value="{{ values.pension_conversion_factor }}"></label>
+  <label>Assumed inflation (%, used to turn a fund's historical return into a "real returns" rate) <input name="assumed_inflation_pct" inputmode="decimal" value="{{ values.assumed_inflation_pct }}"></label>
+  <h2>Alerts</h2>
+  <label>Alert when an estimate moves more than (%) in a day <input name="anomaly_pct" inputmode="decimal" value="{{ values.anomaly_pct }}"></label>
+  <h2>After-tax net worth (estimate, not tax advice)</h2>
+  <label>Capital gains tax rate (%) <input name="capital_gains_rate" inputmode="decimal" value="{{ values.capital_gains_rate }}"></label>
+  <label class="inline">Include מס יסף (surtax) on large gains
+    <input type="checkbox" name="include_surtax" value="1" {% if values.include_surtax == '1' %}checked{% endif %}></label>
+  <label>מס יסף threshold per person, per year (₪) <input name="surtax_threshold" inputmode="decimal" value="{{ '%.0f'|format(values.surtax_threshold|int / 100) }}"></label>
+  <h2>Exposure</h2>
+  <label>Alert when one market is above (% of tagged exposure) <input name="exposure_max_pct" inputmode="decimal" value="{{ values.exposure_max_pct }}"></label>
+  <button class="primary">Save</button>
+</form>
+{% endblock %}

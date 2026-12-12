@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% set locked = session.status == 'approved' %}
+{% set m = session.month %}
+{% block title %}{{ m }} · Monthly session{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+<p class="eyebrow">Monthly session · {{ m|month_label }}</p>
+
+{% if locked %}
+<h1>{{ m|month_label(short=True) }} is done</h1>
+<p class="banner ok">Approved by {{ approvers|join(' and ') }} on {{ session.approved_at[:10] }}. This month is locked.</p>
+<section class="card">
+  <ul class="lines">
+    <li><div class="main"><strong>Invested this month</strong></div><div class="side-val">{{ session.savings_amount|money }}</div></li>
+    {% for bucket, amount in alloc.items() %}
+    <li><div class="main"><strong>{{ BUCKETS[bucket] }}</strong></div><div class="side-val">{{ amount|money }}</div></li>
+    {% endfor %}
+  </ul>
+  {% if session.notes %}<p class="muted">{{ session.notes }}</p>{% endif %}
+</section>
+{% if transfers %}
+<section class="card" id="transfers">
+  <h2>Transfers and purchases to make</h2>
+  <p class="muted">Tick each one once it's done. A purchase adds its units and the money to that fund, so its balance and profit or loss stay right.</p>
+  <ul class="checklist">
+  {% for t in transfers %}
+    <li>
+      <form method="post" action="/transfers/{{ t.id }}" class="transfer">
+        <input type="hidden" name="done" value="{{ '0' if t.done else '1' }}">
+        <button class="check {{ 'done' if t.done }}" aria-pressed="{{ 'true' if t.done else 'false' }}" aria-label="{{ 'Mark as not done' if t.done else 'Mark as done' }}">{{ '✓' if t.done else '' }}</button>
+        <span>{{ t.description }} · <strong>{{ t.amount|money }}</strong>
+        {% if t.done and t.applied %}<br><span class="muted">Added to the fund.</span>{% endif %}</span>
+        {% if not t.account_id and not t.holding_id and not t.done %}
+        <span class="transfer-actual">
+          <label>Which fund? <select name="fund_id"><option value="">Not a fund (just tick it)</option>
+            {% for f in fund_choices %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></label>
+        </span>
+        {% endif %}
+        {% if (t.account_id or t.holding_id) and not t.done %}
+        <span class="transfer-actual">
+          {% if t.units %}<label>Units <input name="units" inputmode="decimal" value="{{ '%g'|format(t.units) }}"></label>{% endif %}
+          <label>{{ 'Got' if t.action == 'sell' else 'Paid' }} ₪ <input name="amount" inputmode="decimal" value="{{ '%.2f'|format(t.amount / 100) }}"></label>
+        </span>
+        {% endif %}
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<p><a href="/log">See the decision log</a></p>
+
+{% else %}
+{% set order = steps|list %}
+<ol class="steps" aria-label="Steps">
+  {% for key, label in steps.items() %}
+  <li class="{{ 'current' if key == step else ('done' if loop.index0 < order.index(step) else '') }}">
+    <a href="/session/{{ m }}?step={{ key }}"{% if key == step %} aria-current="step"{% endif %}>{{ label }}</a>
+  </li>
+  {% endfor %}
+</ol>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if step == 'balances' %}
+<form method="post" action="/session/{{ m }}/balances">
+  <p class="question">First, today's balances</p>
+  <p class="muted">These funds have no units to price them, so their balance only changes when you type it. Leave one empty to keep it as it is.</p>
+  <section class="card">
+    <ul class="lines balance-lines">
+    {% for f in funds_to_update %}
+      <li>
+        <label class="main" for="bal_{{ f.acc.id }}"><strong>{{ f.acc.name }}</strong>
+          <span class="muted">{{ GROUPS.get(f.group) or BUCKETS.get(f.group, f.group) }} · {% if f.last %}{{ f.last.balance|money }} on {{ f.last.date|date_label }}{% else %}no balance yet{% endif %}</span></label>
+        <input id="bal_{{ f.acc.id }}" name="acc_{{ f.acc.id }}" inputmode="decimal" autocomplete="off"
+               placeholder="{{ '%.0f'|format((f.estimate or (f.last.balance if f.last else 0)) / 100) }}">
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  <button class="primary block">Save and continue</button>
+  <div class="step-nav"><a class="back" href="/session/{{ m }}?step=amount">Skip</a></div>
+</form>
+
+{% elif step == 'amount' %}
+<form method="post" action="/session/{{ m }}/plan">
+  <label for="savings_amount" class="question">How much is left to invest this month?</label>
+  <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" required autocomplete="off"
+         placeholder="₪0" value="{{ '%.0f'|format(session.savings_amount / 100) if session.savings_amount else '' }}">
+  <input type="hidden" name="notes" value="{{ session.notes or '' }}">
+  <input type="hidden" name="next" value="split">
+  {% for h in hints %}<p class="banner">{{ h }}</p>{% endfor %}
+  <div class="step-nav"><a class="back" href="/session/{{ m }}?step=balances">Back</a></div>
+  <button class="primary block">Continue</button>
+</form>
+
+{% elif step == 'split' %}
+<p class="question">Where should {{ session.savings_amount|money }} go?</p>
+{% if suggestion %}
+<form method="post" action="/session/{{ m }}/apply-suggestion">
+  <button class="choice recommended">
+    <span class="title"><span>Suggested by your priority rules</span><em>Use this split</em></span>
+    {% for sg in suggestion %}<span>{{ BUCKETS[sg.bucket] }}: <strong>{{ sg.amount|money }}</strong></span>
+    <span class="why">{{ sg.reason }}</span>{% endfor %}
+  </button>
+</form>
+{% endif %}
+<form method="post" action="/session/{{ m }}/plan">
+  <input type="hidden" name="savings_amount" value="{{ '%.2f'|format(session.savings_amount / 100) }}">
+  <input type="hidden" name="alloc_short_term" value="0">
+  <input type="hidden" name="notes" value="{{ session.notes or '' }}">
+  <input type="hidden" name="next" value="buy">
+  <button class="choice{{ '' if suggestion else ' recommended' }}">
+    <span class="title"><span>All to long-term savings</span><em>Default</em></span>
+    <span>Long-term savings: <strong>{{ session.savings_amount|money }}</strong></span>
+    <span class="why">Keeps everything in the buy-only portfolio.</span>
+  </button>
+</form>
+<details class="card">
+  <summary>Set your own split</summary>
+  <form method="post" action="/session/{{ m }}/plan">
+    <input type="hidden" name="savings_amount" value="{{ '%.2f'|format(session.savings_amount / 100) }}">
+    <input type="hidden" name="next" value="buy">
+    <p class="muted">Hishtalmut and pension are funded automatically. Leave long-term blank and it gets whatever is not placed elsewhere.</p>
+    {% for key in ('long_term', 'short_term') %}
+      <label class="inline">{{ BUCKETS[key] }}{% if key == 'long_term' %} <span class="tag">default</span>{% endif %}
+        <input name="alloc_{{ key }}" inputmode="decimal" autocomplete="off"
+               value="{{ '%.0f'|format(alloc[key] / 100) if alloc.get(key) and (key != 'long_term' or alloc|length > 1) else '' }}">
+      </label>
+    {% endfor %}
+    <label>Notes for the decision log
+      <textarea name="notes" rows="3">{{ session.notes }}</textarea></label>
+    <button class="primary">Save this split</button>
+  </form>
+</details>
+<p class="muted">Right now: {% for bucket, amount in alloc.items() %}{{ BUCKETS[bucket] }} {{ amount|money }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+
+{% elif step == 'buy' %}
+<p class="question">Buy these this month</p>
+{% for r in calcs %}
+<section class="card">
+  <h2>{{ CALC_PORTFOLIOS[r.portfolio] }} · {{ r.amount|money }}</h2>
+  {% include "_plan.html" %}
+</section>
+{% endfor %}
+<p class="muted">Targets are set on each bucket's Edit funds page. Once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.</p>
+<div class="step-nav">
+  <a class="back" href="/session/{{ m }}?step=split">Back</a>
+  <a class="button block" href="/session/{{ m }}?step=approve">Continue</a>
+</div>
+
+{% elif step == 'approve' %}
+<p class="question">Approve {{ m|month_label(short=True) }} together</p>
+<section class="card">
+  <ul class="lines">
+    <li><div class="main"><strong>Invested this month</strong></div><div class="side-val">{{ session.savings_amount|money }}</div></li>
+    {% for bucket, amount in alloc.items() %}
+    <li><div class="main"><strong>{{ BUCKETS[bucket] }}</strong></div><div class="side-val">{{ amount|money }}</div></li>
+    {% endfor %}
+  </ul>
+</section>
+<p class="muted">{% if approvers %}Approved so far by {{ approvers|join(', ') }}. Waiting for the other partner.{% else %}Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.{% endif %}</p>
+{% if user.name not in approvers %}
+<form method="post" action="/session/{{ m }}/approve"><button class="primary block">Approve as {{ user.name }}</button></form>
+{% endif %}
+<div class="step-nav"><a class="back" href="/session/{{ m }}?step=buy">Back</a></div>
+{% endif %}
+{% endif %}
+{% endblock %}

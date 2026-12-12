@@ -1,0 +1,206 @@
+"""After-tax net worth, following Israeli capital gains tax for individuals. An
+estimate for planning, not tax advice - the page says so too.
+
+- IRA: never taxed.
+- Pension: excluded from after-tax totals entirely (shown separately).
+- Keren Hishtalmut: counted as tax-free in the total (tax-free once 6 years have
+  passed; the tax that would apply if withdrawn early is shown as a note only).
+- Everything else (emergency, short-term, long-term, including keren kaspit):
+  taxed on the real gain at `capital_gains_rate` (default 25%), with gains and
+  losses offsetting each other across all of them, as if sold in the same year.
+
+Two tax methods, picked per fund (`accounts.tax_method`, defaulting from currency):
+- `ils_cpi`: funds bought in shekels. Real gain = nominal gain minus the inflationary
+  part of the cost (CPI now / CPI then).
+- `foreign_fx`: securities bought in foreign currency. The gain is measured two ways
+  (as if held in the foreign currency, and as the actual shekel result) and the
+  smaller gain / smaller-magnitude loss is used - never the larger of either.
+
+The math functions here are pure (plain numbers in, a dict out) so they're easy to
+test independently of the database; `fund_tax`/`portfolio_tax` do the DB lookups
+(current value, cost basis, CPI, FX rates) and call them.
+"""
+from datetime import date
+
+from . import estimates, projection
+from .db import get_setting
+
+SURTAX_RATE = 0.05
+
+
+def ils_cpi_tax(cost: int, nominal_gain: int, inflation_pct: float) -> dict:
+    """cost, nominal_gain in agorot. inflation_pct = cpi_now / cpi_then - 1 (can be
+    negative). A nominal loss is never enlarged by inflation; inflation never adds
+    to a gain either when it was itself negative."""
+    if nominal_gain <= 0:
+        return {"taxable_gain": 0, "deductible_loss": -nominal_gain, "inflationary_amount": 0}
+    inflationary_amount = round(cost * inflation_pct) if inflation_pct > 0 else 0
+    return {"taxable_gain": max(0, nominal_gain - inflationary_amount), "deductible_loss": 0,
+            "inflationary_amount": inflationary_amount}
+
+
+def foreign_fx_tax(cost_fx: float, value_fx: float, rate_now: float, cost_ils: int, value_ils: int) -> dict:
+    """A = the gain as if held in the foreign currency, converted at today's rate.
+    B = the actual nominal shekel gain (today's value vs. the shekel cost at
+    purchase). Both gains -> the smaller is taxable. Both losses -> the smaller
+    (closer to zero) is deductible. Mixed sign -> neither (no gain, no loss)."""
+    a = (value_fx - cost_fx) * rate_now
+    b = value_ils - cost_ils
+    if a > 0 and b > 0:
+        return {"taxable_gain": round(min(a, b)), "deductible_loss": 0}
+    if a < 0 and b < 0:
+        return {"taxable_gain": 0, "deductible_loss": round(min(-a, -b))}
+    return {"taxable_gain": 0, "deductible_loss": 0}
+
+
+def cpi_at(conn, on_or_before: str) -> float | None:
+    row = conn.execute(
+        "SELECT value FROM market_data WHERE source = 'cbs' AND kind = 'cpi' AND date <= ? ORDER BY date DESC LIMIT 1",
+        (on_or_before[:7],),
+    ).fetchone()
+    return row["value"] if row else None
+
+
+def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
+    """One fund's gain/loss and taxable gain or deductible loss, in isolation
+    (before any loss offset against other funds - see portfolio_tax)."""
+    today = today or date.today().isoformat()
+    method = account["tax_method"] or ("ils_cpi" if (account["currency"] or "ILS").upper() == "ILS" else "foreign_fx")
+    out = {
+        "account": account, "value": value, "method": method, "cost": None, "cost_unknown": False,
+        "approx_date": False, "approx_fx": False, "nominal_gain": 0, "taxable_gain": 0,
+        "deductible_loss": 0, "note": "",
+    }
+    # Units bought on a known day have a known cost; only without one does the typed amount count.
+    from_date = bool(account["invested_date"] and account["shares"] and account["tracked_basis"]
+                     and account["tracked_since"] == account["invested_date"])
+    invested = account["tracked_basis"] if from_date else account["invested"]
+    if not invested:
+        out["cost_unknown"] = True
+        out["note"] = "Cost unknown - set the day you bought this fund to include it in the tax total."
+        return out
+
+    invested_date = account["invested_date"]
+    if not invested_date:
+        row = conn.execute(
+            "SELECT MIN(date) d FROM snapshots WHERE account_id = ? AND kind = 'entered'", (account["id"],)
+        ).fetchone()
+        invested_date = (row["d"] if row and row["d"] else today)
+        out["approx_date"] = True
+
+    out["cost"] = invested
+    nominal_gain = value - invested
+    out["nominal_gain"] = nominal_gain
+
+    if method == "ils_cpi":
+        cpi_then, cpi_now = cpi_at(conn, invested_date), cpi_at(conn, today)
+        if cpi_then and cpi_now:
+            r = ils_cpi_tax(invested, nominal_gain, cpi_now / cpi_then - 1)
+        else:
+            r = {"taxable_gain": max(0, nominal_gain), "deductible_loss": max(0, -nominal_gain), "inflationary_amount": 0}
+            out["note"] = "CPI unavailable - showing the nominal gain, not inflation-adjusted."
+        out.update(r)
+        return out
+
+    # foreign_fx
+    currency = (account["currency"] or "USD").upper()
+    rate_now = estimates.fx_rate(conn, currency, today)
+    rate_then = (account["tracked_fx"] if from_date else None) or estimates.fx_rate(conn, currency, invested_date)
+    if rate_now is None or rate_then is None:
+        out["note"] = "rate missing"
+        return out
+    invested_fx = None if from_date else account["invested_fx"]
+    if not invested_fx:
+        invested_fx = invested / rate_then
+        out["approx_fx"] = True
+    out.update(foreign_fx_tax(invested_fx, value / rate_now, rate_now, invested, value))
+    return out
+
+
+def gains_by_owner(conn, rows: list[dict]) -> dict[str, int]:
+    """Each fund's taxable gain attributed to a person, for the surtax threshold
+    (which is per person). A 'joint' fund splits between the two registered users;
+    with any other number of users registered, it's simply kept under 'joint'."""
+    users = [r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id LIMIT 2").fetchall()]
+    out: dict[str, int] = {}
+    for r in rows:
+        gain = r.get("taxable_gain", 0)
+        if gain <= 0:
+            continue
+        owner = (r["account"]["owner"] or "joint").strip() or "joint"
+        if owner == "joint" and len(users) == 2:
+            half = gain // 2
+            out[users[0]] = out.get(users[0], 0) + half
+            out[users[1]] = out.get(users[1], 0) + (gain - half)
+        else:
+            out[owner] = out.get(owner, 0) + gain
+    return out
+
+
+def surtax_amount(gain_by_owner: dict[str, int], threshold: int, rate: float = SURTAX_RATE) -> int:
+    """מס יסף: an extra `rate` on each person's capital gain above `threshold`."""
+    return sum(round(max(0, g - threshold) * rate) for g in gain_by_owner.values())
+
+
+def portfolio_tax(conn, today: str | None = None, values: dict | None = None) -> dict:
+    """Every active account's tax treatment, with loss offset applied across the
+    taxable ones (emergency/short-term/long-term, not IRA/pension/Hishtalmut)."""
+    from . import portfolio as pm  # local import: portfolio.py is imported by main at top level
+
+    today = today or date.today().isoformat()
+    values = values if values is not None else estimates.current_values(conn)
+    rate = float(get_setting(conn, "capital_gains_rate") or 25) / 100
+    rows: list[dict] = []
+    pension_value = 0
+
+    for acc in conn.execute("SELECT * FROM accounts WHERE active = 1 ORDER BY bucket, name"):
+        value = values.get(acc["id"], (0, False))[0]
+        if acc["bucket"] == "pension":
+            pension_value += value
+            continue
+        group = pm.group_of(acc)
+        if group == "ira":
+            rows.append({"account": acc, "group": "ira", "value": value, "method": "ira",
+                         "cost": None, "cost_unknown": False, "approx_date": False, "approx_fx": False,
+                         "nominal_gain": 0, "taxable_gain": 0, "deductible_loss": 0, "tax": 0,
+                         "after_tax": value, "note": "IRA - never taxed."})
+            continue
+        if acc["bucket"] == "hishtalmut":
+            r = fund_tax(conn, acc, value, today)
+            r["group"] = "hishtalmut"
+            r["tax"] = round(rate * r["taxable_gain"])
+            liq = projection.hishtalmut_liquidity(acc["opened_on"], date.fromisoformat(today))
+            if liq and liq["liquid"]:
+                r["after_tax"], hint = value, "Tax-free - 6 years have passed."
+            else:
+                r["after_tax"] = value  # counted as tax-free in the total either way
+                hint = (f"Would owe about ₪{r['tax'] / 100:,.0f} if withdrawn now; counted as tax-free "
+                        "since no early withdrawal is planned.") if r["tax"] else "Would owe nothing if withdrawn now."
+            r["note"] = (r["note"] + " " if r["note"] else "") + hint
+            rows.append(r)
+            continue
+        # taxable: emergency / short_term / long_term (ira already handled above)
+        r = fund_tax(conn, acc, value, today)
+        r["group"] = group
+        r["tax"] = round(rate * r["taxable_gain"])
+        r["after_tax"] = value - r["tax"]
+        rows.append(r)
+
+    taxable_rows = [r for r in rows if r["group"] in ("emergency", "short_term", "long_term")]
+    total_gain = sum(r["taxable_gain"] for r in taxable_rows)
+    total_loss = sum(r["deductible_loss"] for r in taxable_rows)
+    net_gain = max(0, total_gain - total_loss)
+    carry_forward = max(0, total_loss - total_gain)
+    base_tax = round(rate * net_gain)
+    threshold = int(get_setting(conn, "surtax_threshold") or 72_156_000)
+    surtax_on = get_setting(conn, "include_surtax") == "1"
+    surtax = surtax_amount(gains_by_owner(conn, taxable_rows), threshold) if surtax_on else 0
+
+    return {
+        "rows": rows, "pension_value": pension_value, "rate": rate,
+        "total_gain": total_gain, "total_loss": total_loss, "net_gain": net_gain,
+        "carry_forward": carry_forward, "base_tax": base_tax, "surtax": surtax,
+        "total_tax": base_tax + surtax, "unknown_cost": [r for r in rows if r.get("cost_unknown")],
+        "surtax_threshold": threshold,
+        "surtax_hint": surtax_on and net_gain > threshold,
+    }

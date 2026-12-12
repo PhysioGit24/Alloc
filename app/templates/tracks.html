@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Investment tracks{% endblock %}
+{% block content %}
+<h1>Investment tracks</h1>
+<p class="muted">Every account side by side. A Hishtalmut S&amp;P 500 track and an S&amp;P 500 ETF can differ in fees, currency hedging, cash held and tax, so each uses its own published returns.</p>
+<section class="card scroll">
+<table class="tracks">
+  <thead><tr><th>Account</th><th class="num">Value</th><th class="num">Share</th><th class="num">Last month</th><th class="num">12 months</th></tr></thead>
+  <tbody>
+  {% for a in accounts %}
+    {% set v = values.get(a.id) %}{% set r = returns.get(a.id) %}
+    <tr>
+      <td><bdi>{{ a.name }}</bdi><br><span class="muted">{{ a.track or '—' }}{% if a.symbol %} · {{ a.symbol }}{% endif %}{% if a.currency and a.currency != 'ILS' %} · {{ a.currency }}{% endif %}</span></td>
+      <td class="num">{{ (v[0] if v else none)|money }}{% if v and v[1] %}<br><span class="muted">estimate</span>{% endif %}</td>
+      <td class="num">{{ ((v[0] / total * 100)|round(1) ~ '%') if v else '—' }}</td>
+      <td class="num">{{ ('%+.1f%%'|format(r.last)) if r else '—' }}</td>
+      <td class="num">{{ ('%+.1f%%'|format(r.twelve)) if r and r.twelve is not none else '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+<section class="card">
+  <h2>Data sources</h2>
+  {% if not status %}<p class="muted">The daily job has not run yet.</p>{% endif %}
+  <ul class="plain">{% for s in status %}
+    <li>{{ s.source }}: {% if s.last_error %}<span class="status behind">failing</span> <span class="muted">{{ s.last_error }}</span>{% else %}<span class="status on_track">OK</span>{% endif %} <span class="muted">last success {{ (s.last_ok or 'never')[:16]|replace('T', ' ') }}</span></li>
+  {% endfor %}</ul>
+</section>
+{% endblock %}

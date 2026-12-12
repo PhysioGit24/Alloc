@@ -1,0 +1,240 @@
+"""After-tax net worth: Israeli capital gains tax (estimate, not advice)."""
+from datetime import date
+
+import pytest
+
+from app import db, logic, sources, tax
+
+
+def add(conn, name, bucket, **kw):
+    cols = {"name": name, "bucket": bucket, **kw}
+    conn.execute(f"INSERT INTO accounts ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", list(cols.values()))
+    conn.commit()
+    return conn.execute("SELECT id FROM accounts WHERE name = ?", (name,)).fetchone()["id"]
+
+
+def enter(conn, acc_id, balance, on):
+    s = logic.get_or_create_session(conn, on[:7])
+    logic.save_balances(conn, s, {acc_id: balance}, "A", on_date=on)
+
+
+# ---- CBS CPI parser ------------------------------------------------------------
+
+def test_parse_cbs_cpi():
+    data = {"month": [{"code": 120010, "name": "x", "date": [
+        {"year": 2026, "month": 9, "currBase": {"baseDesc": "2024", "value": 105.3}},
+        {"year": 2026, "month": 8, "currBase": {"baseDesc": "2024", "value": 105.8}},
+        {"year": 2024, "month": 1, "currBase": {"baseDesc": "2024", "value": 100.0}},
+    ]}]}
+    rows = sources.parse_cbs_cpi(data)
+    assert rows == [("2024-01", 100.0), ("2026-08", 105.8), ("2026-09", 105.3)]
+    with pytest.raises(sources.SourceError):
+        sources.parse_cbs_cpi({"month": []})
+
+
+# ---- ils_cpi_tax (pure) ---------------------------------------------------------
+
+def test_ils_cpi_tax_positive_inflation():
+    r = tax.ils_cpi_tax(cost=100_00, nominal_gain=2000, inflation_pct=0.05)
+    assert r == {"taxable_gain": 1500, "deductible_loss": 0, "inflationary_amount": 500}
+
+
+def test_ils_cpi_tax_inflation_larger_than_gain():
+    r = tax.ils_cpi_tax(cost=100_00, nominal_gain=300, inflation_pct=0.10)
+    assert r == {"taxable_gain": 0, "deductible_loss": 0, "inflationary_amount": 1000}
+
+
+def test_ils_cpi_tax_negative_inflation_does_not_grow_the_gain():
+    r = tax.ils_cpi_tax(cost=100_00, nominal_gain=1000, inflation_pct=-0.05)
+    assert r == {"taxable_gain": 1000, "deductible_loss": 0, "inflationary_amount": 0}
+
+
+def test_ils_cpi_tax_nominal_loss():
+    r = tax.ils_cpi_tax(cost=100_00, nominal_gain=-500, inflation_pct=0.08)
+    assert r == {"taxable_gain": 0, "deductible_loss": 500, "inflationary_amount": 0}
+
+
+# ---- foreign_fx_tax (pure): all four A/B combinations --------------------------
+
+def test_foreign_fx_tax_both_gains_takes_the_smaller():
+    r = tax.foreign_fx_tax(cost_fx=1000, value_fx=1200, rate_now=4.0, cost_ils=3600, value_ils=4800)
+    assert r == {"taxable_gain": 800, "deductible_loss": 0}  # a=800, b=1200
+
+
+def test_foreign_fx_tax_both_losses_takes_the_smaller_magnitude():
+    r = tax.foreign_fx_tax(cost_fx=1000, value_fx=900, rate_now=4.0, cost_ils=4200, value_ils=3800)
+    assert r == {"taxable_gain": 0, "deductible_loss": 400}  # a=-400, b=-400
+
+
+def test_foreign_fx_tax_gain_in_fx_loss_in_ils_is_neither():
+    r = tax.foreign_fx_tax(cost_fx=1000, value_fx=1200, rate_now=3.0, cost_ils=4000, value_ils=3900)
+    assert r == {"taxable_gain": 0, "deductible_loss": 0}  # a=600 (gain), b=-100 (loss)
+
+
+def test_foreign_fx_tax_loss_in_fx_gain_in_ils_is_neither():
+    r = tax.foreign_fx_tax(cost_fx=1000, value_fx=950, rate_now=4.0, cost_ils=3000, value_ils=3800)
+    assert r == {"taxable_gain": 0, "deductible_loss": 0}  # a=-200 (loss), b=800 (gain)
+
+
+# ---- fund_tax: missing cost basis, CPI fallback --------------------------------
+
+def test_fund_tax_missing_cost_basis(conn):
+    acc_id = add(conn, "No cost", "long_term", currency="ILS")
+    acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, acc, value=100_00)
+    assert r["cost_unknown"] is True
+    assert r["taxable_gain"] == 0 and r["deductible_loss"] == 0
+    assert "Cost unknown" in r["note"]
+
+
+def test_fund_tax_cpi_unavailable_falls_back_to_nominal(conn):
+    acc_id = add(conn, "ILS fund", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
+    acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, acc, value=150_00, today="2026-01-01")  # no CPI rows seeded at all
+    assert r["taxable_gain"] == 5000 and "CPI unavailable" in r["note"]
+
+
+def test_fund_tax_ils_cpi_uses_seeded_cpi(conn):
+    conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
+                     [("2024-01", 100.0), ("2026-01", 105.0)])
+    acc_id = add(conn, "ILS fund", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
+    acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, acc, value=150_00, today="2026-01-01")
+    # inflation_pct = 0.05 -> inflationary_amount = round(100_00 * 0.05) = 500
+    assert r["inflationary_amount"] == 500 and r["taxable_gain"] == 5000 - 500
+
+
+def test_fund_tax_foreign_fx_missing_rate(conn):
+    acc_id = add(conn, "US fund", "long_term", currency="USD", invested=100_00, invested_date="2024-01-01")
+    acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, acc, value=150_00, today="2026-01-01")  # no fx rows seeded
+    assert r["note"] == "rate missing"
+
+
+# ---- portfolio_tax: loss offset, IRA, pension, Hishtalmut ----------------------
+
+def test_portfolio_tax_offsets_gains_and_losses_and_carries_forward(conn):
+    conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
+                     [("2024-01", 100.0), ("2026-01", 105.0)])
+    gain = add(conn, "Gainer", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
+    enter(conn, gain, 150_00, "2026-01-01")  # nominal gain 50_00, inflation-adjusted taxable_gain 4500
+    loss = add(conn, "Loser", "short_term", currency="ILS", invested=200_00, invested_date="2024-01-01")
+    enter(conn, loss, 150_00, "2026-01-01")  # nominal loss 50_00 -> deductible_loss 5000
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    assert result["total_gain"] == 4500 and result["total_loss"] == 5000
+    assert result["net_gain"] == 0 and result["carry_forward"] == 500
+    assert result["base_tax"] == 0
+
+
+def test_portfolio_tax_ira_is_never_taxed(conn):
+    acc = add(conn, "IRA fund", "long_term", portfolio="ira", currency="ILS", invested=100_00)
+    enter(conn, acc, 500_00, "2026-01-01")  # a huge "gain" that must still not be taxed
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    row = next(r for r in result["rows"] if r["account"]["id"] == acc)
+    assert row["tax"] == 0 and row["after_tax"] == 500_00 and "never taxed" in row["note"]
+    assert result["total_gain"] == 0  # doesn't enter the taxable pool at all
+
+
+def test_portfolio_tax_pension_is_excluded_entirely(conn):
+    acc = add(conn, "Pension fund", "pension", currency="ILS", invested=100_00)
+    enter(conn, acc, 300_00, "2026-01-01")
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    assert result["pension_value"] == 300_00
+    assert all(r["account"]["id"] != acc for r in result["rows"])  # not listed among taxable/IRA rows
+
+
+def test_portfolio_tax_hishtalmut_before_and_after_six_years(conn):
+    old = add(conn, "Old Hishtalmut", "hishtalmut", currency="ILS", invested=100_00, opened_on="2018-01-01")
+    enter(conn, old, 150_00, "2026-01-01")
+    new = add(conn, "New Hishtalmut", "hishtalmut", currency="ILS", invested=100_00, opened_on="2024-01-01")
+    enter(conn, new, 150_00, "2026-01-01")
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    old_row = next(r for r in result["rows"] if r["account"]["id"] == old)
+    new_row = next(r for r in result["rows"] if r["account"]["id"] == new)
+    # Both count as tax-free in the total either way...
+    assert old_row["after_tax"] == 150_00 and new_row["after_tax"] == 150_00
+    # ...but only the unlocked one says so; the locked one shows what it would owe.
+    assert "Tax-free" in old_row["note"]
+    assert "Would owe" in new_row["note"] or "Would owe nothing" in new_row["note"]
+    assert result["total_gain"] == 0  # Hishtalmut never joins the loss-offset pool
+
+
+# ---- surtax ---------------------------------------------------------------------
+
+def test_surtax_off_by_default(conn):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
+    acc = add(conn, "Joint fund", "long_term", currency="ILS", owner="joint", invested=100_00)
+    enter(conn, acc, 3100_00, "2026-01-01")  # nominal gain 3000_00, no CPI seeded -> taxable_gain 3000_00
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    assert result["surtax"] == 0
+    assert result["total_tax"] == result["base_tax"]
+
+
+def test_surtax_on_splits_joint_ownership_in_half(conn):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
+    db.set_setting(conn, "include_surtax", "1")
+    db.set_setting(conn, "surtax_threshold", str(1000_00))  # a small threshold so the test stays simple
+    acc = add(conn, "Joint fund", "long_term", currency="ILS", owner="joint", invested=100_00)
+    enter(conn, acc, 3100_00, "2026-01-01")  # taxable_gain 3000_00 (no CPI) -> 1500_00 per person
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    # Each person's gain above the 1000_00 threshold is 500_00; 5% of that, twice.
+    assert result["surtax"] == round(500_00 * 0.05) * 2
+    assert result["total_tax"] == result["base_tax"] + result["surtax"]
+    assert result["surtax_hint"] is True
+
+
+# ---- routes ---------------------------------------------------------------------
+
+def test_networth_page_shows_after_tax_breakdown(client):
+    client.post("/accounts", data={"name": "ILS fund", "bucket": "long_term", "currency": "ILS",
+                                    "invested": "10000", "invested_date": "2024-01-01"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "15000"})
+    # Also an IRA account - its row is built by hand in portfolio_tax() rather than
+    # via fund_tax(), which once had a different (and incomplete) set of keys; this
+    # specifically guards that it renders through the real template, not just the
+    # dict shape in isolation.
+    client.post("/accounts", data={"name": "IRA fund", "bucket": "ira"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_2": "5000"})
+    page = client.get("/networth").text
+    assert "After-tax net worth (estimate)" in page
+    assert "ILS fund" in page and "IRA fund" in page and "How this is calculated" in page
+    r = client.get("/")
+    assert "After tax" in r.text
+
+
+def test_settings_page_has_tax_fields_and_saves_them(client):
+    page = client.get("/settings").text
+    assert "capital_gains_rate" in page and "surtax_threshold" in page
+    r = client.post("/settings", data={
+        "monthly_expenses": "10000", "capital_gains_rate": "30", "include_surtax": "1",
+        "surtax_threshold": "500000",
+    })
+    assert r.status_code == 200  # the client follows the redirect to the 200 it lands on
+    assert client.db.execute("SELECT value FROM settings WHERE key='capital_gains_rate'").fetchone()["value"] == "30"
+    assert client.db.execute("SELECT value FROM settings WHERE key='include_surtax'").fetchone()["value"] == "1"
+
+
+def test_account_save_accepts_tax_fields(client):
+    r = client.post("/accounts", data={
+        "name": "US fund", "bucket": "long_term", "currency": "USD", "tax_method": "foreign_fx",
+        "invested": "10000", "invested_date": "2024-06-15", "invested_fx": "2700.50",
+    })
+    assert r.status_code == 200
+    acc = client.db.execute("SELECT * FROM accounts WHERE name = 'US fund'").fetchone()
+    assert acc["tax_method"] == "foreign_fx" and acc["invested_date"] == "2024-06-15" and acc["invested_fx"] == 270050
+
+
+def test_account_save_rejects_bad_tax_method(client):
+    r = client.post("/accounts", data={"name": "X", "bucket": "long_term", "tax_method": "bogus"})
+    assert r.status_code == 400
+
+
+def test_gains_by_owner_splits_joint_and_keeps_others_separate(conn):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
+    rows = [
+        {"account": {"owner": "joint"}, "taxable_gain": 1000_00},
+        {"account": {"owner": "Alex"}, "taxable_gain": 200_00},
+        {"account": {"owner": ""}, "taxable_gain": 0},  # no gain, should not appear
+    ]
+    out = tax.gains_by_owner(conn, rows)
+    assert out == {"Alex": 700_00, "Partner": 500_00}
