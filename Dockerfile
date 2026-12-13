@@ -1,4 +1,5 @@
-FROM python:3.13-slim
+# python:3.13-slim, pinned by digest (Dependabot keeps it current)
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     FD_DB_PATH=/data/finance.db FD_SECRET_KEY_FILE=/run/secrets/fd_secret_key
@@ -8,7 +9,7 @@ RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app 
 
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY LICENSE .
 COPY app ./app
 
