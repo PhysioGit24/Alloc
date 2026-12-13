@@ -1,3 +1,5 @@
+[![Tests and image](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml)
+
 # Family Finance
 
 A self-hosted dashboard for a household's savings in Israel: goals, accounts and funds, a guided monthly session, and a retirement projection. You type your balances and units; the app follows public prices and fund returns. It runs on your own server and never asks for a bank or broker password.
@@ -60,6 +62,7 @@ FD_SECRET_KEY=dev FD_DB_PATH=/tmp/fd-dev.db .venv/bin/uvicorn app.main:app --rel
 ```
 
 - Money is integer agorot everywhere, never floats.
+- Dependencies are listed in `requirements*.in`. After changing one, regenerate the hashed lock file on Python 3.13: `pip-compile --allow-unsafe --generate-hashes --strip-extras -o requirements.txt requirements.in`, and the same for `requirements-dev`.
 - The schema is in `app/db.py` and is applied on every start, so changes must be additive.
 - No inline scripts or styles: the security policy blocks them.
 
