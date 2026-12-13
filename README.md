@@ -1,8 +1,60 @@
 # Family Finance
 
-A self-hosted dashboard for a household's savings in Israel: goals, accounts and funds, a guided monthly session, and a retirement projection. You type your balances and units; the app follows public prices and fund returns. It runs on your own server and never asks for a bank or broker password.
+**A self-hosted savings dashboard for households in Israel.** Passkeys instead of passwords, a locked-down container, and a deployment guide for encrypted storage, private network access and encrypted backups.
 
-It is built for one household per installation. Server-rendered Python (FastAPI, Jinja2, SQLite), with no JavaScript framework and no build step.
+<img src="docs/images/overview.png" width="640" alt="The overview page with made-up demo data: total savings, a one-year chart and the menu">
+
+*Made-up demo data, from [`scripts/seed_demo.py`](scripts/seed_demo.py).*
+
+- **Problem:** a household's savings sit in several places (bank, broker, Keren Hishtalmut, pension), so it's hard to see the whole picture and decide together where this month's money goes.
+- **Who it's for:** a household in Israel that plans its savings once a month. One household per installation.
+- **Why self-hosted:** a complete list of what a family owns is sensitive. It stays on your own server, and the app never asks for a bank or broker password.
+
+## Security design
+
+**In every installation**
+
+| Control | What it does | Where |
+| --- | --- | --- |
+| Passkeys only | WebAuthn sign-in that requires Face ID, a fingerprint or the device PIN. No passwords exist. A new person needs a one-time invite made on the server. | [`app/auth.py`](app/auth.py) |
+| Server-side sessions | Random tokens, stored only as SHA-256 hashes. They expire after 12 hours, and signing out deletes them. Invite codes are stored as hashes too. | [`app/auth.py`](app/auth.py) |
+| Rate limit | Sign-in pauses after 10 failed attempts from one address, or 30 in all, within 15 minutes. | [`app/auth.py`](app/auth.py) |
+| Locked-down containers | Read-only filesystem, `/tmp` in memory, all Linux capabilities dropped, `no-new-privileges`, and a user that isn't root. | [`docker-compose.yml`](docker-compose.yml), [`Dockerfile`](Dockerfile) |
+| Closed by default | The port is open to the server itself (`127.0.0.1`) and nothing else. | [`docker-compose.yml`](docker-compose.yml) |
+| Browser defences | Strict Content-Security-Policy, same-origin check on every change, host check against DNS rebinding, `SameSite=strict` cookies. | [`app/main.py`](app/main.py) |
+| History that can't be edited | Database triggers refuse to change or delete balances, approved months and the activity log. | [`app/db.py`](app/db.py) |
+
+**Added by the [server setup guide](deploy/SETUP.md)** (the quick start below doesn't include these)
+
+| Control | What it does | Where |
+| --- | --- | --- |
+| Encrypted data volume | The database lives in a LUKS2 volume, locked after each reboot. The app refuses to start while it's locked. | [`setup-encrypted-volume.sh`](deploy/setup-encrypted-volume.sh), [`unlock.sh`](deploy/unlock.sh) |
+| Private network only | Reached over HTTPS inside your Tailscale network, with an example rule that lets only two people in. | [`tailscale-acl.example.hujson`](deploy/tailscale-acl.example.hujson) |
+| Encrypted backups | restic encrypts each nightly backup before it leaves the server. Keeps 30 daily and 24 monthly copies. | [`backup.sh`](deploy/backup.sh) |
+
+### Threat model
+
+**What's at stake:** names, account and fund names, balances, goals and every past decision. No bank or broker logins, and no way to move money.
+
+This assumes the server setup guide was followed.
+
+| Attacker | What stops them | What's left |
+| --- | --- | --- |
+| Someone on the internet | No public port: the app is reachable only through Tailscale. Behind that, a passkey. | Someone who takes over your Tailscale account reaches the sign-in page, not the data. |
+| A device on the same network | The app listens on `127.0.0.1`, so the home network can't reach it. The Tailscale rule limits who can. | Tailscale's default rule allows everyone in your network. Remove it, or the example rule limits nothing. |
+| A stolen disk | The database is in the LUKS volume, and backups are encrypted. | The restic password file sits outside that volume, so a thief who also gets the backup can read it. With automatic TPM unlock, stealing the whole machine is enough. |
+| A lost laptop or phone | A passkey needs the device's own unlock. Sessions end within 12 hours. | The app has no screen for removing a passkey. Remove the device from Tailscale, and the passkey from your passkey provider. |
+
+**Out of scope:** someone with root or Docker access to the server, malware on a device you're signed in on, a compromised passkey provider, and one household member hiding things from the other (both see everything).
+
+## Success metrics
+
+| Metric | Why it shows the product works | Target | Today |
+| --- | --- | --- | --- |
+| Monthly sessions approved, out of months since setup | The monthly session is the core habit. If it's skipped, nothing else matters. | TODO(Eshed): target | TODO(Eshed): value |
+| Goals with a date that are on track | Shows whether the sessions lead to saving enough, not only to recording it. | TODO(Eshed): target | TODO(Eshed): value |
+
+The app already holds both: approved months are in the decision log, and each goal shows whether it's on track. There is no telemetry, so each household sees only its own numbers.
 
 > **Not financial or tax advice.** The calculator, tax figures and projections are estimates based on what you type and on public data that can be late or wrong. Check anything that matters before you act on it.
 
@@ -37,13 +89,11 @@ That's all: prices update by themselves once a day, and your data stays in a Doc
 - **Change a setting:** copy [.env.example](.env.example) to `.env` next to `docker-compose.yml`.
 - **Build it yourself:** `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
 
-## Privacy and security
+## Privacy
 
-- Passkeys only, with no passwords to leak. Sign-ins are kept on the server and last 12 hours at most.
 - Your data is one SQLite file on your server. There is no analytics, and the browser loads nothing from other sites.
 - The server asks public sources for prices, so those sites see which funds it asks about, but not your units or amounts.
-- Balances, approved months and the activity log can't be changed afterwards; the database itself refuses.
-- A strict Content-Security-Policy, same-origin checks, and a read-only container that doesn't run as root.
+- Phone notifications are off unless you set them up, and never contain amounts or account names.
 
 ## Data sources
 
@@ -59,6 +109,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 FD_SECRET_KEY=dev FD_DB_PATH=/tmp/fd-dev.db .venv/bin/uvicorn app.main:app --reload --port 8080
 ```
 
+To try it with made-up data, fill a new database before starting the app:
+
+```bash
+export FD_SECRET_KEY=dev FD_DB_PATH=/tmp/fd-demo.db
+.venv/bin/python -m scripts.seed_demo
+.venv/bin/python -m app.cli invite "Demo One"     # prints the sign-in link
+.venv/bin/uvicorn app.main:app --port 8080
+```
+
+- The server is Python (FastAPI, Jinja2, SQLite), with no JavaScript framework and no build step.
 - Money is integer agorot everywhere, never floats.
 - The schema is in `app/db.py` and is applied on every start, so changes must be additive.
 - No inline scripts or styles: the security policy blocks them.
