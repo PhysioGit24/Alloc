@@ -4,7 +4,9 @@
 #   RESTIC_PASSWORD_FILE=/root/.finance-restic-pass
 #   LOCAL_REPOSITORY=/mnt/usb/finance-restic   (optional second copy)
 set -euo pipefail
+set -a  # restic reads its password and storage keys from the environment
 source /etc/finance-backup.env
+set +a
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MNT=${MNT:-/srv/finance}
 
