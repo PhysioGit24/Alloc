@@ -4,7 +4,7 @@ import math
 import os
 import re
 import secrets
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,8 +34,10 @@ CSP = (
 def _secret_key() -> str:
     key = os.environ.get("FD_SECRET_KEY")
     path = os.environ.get("FD_SECRET_KEY_FILE")
-    if not key and path and os.path.exists(path):
-        key = Path(path).read_text().strip()
+    if not key and path:
+        key = Path(path).read_text().strip() if os.path.isfile(path) else ""
+        if not key:
+            raise RuntimeError(f"FD_SECRET_KEY_FILE is set to {path}, but that file is missing or empty.")
     if key:
         return key
     # None given: make one on the first start and keep it next to the database.
@@ -142,14 +144,14 @@ def create_app() -> FastAPI:
     marker = os.environ.get("FD_DATA_MARKER")
     if marker and not os.path.exists(marker):
         raise RuntimeError(f"{marker} is missing: the encrypted data volume is not mounted. Run deploy/unlock.sh")
+    if urlsplit(auth.origin()).hostname != auth.rp_id():
+        raise RuntimeError(f"FD_ORIGIN ({auth.origin()}) and FD_RP_ID ({auth.rp_id()}) don't match, so nobody could sign in. "
+                           "FD_RP_ID is the name in FD_ORIGIN, without https:// or a port.")
     conn = db.connect()
     db.init(conn)
     gains.set_up(conn)
     # Two users, tiny load: handling one request at a time keeps every transaction simple and safe.
     one_at_a_time = asyncio.Lock()
-    # Throttles alerts.refresh() on the overview page; independent of the daily job's own call.
-    _alerts_refreshed_at = {"at": None}
-    ALERTS_REFRESH_INTERVAL = timedelta(minutes=5)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -268,10 +270,6 @@ def create_app() -> FastAPI:
     def overview(request: Request, user=Depends(current_user)):
         if setup.is_fresh(conn):
             return RedirectResponse("/setup", status_code=303)
-        now = datetime.now(timezone.utc)
-        if _alerts_refreshed_at["at"] is None or now - _alerts_refreshed_at["at"] > ALERTS_REFRESH_INTERVAL:
-            alerts.refresh(conn)  # keeps "needs attention" current between daily runs
-            _alerts_refreshed_at["at"] = now
         summaries = logic.bucket_summaries(conn)
         by_key = {s.key: s for s in summaries}
         month = logic.current_month()
@@ -415,7 +413,7 @@ def create_app() -> FastAPI:
 
     @app.get("/session/{month}", response_class=HTMLResponse)
     def session_page(request: Request, month: str, user=Depends(current_user)):
-        session = logic.get_or_create_session(conn, _month(month))
+        session = logic.get_session(conn, _month(month))
         alloc = logic.allocations(conn, session["id"])
         _, hints = logic.suggested_allocation(conn, session["savings_amount"])
         if not alloc:

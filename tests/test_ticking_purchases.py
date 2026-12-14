@@ -57,10 +57,11 @@ def test_checklist_made_before_the_upgrade_still_finds_the_fund(client):
     ids = _load(client.db)
     sp = ids["S&P 500 fund"]
     s = client.db.execute("INSERT INTO sessions (month, savings_amount, status, approved_at, created_at) "
-                          "VALUES ('2026-09', 0, 'approved', '2026-10-01', 'x')").lastrowid
+                          "VALUES ('2026-09', 0, 'draft', NULL, 'x')").lastrowid
     # An old line: wording only, no fund on it.
     t = client.db.execute("INSERT INTO transfers (session_id, description, amount) VALUES (?, 'Buy 4 units of S&P 500 fund', 12480)",
                           (s,)).lastrowid
+    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s,))
     client.db.commit()
     page = client.get("/session/2026-09").text
     assert re.search(r'name="units"[^>]*value="4"', page)
@@ -74,8 +75,9 @@ def test_checklist_made_before_the_upgrade_still_finds_the_fund(client):
 def test_a_line_with_no_fund_can_be_pointed_at_one(client):
     ids = _load(client.db)
     s = client.db.execute("INSERT INTO sessions (month, savings_amount, status, approved_at, created_at) "
-                          "VALUES ('2026-09', 0, 'approved', '2026-10-01', 'x')").lastrowid
+                          "VALUES ('2026-09', 0, 'draft', NULL, 'x')").lastrowid
     t = client.db.execute("INSERT INTO transfers (session_id, description, amount) VALUES (?, 'Invest in Long-term savings', 100000)", (s,)).lastrowid
+    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s,))
     client.db.commit()
     assert "Which fund?" in client.get("/session/2026-09").text
     acc = ids["קרן אג״ח"]
@@ -91,8 +93,9 @@ def test_fund_inside_a_multi_fund_account(client):
     h = client.db.execute("INSERT INTO holdings (account_id, name, target_pct) VALUES (?, 'Inner fund', 100)", (a,)).lastrowid
     client.db.execute("INSERT INTO snapshots (account_id, holding_id, date, balance, kind, created_at) VALUES (?, ?, date('now'), 50000, 'entered', 'x')", (a, h))
     s = client.db.execute("INSERT INTO sessions (month, savings_amount, status, approved_at, created_at) "
-                          "VALUES ('2026-09', 0, 'approved', '2026-10-01', 'x')").lastrowid
+                          "VALUES ('2026-09', 0, 'draft', NULL, 'x')").lastrowid
     t = client.db.execute("INSERT INTO transfers (session_id, description, amount) VALUES (?, 'Buy Inner fund', 10000)", (s,)).lastrowid
+    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s,))
     client.db.commit()
     client.post(f"/transfers/{t}", data={"done": "1"})
     assert logic.latest_holding_balances(client.db)[h]["balance"] == 60000
@@ -148,9 +151,10 @@ def test_units_and_invested_in_value_and_gain_out(client):
     client.db.commit()
     assert "= <strong>₪40,000</strong>" in client.get("/accounts/goal/long_term").text
     s = client.db.execute("INSERT INTO sessions (month, savings_amount, status, approved_at, created_at) "
-                          "VALUES ('2026-09', 0, 'approved', '2026-10-01', 'x')").lastrowid
+                          "VALUES ('2026-09', 0, 'draft', NULL, 'x')").lastrowid
     t = client.db.execute("INSERT INTO transfers (session_id, description, amount, account_id, units) "
                           "VALUES (?, 'Buy 10 units', 40000, ?, 10)", (s, acc)).lastrowid
+    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s,))
     client.db.commit()
     client.post(f"/transfers/{t}", data={"done": "1"})
     row = client.db.execute("SELECT shares, invested FROM accounts WHERE id = ?", (acc,)).fetchone()

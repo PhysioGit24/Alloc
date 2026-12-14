@@ -126,14 +126,14 @@ def test_alerts_open_and_close(conn):
     acc = add(conn, "Bank", "short_term")
     today = date(2026, 10, 17)
     alerts.refresh(conn, today)
-    keys = {a["key"] for a in alerts.open_alerts(conn)}
+    keys = {a["key"] for a in conn.execute("SELECT key FROM alerts WHERE resolved_at IS NULL")}
     assert f"balance:{acc}" in keys and "session:2026-09" in keys
     enter(conn, "2026-10", {acc: 100}, "2026-10-17")
     conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x')")
     s = logic.get_or_create_session(conn, "2026-09")
     logic.approve(conn, s, 1, "A")  # the only user approves, so the month locks
     alerts.refresh(conn, today)
-    assert alerts.open_alerts(conn) == []
+    assert conn.execute("SELECT key FROM alerts WHERE resolved_at IS NULL").fetchall() == []
 
 
 def test_anomaly_alert_on_sharp_move(conn):

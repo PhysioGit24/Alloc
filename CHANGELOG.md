@@ -4,6 +4,14 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Changed
+
+- The database now refuses every change to an approved month's split, approvals and transfers, except ticking a transfer on or off
+- Opening a page never writes to the database
+- The app stops with a clear message when `FD_SECRET_KEY_FILE` points to a missing or empty file, or when `FD_ORIGIN` and `FD_RP_ID` don't match
+- The image no longer sets `FD_SECRET_KEY_FILE`. If you mount your own key file, set it in `.env`
+- Back up before updating: v1.0.0 can't tick off purchases on a database this version has opened
+
 ### Fixed
 
 - Recording the same calculator plan twice asks first, so units aren't counted twice
