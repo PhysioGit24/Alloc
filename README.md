@@ -49,15 +49,6 @@ This assumes the server setup guide was followed.
 
 **Out of scope:** someone with root or Docker access to the server, malware on a device you're signed in on, a compromised passkey provider, and one household member hiding things from the other (both see everything).
 
-## Success metrics
-
-| Metric | Why it shows the product works | Target | Today |
-| --- | --- | --- | --- |
-| Monthly sessions approved, out of months since setup | The monthly session is the core habit. If it's skipped, nothing else matters. | TODO(Eshed): target | TODO(Eshed): value |
-| Goals with a date that are on track | Shows whether the sessions lead to saving enough, not only to recording it. | TODO(Eshed): target | TODO(Eshed): value |
-
-The app already holds both: approved months are in the decision log, and each goal shows whether it's on track. There is no telemetry, so each household sees only its own numbers.
-
 > **Not financial or tax advice.** The calculator, tax figures and projections are estimates based on what you type and on public data that can be late or wrong. Check anything that matters before you act on it.
 
 ## What it does
