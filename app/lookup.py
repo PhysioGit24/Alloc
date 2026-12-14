@@ -7,6 +7,8 @@ Keren Hishtalmut or pension fund; anything else is a ticker on Yahoo. The prices
 fetched along the way are cached in market_data exactly as the daily job stores
 them, so a fund saved with its units gets a balance right away.
 """
+import sys
+
 from . import estimates, portfolio, sources
 from .db import now, transaction
 
@@ -90,7 +92,9 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
                    "currency": major, "price": price,
                    "last_date": info["rows"][-1][0]}
     except (sources.SourceError, ValueError) as exc:
-        return {"found": False, "message": f"Couldn't find {q} right now ({exc}). You can still fill it in by hand."}
+        # The detail can hold parser or network internals, so it goes to the server's log, not the browser.
+        print(f"lookup of {q!r} failed: {exc}", file=sys.stderr)
+        return {"found": False, "message": f"Couldn't find {q} right now. You can still fill it in by hand."}
 
     if out["price_source"] in sources.PRICE_FETCHERS:
         out["unit_ils"] = portfolio.market_price(conn, out)  # agorot, for "≈ ₪ today" on the form

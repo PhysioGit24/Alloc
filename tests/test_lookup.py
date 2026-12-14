@@ -394,3 +394,12 @@ def test_a_fund_inside_an_account_has_a_target_too(client):
     assert client.db.execute("SELECT target_pct FROM holdings").fetchone()[0] == 0
     r = client.post(f"/accounts/holdings/{h}", data={"name": "Inner", "target_pct": "150"}, follow_redirects=False)
     assert "error" in r.headers["location"]
+
+
+def test_a_failed_lookup_keeps_the_detail_on_the_server(client, monkeypatch, capsys):
+    def fail(symbol):
+        raise sources.SourceError("Yahoo: unexpected response (internal detail)")
+    monkeypatch.setattr(sources, "fetch_price_info", fail)
+    page = client.get("/funds/lookup?q=abc")
+    assert page.json() == {"found": False, "message": "Couldn't find abc right now. You can still fill it in by hand."}
+    assert "internal detail" in capsys.readouterr().err
