@@ -72,21 +72,21 @@
     {{ whatif.pension_balance|money }}, long-term + IRA savings {{ whatif.savings_balance|money }}, today.</p>
   <form method="get" action="/retirement" id="whatif-form"
         data-pension-balance="{{ whatif.pension_balance }}" data-savings-balance="{{ whatif.savings_balance }}"
-        data-factor="{{ whatif.factor }}">
+        data-factor="{{ whatif.factor }}" data-plan-total="{{ whatif.current_plan_total }}">
     <label>Years to retirement: <span id="age-value">{{ whatif.years }}</span>
-      <input type="range" name="age" min="0" max="60" step="1" value="{{ whatif.years }}"></label>
+      <input type="range" name="age" min="0" max="{{ whatif.max_years }}" step="1" value="{{ whatif.years }}"></label>
     <label>Monthly long-term + IRA savings (₪): <span id="monthly-value">{{ '%.0f'|format(whatif.monthly_savings / 100) }}</span>
-      <input type="range" name="monthly" min="0" max="20000" step="100" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}"></label>
+      <input type="range" name="monthly" min="0" max="{{ whatif.max_savings }}" step="100" data-exact="{{ whatif.monthly_savings / 100 }}" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}"></label>
     <label>Monthly pension + Hishtalmut deposits (₪): <span id="pension-monthly-value">{{ '%.0f'|format(whatif.monthly_pension / 100) }}</span>
-      <input type="range" name="pension_monthly" min="0" max="20000" step="100" value="{{ '%.0f'|format(whatif.monthly_pension / 100) }}"></label>
+      <input type="range" name="pension_monthly" min="0" max="{{ whatif.max_pension }}" step="100" data-exact="{{ whatif.monthly_pension / 100 }}" value="{{ '%.0f'|format(whatif.monthly_pension / 100) }}"></label>
     <label>Real annual return: <span id="rate-value">{{ (whatif.rate * 100)|round(1) }}</span>%
-      <input type="range" name="rate" min="0" max="8" step="0.1" value="{{ (whatif.rate * 100)|round(1) }}"></label>
+      <input type="range" name="rate" min="{{ whatif.min_rate }}" max="{{ whatif.max_rate }}" step="0.1" data-exact="{{ whatif.rate * 100 }}" value="{{ (whatif.rate * 100)|round(1) }}"></label>
     <button class="primary">Recalculate</button>
     <a href="/retirement">Reset to our plan</a>
   </form>
   <p>Projected total at retirement: <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
   <p>Estimated monthly pension income <span class="muted">(annuity estimate, balance ÷ {{ whatif.factor|round(0)|int }})</span>: <strong id="whatif-income">{{ whatif.monthly_income|money }}</strong></p>
-  <p class="muted">{{ '%+.0f'|format(whatif.difference / 100) }}₪ vs. your current plan ({{ whatif.current_plan_total|money }}).</p>
+  <p class="muted"><span id="whatif-difference">{{ '+' if whatif.difference >= 0 else '−' }}{{ (whatif.difference|abs)|money }}</span> vs. your current plan ({{ whatif.current_plan_total|money }}).</p>
 </section>
 <script src="/static/whatif.js"></script>
 {% endblock %}

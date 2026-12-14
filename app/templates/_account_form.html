@@ -27,9 +27,9 @@
 
   <label data-name class="name-field">Name <input name="name" placeholder="e.g. Bank deposit"></label>
   <div class="field-pair">
-    <label data-units>Units <input name="shares" inputmode="decimal" autocomplete="off" placeholder="e.g. 40"></label>
-    <label data-balance>Balance today ₪ <input name="balance" inputmode="decimal" autocomplete="off" placeholder="e.g. 50,000"></label>
-    <label data-only-bucket="emergency long_term short_term ira">Target % <input name="target_pct" inputmode="decimal" autocomplete="off" placeholder="optional"></label>
+    <label data-units>Units <input name="shares" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="e.g. 40"></label>
+    <label data-balance>Balance today ₪ <input name="balance" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="e.g. 50,000"></label>
+    <label data-only-bucket="emergency long_term short_term ira">Target % <input name="target_pct" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="optional"></label>
   </div>
   <p class="hint" data-units-value></p>
   <div data-bought>

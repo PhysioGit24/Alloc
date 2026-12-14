@@ -1,15 +1,20 @@
 import asyncio
 import json
+import math
 import os
+import re
 import secrets
 from urllib.parse import quote, urlencode
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import alerts, auth, calculator, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
@@ -50,6 +55,13 @@ class NotSignedIn(Exception):
     pass
 
 
+# Checked by the browser before a form is sent, so a typo is pointed out where it was made and
+# nothing typed is lost. logic.parse_money and parse_number are the real check.
+_RULE = 'pattern="\\s*₪?\\s*(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d{%s})?\\s*" title="%s"'
+MONEY_RULE = Markup(_RULE % ("1,2", "An amount such as 1,250 or 12.50"))
+NUMBER_RULE = Markup(_RULE % ("1,", "A number such as 12 or 12.5"))
+
+
 def _clamp(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
 
@@ -81,10 +93,10 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
                                 + int(db.get_setting(conn, "hishtalmut_monthly") or 0))
     factor = float(db.get_setting(conn, "pension_conversion_factor") or 200)
 
-    years = int(_clamp(_whatif_query_num(request, "age", proj["years"]), 0, 60))
-    monthly_savings = round(_clamp(_whatif_query_num(request, "monthly", default_monthly_savings / 100), 0, 100_000) * 100)
-    monthly_pension = round(_clamp(_whatif_query_num(request, "pension_monthly", default_monthly_pension / 100), 0, 100_000) * 100)
-    rate = _clamp(_whatif_query_num(request, "rate", expected_rate * 100), 0, 8) / 100
+    years = int(_clamp(_whatif_query_num(request, "age", proj["years"]), 0, max(60, proj["years"])))
+    monthly_savings = round(_clamp(_whatif_query_num(request, "monthly", default_monthly_savings / 100), 0, max(100_000, default_monthly_savings / 100)) * 100)
+    monthly_pension = round(_clamp(_whatif_query_num(request, "pension_monthly", default_monthly_pension / 100), 0, max(100_000, default_monthly_pension / 100)) * 100)
+    rate = _clamp(_whatif_query_num(request, "rate", expected_rate * 100), min(0, expected_rate * 100), max(8, expected_rate * 100)) / 100
 
     pension_total = projection.future_value(pension_balance, monthly_pension, years, rate)
     savings_total = projection.future_value(savings_balance, monthly_savings, years, rate)
@@ -96,6 +108,10 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
     return {
         "years": years, "monthly_savings": monthly_savings, "monthly_pension": monthly_pension, "rate": rate,
         "factor": factor, "pension_balance": pension_balance, "savings_balance": savings_balance,
+        # The sliders reach past the present plan, whatever it is.
+        "max_years": max(60, proj["years"]), "min_rate": min(0, math.floor(expected_rate * 100)), "max_rate": max(8, math.ceil(expected_rate * 100)),
+        "max_savings": max(20_000, math.ceil(monthly_savings / 100_000) * 1_000),
+        "max_pension": max(20_000, math.ceil(monthly_pension / 100_000) * 1_000),
         "total": total, "monthly_income": round(total / factor),
         "current_plan_total": current_plan_total, "difference": total - current_plan_total,
     }
@@ -112,6 +128,8 @@ def create_app() -> FastAPI:
     templates.env.filters["month_label"] = logic.fmt_month_label
     templates.env.filters["date_label"] = logic.fmt_date_label
     templates.env.globals["BUCKETS"] = BUCKETS
+    templates.env.globals["MONEY_RULE"] = MONEY_RULE
+    templates.env.globals["NUMBER_RULE"] = NUMBER_RULE
     templates.env.globals["APP_NAME"] = db.app_name()
     templates.env.globals["GROUPS"] = pm.GROUPS
     templates.env.globals["year_bars"] = year_bars
@@ -184,6 +202,28 @@ def create_app() -> FastAPI:
     async def locked(request: Request, exc: logic.LockedError):
         return templates.TemplateResponse(request, "error.html", {"message": str(exc)}, status_code=409)
 
+    def error_page(request: Request, status: int, message: str):
+        if request.url.path.startswith(("/auth/", "/funds/lookup")):  # read by a script
+            return JSONResponse({"detail": message}, status_code=status)
+        title = "Page not found" if status == 404 else "That didn't work"
+        return templates.TemplateResponse(request, "error.html", {"title": title, "message": message}, status_code=status)
+
+    @app.exception_handler(AnyHTTPException)
+    async def http_error(request: Request, exc: AnyHTTPException):
+        message = "There is nothing at this address." if exc.status_code == 404 and exc.detail == "Not Found" else str(exc.detail)
+        return error_page(request, exc.status_code, message)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(request: Request, exc: RequestValidationError):
+        if any(e["loc"][0] == "path" for e in exc.errors()):
+            return error_page(request, 404, "There is nothing at this address.")
+        return error_page(request, 422, "Something is missing from the form: " + ", ".join(
+            str(e["loc"][-1]).replace("_", " ") for e in exc.errors()) + ".")
+
+    @app.exception_handler(OverflowError)
+    async def too_large(request: Request, exc: OverflowError):
+        return error_page(request, 400, "That number is too large.")
+
     def current_user(request: Request) -> dict:
         user = auth.session_user(request)
         if not user:
@@ -247,7 +287,7 @@ def create_app() -> FastAPI:
         nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
                           "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
         tax_summary = tax.portfolio_tax(conn, values=values)
-        net_worth_after_tax = nw["net"] - tax_summary["total_tax"]
+        net_worth_after_tax = nw_no_pension["net"] - tax_summary["total_tax"]
 
         # The chart on top: savings (entered and estimated) over 12 months or all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
@@ -351,10 +391,9 @@ def create_app() -> FastAPI:
         return RedirectResponse(f"/session/{logic.current_month()}{suffix}", status_code=303)
 
     def _month(month: str) -> str:
-        try:
-            datetime.strptime(month, "%Y-%m")
-        except ValueError:
-            raise HTTPException(404)
+        # One spelling per month ("2026-1" would be a second January), and none that hasn't begun.
+        if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", month, re.ASCII) or month > logic.current_month():
+            raise HTTPException(404, "There is no session for that month.")
         return month
 
     SESSION_STEPS = {"balances": "Balances", "amount": "Amount", "split": "Split", "buy": "Buy", "approve": "Approve"}
@@ -399,6 +438,7 @@ def create_app() -> FastAPI:
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
                                       "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY name").fetchall(),
             error=request.query_params.get("error"), funds_to_update=funds_to_update,
+            split_buckets=SESSION_ALLOC_BUCKETS,
         )
 
     @app.post("/session/{month}/balances")
@@ -413,7 +453,7 @@ def create_app() -> FastAPI:
             return RedirectResponse(f"/session/{month}?step=balances&{_err(exc)}", status_code=303)
         return RedirectResponse(f"/session/{month}?step=amount", status_code=303)
 
-    SESSION_ALLOC_BUCKETS = ("long_term", "short_term")
+    SESSION_ALLOC_BUCKETS = ("long_term", "short_term", "emergency")
 
     @app.post("/session/{month}/plan")
     async def session_plan(request: Request, month: str, user=Depends(current_user)):
@@ -468,7 +508,7 @@ def create_app() -> FastAPI:
         fund_id = int(form["fund_id"]) if str(form.get("fund_id", "")).isdigit() else None
         try:
             if str(form.get("units", "")).strip():
-                units = float(str(form["units"]).replace(",", ""))
+                units = logic.parse_number(str(form["units"]), logic.MAX_UNITS)
             if str(form.get("amount", "")).strip():
                 amount = logic.parse_money(str(form["amount"]))
         except ValueError:
@@ -550,7 +590,7 @@ def create_app() -> FastAPI:
         return render(
             request, "networth.html", user, nw=nw,
             chart=band_chart({"Net worth": points}) if points else None, tax_summary=tax_summary,
-            net_worth_after_tax=nw["net"] - tax_summary["total_tax"],
+            net_worth_after_tax=nw["net"] - tax_summary["pension_value"] - tax_summary["total_tax"],
         )
 
     @app.get("/returns", response_class=HTMLResponse)
@@ -613,7 +653,7 @@ def create_app() -> FastAPI:
         try:
             value = logic.parse_money(income) if income.strip() else None
         except ValueError:
-            raise HTTPException(400, "Income must be a number.")
+            raise HTTPException(400, "Income: type an amount such as 250,000.")
         with transaction(conn):
             db.set_setting(conn, f"income_{year}", str(value) if value is not None else "")
             audit(conn, user["name"], "year_income_saved", {"year": year})
@@ -627,8 +667,10 @@ def create_app() -> FastAPI:
         try:
             amount = logic.parse_money(value)
         except ValueError:
-            raise HTTPException(400, "Value must be a number.")
+            raise HTTPException(400, "Value: type an amount such as 1,250,000.")
         with transaction(conn):
+            if id and not conn.execute("SELECT 1 FROM net_items WHERE id = ?", (id,)).fetchone():
+                raise HTTPException(404)
             if not id:
                 if kind not in ("asset", "liability") or not name.strip():
                     raise HTTPException(400, "Name and type are required.")
@@ -731,16 +773,24 @@ def create_app() -> FastAPI:
             recorded=request.query_params.get("recorded"),
         )
 
+    def recorded_today(group: str, amount: int) -> int:
+        """How many times a plan for this portfolio and amount was recorded in the last day."""
+        since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
+        return sum((d := json.loads(r["detail"])).get("portfolio") == group and d.get("amount") == amount for r in conn.execute(
+            "SELECT detail FROM audit_log WHERE action = 'plan_recorded' AND ts > ?", (since,)))
+
     @app.post("/accounts/record-plan")
     def accounts_record_plan(user=Depends(current_user), group: str = Form(...), amount: str = Form(...),
-                             plan_index: int = Form(0)):
+                             plan_index: int = Form(0, ge=0), again: int = Form(0)):
         """"Record as bought": the plan shown on the Calculator, applied to each fund's units,
         balance and money invested, as if each line had been ticked off."""
         if group not in pm.CALC_KEYS:
             raise HTTPException(400, "Unknown portfolio.")
         try:
-            result = pm.calculate(conn, group, logic.parse_money(amount))
-            plan = result.plans[plan_index]
+            money = logic.parse_money(amount)
+            if again != recorded_today(group, money):  # pressed twice, or Back and pressed again: ask
+                return RedirectResponse(f"/calculator?{urlencode({'portfolio': group, 'amount': amount})}#result", status_code=303)
+            plan = pm.calculate(conn, group, money).plans[plan_index]
         except (ValueError, IndexError):
             raise HTTPException(400, "That plan can't be recorded.")
         count = 0
@@ -750,7 +800,7 @@ def create_app() -> FastAPI:
                     continue  # a fund inside a multi-fund account: its balance is typed per holding
                 logic.apply_purchase(conn, line.account_id, line.units, line.amount, sell=line.action == "sell")
                 count += 1
-            audit(conn, user["name"], "plan_recorded", {"portfolio": group, "lines": count})
+            audit(conn, user["name"], "plan_recorded", {"portfolio": group, "lines": count, "amount": money})
         return RedirectResponse(f"/accounts?g={group}&recorded={count}", status_code=303)
 
     @app.get("/accounts/goal/{key}", response_class=HTMLResponse)
@@ -817,7 +867,7 @@ def create_app() -> FastAPI:
                 continue
             units, invested, target = (str(form.get(f"{n}_{i}", "")).strip() for n in ("units", "invested", "target"))
             try:
-                units_val = float(units.replace(",", "")) if units else None
+                units_val = logic.parse_number(units, logic.MAX_UNITS) if units else None
                 invested_val = logic.parse_money(invested) if invested else acc["invested"]
                 target_val = float(target) if target else 0.0 if f"target_{i}" in form else acc["target_pct"]
                 if (units_val is not None and units_val < 0) or (invested_val is not None and invested_val < 0) \
@@ -873,7 +923,7 @@ def create_app() -> FastAPI:
             owner=acc["owner"], track=acc["track"], active=str(acc["active"]), price_source=acc["price_source"],
             symbol=acc["symbol"], currency=acc["currency"], opened_on=acc["opened_on"] or "",
             target_pct=repr(acc["target_pct"] or 0), unit_price=amount(acc["unit_price"]),
-            shares="" if acc["shares"] is None else repr(acc["shares"]), invested=None, tax_method=acc["tax_method"],
+            shares="" if acc["shares"] is None else logic.plain_number(acc["shares"]), invested=None, tax_method=acc["tax_method"],
             invested_date=acc["invested_date"] or "", invested_fx=amount(acc["invested_fx"]),
             exposure_market=acc["exposure_market"], exposure_currency=acc["exposure_currency"], balance="",
             exposure_index=acc["exposure_index"],
@@ -886,7 +936,7 @@ def create_app() -> FastAPI:
         page = f"/accounts/{account_id}/edit"
         if not value and field in ("name", "units", "balance", "bucket"):
             return RedirectResponse(f"{page}?{urlencode({'error': 'Type something to save.', 'field': field})}", status_code=303)
-        now[column] = value.replace(",", "") if field in ("units", "target") else value
+        now[column] = value
         try:
             done = account_save(user=user, id=account_id, return_to="/accounts", full_form="", **now)
         except HTTPException as exc:
@@ -1088,7 +1138,7 @@ def create_app() -> FastAPI:
         except ValueError:
             raise HTTPException(400, "Target % is 0 to 100 and the unit price is a positive number.")
         try:
-            shares_val = float(shares) if shares.strip() else None
+            shares_val = logic.parse_number(shares, logic.MAX_UNITS) if shares.strip() else None
             if invested is None and id:  # no form asks for it any more; what was typed once is kept
                 kept = conn.execute("SELECT invested FROM accounts WHERE id = ?", (id,)).fetchone()
                 invested_val = kept["invested"] if kept else None
@@ -1100,7 +1150,7 @@ def create_app() -> FastAPI:
             if shares_val is not None and shares_val < 0:
                 raise ValueError
         except ValueError:
-            raise HTTPException(400, "Shares must be a number and money invested must be an amount.")
+            raise HTTPException(400, "Type a number such as 1,250 or 12.50.")
         if shares_val is not None and (price_source not in PRICE_FETCHERS or not symbol.strip()):
             raise HTTPException(400, "Units only apply to a fund with a market price (a ticker or TASE number).")
         if tax_method not in ("", "ils_cpi", "foreign_fx"):
@@ -1245,7 +1295,7 @@ def create_app() -> FastAPI:
         try:
             amount = logic.parse_money(target_amount)
         except ValueError:
-            raise HTTPException(400, "Target amount must be a number.")
+            raise HTTPException(400, "Target: type an amount such as 80,000.")
         try:
             due = logic.parse_date(target_date)
         except ValueError:
@@ -1273,15 +1323,15 @@ def create_app() -> FastAPI:
     def calculator_page(request: Request, portfolio: str = "long_term", amount: str = "",
                         user=Depends(current_user)):
         chosen = portfolio if portfolio in calculator.PORTFOLIOS else "long_term"
-        result = None
+        result, recorded = None, 0
         if amount.strip():
             try:
                 money = logic.parse_money(amount)
             except ValueError:
                 raise HTTPException(400, "Please enter an amount in shekels.")
-            result = pm.calculate(conn, chosen, money)
+            result, recorded = pm.calculate(conn, chosen, money), recorded_today(chosen, money)
         return render(
-            request, "calculator.html", user, chosen=chosen, amount_text=amount, result=result,
+            request, "calculator.html", user, chosen=chosen, amount_text=amount, result=result, recorded=recorded,
             drift={k: pm.drift(conn, k) for k in calculator.PORTFOLIOS},
             rules=pm.settings(conn),
         )
@@ -1319,23 +1369,35 @@ def create_app() -> FastAPI:
         capital_gains_rate: str = Form("25"), include_surtax: str = Form("0"),
         surtax_threshold: str = Form("721560"), exposure_max_pct: str = Form("70"),
     ):
-        try:
-            lo, hi = float(emergency_months_min), float(emergency_months_max)
-            expenses = logic.parse_money(monthly_expenses)
-            hishtalmut = logic.parse_money(hishtalmut_monthly)
-            years = int(years_to_retirement)
-            contribution = logic.parse_money(pension_monthly_contribution)
-            factor, anomaly = float(pension_conversion_factor), float(anomaly_pct)
-            inflation = float(assumed_inflation_pct)
-            cg_rate = float(capital_gains_rate)
-            threshold = logic.parse_money(surtax_threshold)
-            exposure_max = float(exposure_max_pct)
-            if years < 0 or factor <= 0 or anomaly <= 0 or not 0 <= cg_rate <= 100 or not 0 < exposure_max <= 100:
-                raise ValueError
-        except ValueError:
-            raise HTTPException(400, "Please enter numbers.")
-        if not 0 < lo <= hi:
-            raise HTTPException(400, "The minimum months must be positive and not above the maximum.")
+        def read(label: str, text: str, lowest: float, highest: float, whole: bool = False) -> float:
+            try:
+                value = logic.parse_number(text)
+            except ValueError:
+                value = math.nan
+            if not lowest <= value <= highest or (whole and value != int(value)):
+                raise HTTPException(400, f"{label}: type a {'whole ' if whole else ''}number from {lowest:g} to {highest:g}. Nothing was saved.")
+            return value
+
+        def read_money(label: str, text: str) -> int:
+            try:
+                return logic.parse_money(text)
+            except ValueError:
+                raise HTTPException(400, f"{label}: type an amount such as 12,000. Nothing was saved.")
+
+        expenses = read_money("Monthly living expenses", monthly_expenses)
+        lo = read("Emergency fund, minimum months", emergency_months_min, 0.1, 120)
+        hi = read("Emergency fund, maximum months", emergency_months_max, 0.1, 120)
+        hishtalmut = read_money("Keren Hishtalmut deposit", hishtalmut_monthly)
+        years = int(read("Years until retirement", years_to_retirement, 0, 80, whole=True))
+        contribution = read_money("Monthly pension deposits", pension_monthly_contribution)
+        factor = read("Conversion factor", pension_conversion_factor, 1, 1000)
+        inflation = read("Assumed inflation", assumed_inflation_pct, 0, 50)
+        anomaly = read("Alert when an estimate moves", anomaly_pct, 0.1, 100)
+        cg_rate = read("Capital gains tax rate", capital_gains_rate, 0, 100)
+        threshold = read_money("Surtax threshold", surtax_threshold)
+        exposure_max = read("Alert when one market is above", exposure_max_pct, 1, 100)
+        if lo > hi:
+            raise HTTPException(400, "Emergency fund: the minimum months can't be above the maximum. Nothing was saved.")
         with transaction(conn):
             db.set_setting(conn, "monthly_expenses", str(expenses))
             db.set_setting(conn, "emergency_months_min", f"{lo:g}")

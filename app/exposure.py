@@ -5,7 +5,7 @@ unmatched stays untagged on purpose rather than guessed."""
 from . import estimates, makeup
 
 EXPOSURE_MARKETS = {
-    "us_large": "US large-cap", "us_tech": "US tech", "global": "Global", "israel": "Israel",
+    "us_large": "US large-cap", "us_tech": "US tech", "global": "Global", "europe": "Europe", "israel": "Israel",
     "emerging": "Emerging markets", "gold": "Gold", "crypto": "Crypto", "bonds": "Bonds", "cash": "Cash",
     "other": "Other",
 }
@@ -51,13 +51,11 @@ def counted_as(conn, include_pension: bool = True, values: dict | None = None) -
 
 
 def max_market_share(conn, include_pension: bool = True) -> tuple[str, float] | None:
-    """The single largest tagged market's share of the total (0-100), for the
-    concentration alert. None when there's nothing tagged yet or no money at all."""
-    totals: dict[str, int] = {}
-    for acc, value in _funds(conn, include_pension):
-        if acc["exposure_market"]:
-            totals[acc["exposure_market"]] = totals.get(acc["exposure_market"], 0) + value
-    if not totals:
+    """The largest market and its share (0-100) of all the money, the same number the Exposure
+    page shows, for the concentration alert. None when no market is known."""
+    totals = breakdown(conn, "market", include_pension)
+    known = {k: v for k, v in totals.items() if k != makeup.UNTAGGED and v}
+    if not known:
         return None
-    market, value = max(totals.items(), key=lambda kv: kv[1])
-    return market, value / sum(totals.values()) * 100
+    market = max(known, key=known.get)
+    return market, known[market] / sum(totals.values()) * 100

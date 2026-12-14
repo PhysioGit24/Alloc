@@ -8,7 +8,7 @@
   <h2>Try an amount</h2>
   <label>Portfolio
     <select name="portfolio">{% for k, l in CALC_PORTFOLIOS.items() %}<option value="{{ k }}" {% if k == chosen %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-  <label>Amount to invest (₪, 0 to only rebalance) <input name="amount" inputmode="decimal" value="{{ amount_text }}"></label>
+  <label>Amount to invest (₪, 0 to only rebalance) <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ amount_text }}"></label>
   <button class="primary">Calculate</button>
 </form>
 
@@ -21,7 +21,9 @@
     <input type="hidden" name="group" value="{{ result.portfolio }}">
     <input type="hidden" name="amount" value="{{ amount_text }}">
     <input type="hidden" name="plan_index" value="{{ loop.index0 }}">
-    <button class="secondary block">Record {{ '“' ~ p.label ~ '”' if result.plans|length > 1 else 'these purchases' }} as done</button>
+    {% if recorded %}<input type="hidden" name="again" value="{{ recorded }}">
+    <p class="banner" role="status">You already recorded a plan for this amount in the last day. This is a new plan on top of it.</p>{% endif %}
+    <button class="secondary block">Record {{ '“' ~ p.label ~ '”' if result.plans|length > 1 else 'these purchases' }} {{ 'again, as another purchase' if recorded else 'as done' }}</button>
   </form>
   {% endif %}{% endfor %}
 </section>
@@ -66,11 +68,11 @@
 
 <form method="post" action="/calculator/settings" class="card stack" id="rules">
   <h2>Rules</h2>
-  <label>Balanced when within ± (% of the target) <input name="band_pct" inputmode="decimal" value="{{ rules.band_pct|round(2) }}"></label>
+  <label>Balanced when within ± (% of the target) <input name="band_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ rules.band_pct|round(2) }}"></label>
   <p class="muted">With 10, a fund with a 30% target counts as balanced anywhere from 27% to 33%.</p>
-  <label>Fee per trade (₪) <input name="fee" inputmode="decimal" value="{{ '%.2f'|format(rules.fee / 100) }}"></label>
-  <label>Skip trades smaller than (₪) <input name="min_trade" inputmode="decimal" value="{{ '%.0f'|format(rules.min_trade / 100) }}"></label>
-  <label>Always leave in the account (₪) <input name="reserve" inputmode="decimal" value="{{ '%.0f'|format(rules.reserve / 100) }}"></label>
+  <label>Fee per trade (₪) <input name="fee" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.2f'|format(rules.fee / 100) }}"></label>
+  <label>Skip trades smaller than (₪) <input name="min_trade" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(rules.min_trade / 100) }}"></label>
+  <label>Always leave in the account (₪) <input name="reserve" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(rules.reserve / 100) }}"></label>
   <button class="primary">Save rules</button>
 </form>
 {% endblock %}

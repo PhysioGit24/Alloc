@@ -107,9 +107,14 @@ def summary(conn, year: int, today: date | None = None) -> dict:
     # FX/cost-basis state, which is out of scope for a yearly summary - flagged
     # on the page itself, not just here.
     today_tax, today_nw = tax.portfolio_tax(conn), projection.net_worth(conn)
-    effective_rate = (today_tax["total_tax"] / today_nw["savings"]) if today_nw["savings"] else 0.0
-    nw_start["after_tax"] = nw_start["net"] - round(nw_start["savings"] * effective_rate)
-    nw_end["after_tax"] = nw_end["net"] - round(nw_end["savings"] * effective_rate)
+    # Without the pension, as on the Net worth page: it's paid out monthly and taxed differently.
+    taxed_now = today_nw["savings"] - today_tax["pension_value"]
+    effective_rate = today_tax["total_tax"] / taxed_now if taxed_now else 0.0
+    pension_ids = {r["id"] for r in conn.execute("SELECT id FROM accounts WHERE bucket = 'pension'")}
+    pension = history.timeline(conn, pension_ids, entered_only=True)
+    for nw, day in ((nw_start, start), (nw_end, end)):
+        pension_then = history.value_at(pension, day) or 0
+        nw["after_tax"] = nw["net"] - pension_then - round((nw["savings"] - pension_then) * effective_rate)
 
     from . import portfolio as pm
     portfolio_returns = {}

@@ -5,6 +5,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 
 from . import calculator
 from .db import BUCKETS, audit, get_setting, now, transaction
@@ -16,18 +17,38 @@ class LockedError(Exception):
     pass
 
 
+# Commas only between thousands: "12,50" or "2.500,00" would otherwise be read as another amount.
+GROUPED = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
+MAX_AMOUNT = 10**13  # agorot (100 billion shekels); far below what SQLite can store
+MAX_UNITS = 10**9
+
+
+def parse_number(text: str | None, limit: float = math.inf) -> float:
+    """'1,234.56' -> 1234.56. ValueError for anything else, below zero or above `limit`."""
+    text = (text or "").replace("₪", "").strip()
+    if text.startswith("-"):
+        raise ValueError("amounts cannot be negative")
+    if not re.fullmatch(rf"(?:{GROUPED}(?:\.\d*)?|\.\d+)", text, re.ASCII):
+        raise ValueError("Type a number such as 1,250 or 12.50.")
+    if float(text.replace(",", "")) > limit:
+        raise ValueError("That number is too large.")
+    return float(text.replace(",", ""))
+
+
+def plain_number(value: float) -> str:
+    """Every digit of a number and no exponent, so parse_number gives back exactly the same."""
+    return f"{Decimal(repr(value)):f}"
+
+
 def parse_money(text: str | None) -> int:
     """'12,345.6' -> 1234560 agorot. Blank means zero."""
-    text = (text or "").replace(",", "").replace("₪", "").strip()
+    text = (text or "").replace("₪", "").strip()
     if not text:
         return 0
-    value = float(text) * 100
-    if not math.isfinite(value):
-        raise ValueError("that isn't an amount")
-    value = round(value)
-    if value < 0:
-        raise ValueError("amounts cannot be negative")
-    return value
+    # "1.500" is more likely fifteen hundred written the European way than one and a half.
+    if re.fullmatch(r"\d{1,3}\.\d{3}", text, re.ASCII):
+        raise ValueError("Type an amount such as 1,250 or 12.50.")
+    return round(parse_number(text, MAX_AMOUNT / 100) * 100)
 
 
 def fmt_money(agorot: int | None) -> str:
@@ -333,7 +354,8 @@ def approve(conn, session, user_id: int, user_name: str) -> bool:
             return False
         # Build the to-do list of transfers, then lock. Each line names its fund when
         # there is one, so ticking it off can add the units and money to that fund.
-        planned = {r.portfolio: r for r in calculator_results(conn, session) if r.lines}
+        from . import portfolio  # portfolio builds on this module
+        planned = {r.portfolio: r for r in calculator_results(conn, session) if r.plans}
         for bucket, amount in allocations(conn, session["id"]).items():
             if bucket in planned:
                 continue
@@ -342,6 +364,8 @@ def approve(conn, session, user_id: int, user_name: str) -> bool:
                 "SELECT id FROM accounts WHERE active = 1 AND bucket = ? AND portfolio != 'ira' "
                 "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1)", (bucket,)
             ).fetchall()
+            unpriced = {f.real_id for f in portfolio.group_funds(conn, bucket) if f.unpriced and f.kind == "account"}  # maybe a typo
+            funds = [f for f in funds if f["id"] not in unpriced]
             conn.execute(
                 "INSERT INTO transfers (session_id, description, amount, account_id, action) VALUES (?, ?, ?, ?, 'move')",
                 (session["id"], f"{verb} {BUCKETS[bucket]}", amount, funds[0]["id"] if len(funds) == 1 else None),
@@ -358,6 +382,11 @@ def approve(conn, session, user_id: int, user_name: str) -> bool:
                      None if is_holding else line.account_id,
                      line.account_id - calculator.HOLDING_ID_OFFSET if is_holding else None, line.units, line.action),
                 )
+            left = result.plans[0].cash_left
+            if left >= 100:  # a shekel or more the plan couldn't place, or it would vanish from the totals
+                conn.execute(
+                    "INSERT INTO transfers (session_id, description, amount, action) VALUES (?, ?, ?, 'move')",
+                    (session["id"], f"Left as cash from {calculator.PORTFOLIOS[result.portfolio]}", left))
         conn.execute(
             "UPDATE sessions SET status = 'approved', approved_at = ? WHERE id = ?",
             (now(), session["id"]),
@@ -404,6 +433,8 @@ def apply_purchase(conn, account_id: int, units: float | None, amount: int, sell
     applied = {"account_id": account_id, "shares": None, "invested": 0}
     balance = max(0, old_balance + sign * amount)
     price = portfolio.market_price(conn, acc)
+    if units is None and price and acc["shares"] is not None:
+        units = round(amount / price, 6)  # as many digits as the forms show; only the money is known, and this fund's value is its units
     if units and acc["shares"] is not None:
         shares = max(0.0, acc["shares"] + sign * units)
         conn.execute("UPDATE accounts SET shares = ? WHERE id = ?", (shares, account_id))

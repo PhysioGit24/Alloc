@@ -32,14 +32,14 @@
         {% if t.done and t.applied %}<br><span class="muted">Added to the fund.</span>{% endif %}</span>
         {% if not t.account_id and not t.holding_id and not t.done %}
         <span class="transfer-actual">
-          <label>Which fund? <select name="fund_id"><option value="">Not a fund (just tick it)</option>
+          <label>Which fund? <select name="fund_id"><option value="">Nowhere yet (won't count in your totals)</option>
             {% for f in fund_choices %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></label>
         </span>
         {% endif %}
         {% if (t.account_id or t.holding_id) and not t.done %}
         <span class="transfer-actual">
-          {% if t.units %}<label>Units <input name="units" inputmode="decimal" value="{{ '%g'|format(t.units) }}"></label>{% endif %}
-          <label>{{ 'Got' if t.action == 'sell' else 'Paid' }} ₪ <input name="amount" inputmode="decimal" value="{{ '%.2f'|format(t.amount / 100) }}"></label>
+          {% if t.units %}<label>Units <input name="units" inputmode="decimal" {{ NUMBER_RULE }} value="{{ t.units|units(false) }}"></label>{% endif %}
+          <label>{{ 'Got' if t.action == 'sell' else 'Paid' }} ₪ <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.2f'|format(t.amount / 100) }}"></label>
         </span>
         {% endif %}
       </form>
@@ -71,7 +71,7 @@
       <li>
         <label class="main" for="bal_{{ f.acc.id }}"><strong>{{ f.acc.name }}</strong>
           <span class="muted">{{ GROUPS.get(f.group) or BUCKETS.get(f.group, f.group) }} · {% if f.last %}{{ f.last.balance|money }} on {{ f.last.date|date_label }}{% else %}no balance yet{% endif %}</span></label>
-        <input id="bal_{{ f.acc.id }}" name="acc_{{ f.acc.id }}" inputmode="decimal" autocomplete="off"
+        <input id="bal_{{ f.acc.id }}" name="acc_{{ f.acc.id }}" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off"
                placeholder="{{ '%.0f'|format((f.estimate or (f.last.balance if f.last else 0)) / 100) }}">
       </li>
     {% endfor %}
@@ -84,8 +84,8 @@
 {% elif step == 'amount' %}
 <form method="post" action="/session/{{ m }}/plan">
   <label for="savings_amount" class="question">How much is left to invest this month?</label>
-  <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" required autocomplete="off"
-         placeholder="₪0" value="{{ '%.0f'|format(session.savings_amount / 100) if session.savings_amount else '' }}">
+  <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" {{ MONEY_RULE }} required autocomplete="off"
+         placeholder="₪0" value="{{ session.savings_amount|money_input }}">
   <input type="hidden" name="notes" value="{{ session.notes or '' }}">
   <input type="hidden" name="next" value="split">
   {% for h in hints %}<p class="banner">{{ h }}</p>{% endfor %}
@@ -121,10 +121,10 @@
     <input type="hidden" name="savings_amount" value="{{ '%.2f'|format(session.savings_amount / 100) }}">
     <input type="hidden" name="next" value="buy">
     <p class="muted">Hishtalmut and pension are funded automatically. Leave long-term blank and it gets whatever is not placed elsewhere.</p>
-    {% for key in ('long_term', 'short_term') %}
+    {% for key in split_buckets %}
       <label class="inline">{{ BUCKETS[key] }}{% if key == 'long_term' %} <span class="tag">default</span>{% endif %}
-        <input name="alloc_{{ key }}" inputmode="decimal" autocomplete="off"
-               value="{{ '%.0f'|format(alloc[key] / 100) if alloc.get(key) and (key != 'long_term' or alloc|length > 1) else '' }}">
+        <input name="alloc_{{ key }}" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off"
+               value="{{ alloc.get(key)|money_input if key != 'long_term' or alloc|length > 1 else '' }}">
       </label>
     {% endfor %}
     <label>Notes for the decision log

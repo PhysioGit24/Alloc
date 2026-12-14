@@ -1,4 +1,5 @@
 """Adding a fund by its TASE number or ticker, and the overview chart starting on day one."""
+import re
 from datetime import date
 
 from app import lookup, projection, sources
@@ -188,7 +189,7 @@ def _acc(client, acc):
 def test_ticking_a_buy_adds_units_and_money_and_undo_reverses(client):
     acc, t = _locked_session_with_a_buy(client, units=15)
     page = client.get("/session/2026-09").text
-    assert 'name="units" inputmode="decimal" value="15"' in page
+    assert re.search(r'name="units"[^>]*value="15"', page)
     client.post(f"/transfers/{t}", data={"done": "1", "units": "14", "amount": "1,420"})
     assert _acc(client, acc) == (24, 100000 + 142000, 100000 + 142000)  # what was actually bought
     client.post(f"/transfers/{t}", data={"done": "0"})

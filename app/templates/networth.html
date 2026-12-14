@@ -13,7 +13,7 @@
         <td class="num">{{ '−' if i.item.kind == 'liability' }}{{ i.value|money }}</td></tr>
     {% endfor %}
     <tr><th>Net worth</th><th class="num">{{ nw.net|money }}</th></tr>
-    <tr><td>After tax <span class="muted">(estimate, not tax advice)</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
+    <tr><td>After tax, without pension <span class="muted">(estimate, not tax advice)</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
   </tbody></table>
 </section>
 
@@ -23,7 +23,7 @@
     annuity and taxed differently, not as a lump sum. IRA is never taxed. Keren Hishtalmut is counted as tax-free
     (see each fund's note below). Dividends aren't estimated here: accumulating funds pay none, and distributing
     funds already have tax withheld at source.</p>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Fund</th><th class="num">Value</th><th class="num">Cost</th><th>Method</th>
       <th class="num">Gain/loss</th><th class="num">Taxable gain / loss</th><th class="num">After tax (alone)</th></tr></thead>
     <tbody>
@@ -43,7 +43,7 @@
     </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p>Gains and losses offset each other across emergency, short-term and long-term funds (as if sold the same year):
     total taxable gain <strong>{{ tax_summary.total_gain|money }}</strong>, total deductible loss
     <strong>{{ tax_summary.total_loss|money }}</strong>{% if tax_summary.carry_forward %}, leaving
@@ -73,7 +73,7 @@
 {% for i in nw['items'] %}
 <details class="card"><summary>Update {{ i.item.name }}</summary>
   <form method="post" action="/networth" class="stack"><input type="hidden" name="id" value="{{ i.item.id }}">
-    <label>Value today (₪) <input name="value" inputmode="decimal" required></label>
+    <label>Value today (₪) <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
     <button class="primary">Save</button></form>
 </details>
 {% endfor %}
@@ -83,7 +83,7 @@
   <form method="post" action="/networth" class="stack">
     <label>Name <input name="name" required placeholder="Apartment"></label>
     <label>Type <select name="kind"><option value="asset">Asset</option><option value="liability">Debt (mortgage, loan)</option></select></label>
-    <label>Value today (₪) <input name="value" inputmode="decimal" required></label>
+    <label>Value today (₪) <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
     <button class="primary">Add</button>
   </form>
 </section>

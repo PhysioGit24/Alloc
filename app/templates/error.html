@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>That can't be changed</h1>
+<h1>{{ title or "That can't be changed" }}</h1>
 <p>{{ message }}</p>
 <p><a href="/">Back to the overview</a></p>
 {% endblock %}

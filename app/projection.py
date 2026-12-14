@@ -23,7 +23,7 @@ def _fund_annual_yield(conn, acc) -> float | None:
             return None
         first, last = date.fromisoformat(rows[0]["date"]), date.fromisoformat(rows[-1]["date"])
         days = (last - first).days
-        if days < 7:
+        if days < 365:  # a few good weeks, stretched to a year, would promise the moon
             return None
         total_return = rows[-1]["value"] / rows[0]["value"] - 1
         return (1 + total_return) ** (365 / days) - 1
