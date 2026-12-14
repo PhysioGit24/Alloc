@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push stops the older run, so an older build can't finish last and become `latest`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
@@ -45,6 +50,8 @@ jobs:
         id: meta
         with:
           images: ghcr.io/${{ github.repository }}
+          # Only main moves `latest`; a version tag publishes just its own number.
+          flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
