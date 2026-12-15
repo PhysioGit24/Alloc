@@ -105,3 +105,10 @@ def test_sentences_the_app_builds_come_out_in_hebrew(english):
 def test_dates_and_durations_in_hebrew():
     assert i18n.tr("14 Dec 2026", "he") == "14 בדצמבר 2026" and i18n.tr("October 2026", "he") == "אוקטובר 2026"
     assert i18n.tr("1 month", "he") == "חודש" and i18n.tr("2 years, 3 months", "he") == "שנתיים ו־3 חודשים"
+
+
+def test_names_people_typed_are_never_translated():
+    assert i18n.tr("Bonds has no balance yet.", "he") == "עדיין אין יתרה עבור Bonds."
+    assert i18n.tr("Buy 3 units of Buy Apple", "he") == "קנייה של 3 יחידות של Buy Apple"
+    assert i18n.tr("May holiday", "he") == "May holiday" and i18n.tr("May 2027", "he") == "מאי 2027"
+    assert i18n.tr("0 months", "he") == "0 months"  # never shown, but never blank either

@@ -37,7 +37,7 @@ HE = {
     "Year-end summary": "סיכום שנה", "Your {year} in review is ready.": "הסיכום של {year} מוכן.",
     "What you saved, what it earned and what's taxed.": "כמה חסכתם, כמה זה הרוויח ומה חייב במס.",
     "See {year}": "לסיכום {year}",
-    "Pension at retirement, expected": "הפנסיה בפרישה, בתרחיש הצפוי", "in {years} years": "בעוד {years} שנים",
+    "Pension at retirement, expected": "הפנסיה בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
     "What if?": "מה אם?", "Savings, without pension": "חיסכון, בלי פנסיה",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
@@ -160,7 +160,7 @@ PATTERNS = [
     ("{month}'s session isn't approved yet.", "הפגישה של {month} עוד לא אושרה."),
     ("{name} moved {pct} since {date} (estimate).", "{name}: שינוי של {pct} מאז {date} (הערכה)."),
     ("{market} is {pct}% of your money, above your {limit}% setting.",
-     "{market} הוא {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
+     "{market}: {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
     ("{n} balances need updating: {names}.", "צריך לעדכן {n} יתרות: {names}."),
     ("Buy {units} units of {fund}", "קנייה של {units} יחידות של {fund}"),
     ("Sell {units} units of {fund}", "מכירה של {units} יחידות של {fund}"),
@@ -201,13 +201,15 @@ PATTERNS = [
 PATTERNS = [(re.compile(re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+?)", re.escape(e))), h)
             for e, h in sorted(PATTERNS, key=lambda p: -len(re.sub(r"\{\w+\}", "", p[0])))]
 
+TYPED = {"name", "fund", "names", "source"}
+
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
 HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר",
              "דצמבר"]
 _ABBR = "|".join(m[:3] for m in MONTHS)
 _DAY = re.compile(rf"\b(\d{{1,2}}) ({_ABBR}) (\d{{4}})\b")
-_MONTH = re.compile(rf"\b({'|'.join(MONTHS)}|(?:{_ABBR})(?= \d{{4}}))\b")
+_MONTH = re.compile(rf"\b({'|'.join(MONTHS)}|{_ABBR})(?= \d{{4}}\b)")  # only with a year, so "May Growth Fund" stays
 _DURATION = re.compile(r"(?:(\d+) years?)?(?:, )?(?:(\d+) months?)?")
 
 
@@ -232,7 +234,9 @@ def tr(text, lang: str) -> str:
     text = str(text)
     if text in HE:
         return HE[text]
-    if (d := _DURATION.fullmatch(text)) and any(d.groups()):
+    if text in MONTHS:
+        return _month_he(text)
+    if (d := _DURATION.fullmatch(text)) and any(d.groups()) and any(int(g) for g in d.groups() if g):
         years, months = (int(g) if g else 0 for g in d.groups())
         parts = [_count(years, "שנה", "שנתיים", "שנים") if years else "",
                  _count(months, "חודש", "חודשיים", "חודשים") if months else ""]
@@ -244,7 +248,8 @@ def tr(text, lang: str) -> str:
         return " ".join(tr(p, lang) for p in pieces)
     for pattern, hebrew in PATTERNS:
         if m := pattern.fullmatch(text):
-            parts = {k: tr(v, lang) for k, v in m.groupdict().items()}
+            # Names people typed (funds, goals, sources) stay exactly as typed; the app's own words are translated.
+            parts = {k: v if k in TYPED else tr(v, lang) for k, v in m.groupdict().items()}
             if "names" in parts:
                 parts["names"] = parts["names"].replace(" and ", " ו־")
             return hebrew.format(**parts)

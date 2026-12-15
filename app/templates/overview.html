@@ -21,7 +21,7 @@
 <div class="ov">
   <section class="card" aria-label="{{ _('Net worth') }}">
     {% if chosen_range == 'retire' and proj and chart %}
-      <p class="eyebrow">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {years} years', years=proj.years) }}{% endif %}</p>
+      <p class="eyebrow">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</p>
       <p class="hero-amount">{{ proj.scenarios[1].balance|money }}</p>
       <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
     {% else %}
@@ -75,7 +75,7 @@
   <ul class="rows">
     {% for r in rows %}
     <li><a href="{{ r.href }}">
-      <div class="row-head"><span class="name">{{ r.name|tr }}{% if r.estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</span><span class="value">{{ r.value }}</span></div>
+      <div class="row-head"><span class="name">{{ r.name if view == 'goals' else r.name|tr }}{% if r.estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</span><span class="value">{{ r.value }}</span></div>
       <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
         <rect class="track" width="100" height="8"></rect>
         <rect class="fill s{{ r.color % 8 }}" width="{{ r.pct }}" height="8"></rect>
