@@ -1,13 +1,13 @@
 {# Shared by base.html (sidebar) and more.html (the phone "More" tab). #}
 {% set NAV = [
-  ("Monthly", [("Overview", "/"), ("Monthly session", "/session"), ("Calculator", "/calculator"), ("Decision log", "/log")]),
-  ("Money", [("Accounts", "/accounts"), ("Net worth", "/networth"), ("Goals", "/goals")]),
-  ("Investments", [("Tracks", "/tracks"), ("Returns", "/returns"), ("Exposure", "/exposure")]),
-  ("Long view", [("Pension", "/retirement"), ("Year-end", "/year"), ("Settings", "/settings")]),
+  (_("Monthly"), [(_("Overview"), "/"), (_("Monthly session"), "/session"), (_("Calculator"), "/calculator"), (_("Decision log"), "/log")]),
+  (_("Money"), [(_("Accounts"), "/accounts"), (_("Net worth"), "/networth"), (_("Goals"), "/goals")]),
+  (_("Investments"), [(_("Tracks"), "/tracks"), (_("Returns"), "/returns"), (_("Exposure"), "/exposure")]),
+  (_("Long view"), [(_("Pension"), "/retirement"), (_("Year-end"), "/year"), (_("Settings"), "/settings")]),
 ] %}
 {% macro is_here(path, href) %}{{ 'page' if (path == '/' if href == '/' else path.startswith(href)) else 'false' }}{% endmacro %}
 {% macro nav_groups(path) %}
-  <nav class="nav-groups" aria-label="Main">
+  <nav class="nav-groups" aria-label="{{ _('Main') }}">
   {% for group, items in NAV %}
     <div class="nav-group">
       <div class="nav-group-title">{{ group }}</div>
@@ -17,9 +17,9 @@
   </nav>
 {% endmacro %}
 {% macro theme_toggle() %}
-  <div class="seg theme-toggle" role="group" aria-label="Color theme">
-    <button type="button" data-theme="auto">Auto</button>
-    <button type="button" data-theme="light">Light</button>
-    <button type="button" data-theme="dark">Dark</button>
+  <div class="seg theme-toggle" role="group" aria-label="{{ _('Color theme') }}">
+    <button type="button" data-theme="auto">{{ _("Auto") }}</button>
+    <button type="button" data-theme="light">{{ _("Light") }}</button>
+    <button type="button" data-theme="dark">{{ _("Dark") }}</button>
   </div>
 {% endmacro %}

@@ -38,5 +38,6 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[app.state.current_user] = lambda: state["user"]
     tc = TestClient(app, headers={"Origin": "http://testserver"})
     tc.switch = lambda name: state.update(user=users[name])
+    tc.users = users
     tc.db = c
     return tc

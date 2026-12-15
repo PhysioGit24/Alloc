@@ -1,7 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}{{ _('Settings') }}{% endblock %}
 {% block content %}
-<h1>Settings</h1>
+<h1>{{ _('Settings') }}</h1>
+<form method="post" action="/settings/language" class="card">
+  <label>{{ _("Language") }} <select name="language">{% for code, name in LANGUAGES.items() %}<option value="{{ code }}" lang="{{ code }}"{% if code == (user.language or "en") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <p class="muted">{{ _("Each of you picks your own.") }}</p>
+  <button class="primary">{{ _("Save language") }}</button>
+</form>
 <form method="post" action="/settings" class="card stack">
   <label>Monthly living expenses (₪)
     <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>

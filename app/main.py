@@ -17,6 +17,7 @@ from markupsafe import Markup
 from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import i18n
 from . import alerts, auth, calculator, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars
@@ -124,6 +125,8 @@ def create_app() -> FastAPI:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["money"] = logic.fmt_money
     templates.env.filters["pct"] = logic.fmt_pct
+    templates.env.globals["_"] = i18n.gettext
+    templates.env.globals["LANGUAGES"] = i18n.LANGUAGES
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price
@@ -1357,6 +1360,15 @@ def create_app() -> FastAPI:
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
         return render(request, "settings.html", user, values=values)
+
+    @app.post("/settings/language")
+    def language_save(user=Depends(current_user), language: str = Form(...)):
+        if language not in i18n.LANGUAGES:
+            raise HTTPException(400, "Unknown language.")
+        with transaction(conn):
+            conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
+            audit(conn, user["name"], "language_changed", {"language": language})
+        return RedirectResponse("/settings", status_code=303)
 
     @app.post("/settings")
     def settings_save(

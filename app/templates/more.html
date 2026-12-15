@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}More{% endblock %}
+{% block title %}{{ _('More') }}{% endblock %}
 {% block main_class %}narrow-page{% endblock %}
 {% block content %}
-{% from "_nav.html" import nav_groups, theme_toggle %}
-<h1>More</h1>
+{% from "_nav.html" import nav_groups, theme_toggle with context %}
+<h1>{{ _('More') }}</h1>
 <section class="card">{{ nav_groups(request.url.path) }}</section>
 <section class="card">
-  <h2>Color theme</h2>
+  <h2>{{ _('Color theme') }}</h2>
   {{ theme_toggle() }}
 </section>
 {% endblock %}

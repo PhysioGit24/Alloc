@@ -281,6 +281,7 @@ MIGRATIONS = [
     ("transfers", "action", "TEXT NOT NULL DEFAULT 'buy'"),    # buy | sell | move
     ("transfers", "applied", "TEXT"),                          # JSON of what ticking it changed, to undo exactly
     ("transfers", "holding_id", "INTEGER REFERENCES holdings(id)"),  # the fund, when it sits inside a multi-fund account
+    ("users", "language", "TEXT NOT NULL DEFAULT 'en'"),     # en | he, each person's own (app/i18n.py)
 ]
 
 

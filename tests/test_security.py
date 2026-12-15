@@ -90,3 +90,11 @@ def test_a_secret_key_is_made_once_and_kept_private(tmp_path, monkeypatch):
     key = main._secret_key()
     assert len(key) == 64 and main._secret_key() == key
     assert (tmp_path / "new" / "secret_key").stat().st_mode & 0o777 == 0o600
+
+
+def test_the_signed_in_person_gets_their_own_language(raw):
+    _sign_in(raw)
+    assert '<html lang="en" dir="ltr">' in raw.get("/").text
+    raw.db.execute("UPDATE users SET language = 'he' WHERE name = 'Alex'")
+    raw.db.commit()
+    assert '<html lang="he" dir="rtl">' in raw.get("/").text

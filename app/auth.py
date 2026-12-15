@@ -283,11 +283,11 @@ def session_user(request: Request) -> dict | None:
     if not token:
         return None
     row = request.state.db.execute(
-        "SELECT u.id, u.name FROM login_sessions s JOIN users u ON u.id = s.user_id "
+        "SELECT u.id, u.name, u.language FROM login_sessions s JOIN users u ON u.id = s.user_id "
         "WHERE s.token_hash = ? AND s.expires_at >= ?",
         (_hash(token), now()),
     ).fetchone()
-    return {"id": row["id"], "name": row["name"]} if row else None
+    return {"id": row["id"], "name": row["name"], "language": row["language"]} if row else None
 
 
 def _ip(request: Request) -> str:
