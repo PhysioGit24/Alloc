@@ -4,6 +4,8 @@
 {% block title %}{{ m|month_label }} · {{ _('Monthly session') }}{% endblock %}
 {% block main_class %}narrow-page{% endblock %}
 {% block content %}
+<header class="topbar session-bar"><a class="link" href="/">{{ _('Exit') }}</a>
+  <span class="lbl">{{ _('Locked {date}', date=session.approved_at[:10]) if locked else _('Draft · saved') }}</span></header>
 <p class="eyebrow">{{ _('Monthly session') }} · {{ m|month_label }}</p>
 
 {% if locked %}
@@ -52,6 +54,7 @@
 
 {% else %}
 {% set order = steps|list %}
+<p class="lbl">{{ _('Step {n} of {total}', n=order.index(step) + 1, total=order|length) }}</p>
 <ol class="steps" aria-label="{{ _('Steps') }}">
   {% for key, label in steps.items() %}
   <li class="{{ 'current' if key == step else ('done' if loop.index0 < order.index(step) else '') }}">
@@ -142,14 +145,26 @@
   {% include "_plan.html" %}
 </section>
 {% endfor %}
-<p class="muted">{{ _("Targets are set on each bucket's Edit funds page. Once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.") }}</p>
-<div class="step-nav">
-  <a class="back" href="/session/{{ m }}?step=split">{{ _('Back') }}</a>
-  <a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a>
-</div>
+{% set orders = calcs|map(attribute='lines')|sum(start=[]) %}
+<p class="muted">{{ _("The app doesn't place orders. Place these at your broker; once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.") }}</p>
+{% if orders %}
+<button type="button" class="ghost copy-btn" hidden data-done="{{ _('Copied') }}" data-failed="{{ _('Copy failed: select the orders by hand') }}"
+  data-copy="{% for l in orders %}{{ 'SELL' if l.action == 'sell' else 'BUY' }} {{ l.fund_name }}{% if l.units is not none %} x {{ l.units }}{% endif %} · ILS {{ l.amount|money_input }}{{ '\n' if not loop.last }}{% endfor %}">{{ _('Copy for broker') }}</button>
+<script src="/static/copy.js"></script>
+{% endif %}
+<p class="muted">{{ _("Targets are set on each bucket's Edit funds page.") }}</p>
+<div class="step-nav"><a class="back" href="/session/{{ m }}?step=split">{{ _('Back') }}</a></div>
+<div class="dock"><a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a></div>
 
 {% elif step == 'approve' %}
-<p class="question">{{ _('Approve {month} together', month=m|month_label(short=True)) }}</p>
+{% set orders = calcs|map(attribute='lines')|sum(start=[]) %}
+<p class="question">{{ _('Approve {n} orders?', n=orders|length) if orders else _('Approve {month} together', month=m|month_label(short=True)) }}</p>
+{% if orders %}
+<p class="muted">{{ _("This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.", month=m|month_label(short=True)) }}</p>
+<ul class="confirm-list">{% for l in orders %}
+  <li><span><strong>{{ _('Sell' if l.action == 'sell' else 'Buy') }}</strong> <bdi>{{ l.fund_name }}</bdi>{% if l.units is not none %} × {{ l.units }}{% endif %}</span><span>{{ l.amount|money }}</span></li>
+{% endfor %}</ul>
+{% endif %}
 <section class="card">
   <ul class="lines">
     <li><div class="main"><strong>{{ _('Invested this month') }}</strong></div><div class="side-val">{{ session.savings_amount|money }}</div></li>
@@ -160,9 +175,9 @@
 </section>
 <p class="muted">{% if approvers %}{{ _('Approved so far by {names}. Waiting for the other partner.', names=approvers|and_list) }}{% else %}{{ _('Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.') }}{% endif %}</p>
 {% if user.name not in approvers %}
-<form method="post" action="/session/{{ m }}/approve"><button class="primary block">{{ _('Approve as {name}', name=user.name) }}</button></form>
+<form method="post" action="/session/{{ m }}/approve"><button class="primary block">{% if orders %}{{ _('Approve {n} orders · {amount}', n=orders|length, amount=session.savings_amount|money) }}{% else %}{{ _('Approve as {name}', name=user.name) }}{% endif %}</button></form>
 {% endif %}
-<div class="step-nav"><a class="back" href="/session/{{ m }}?step=buy">{{ _('Back') }}</a></div>
+<div class="step-nav"><a class="back" href="/session/{{ m }}?step=buy">{{ _('Cancel') if orders else _('Back') }}</a></div>
 {% endif %}
 {% endif %}
 {% endblock %}

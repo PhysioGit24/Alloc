@@ -469,6 +469,27 @@ HE = {
     "Type a number such as 1,250 or 12.50.": "הקלידו מספר כמו 1,250 או 12.50.",
     "That number is too large.": "המספר גדול מדי.",
     "An amount such as 1,250 or 12.50": "סכום כמו 1,250 או 12.50", "A number such as 12 or 12.5": "מספר כמו 12 או 12.5", "amounts cannot be negative": "סכום לא יכול להיות שלילי.",
+    # Trading layout: tabs, today's map, the Funds table, a fund's page and the session's confirm step
+    "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
+    "Hishtalmut / IRA": "השתלמות / IRA", "1W": "שבוע", "1M": "חודש", "1Y": "שנה",
+    "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
+    "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.",
+    "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
+    "All goals": "כל היעדים", "goal {amount}": "יעד {amount}", "New goal": "יעד חדש", "Per month": "בחודש",
+    "Months left": "חודשים שנותרו", "From": "מקור",
+    "Price": "מחיר", "Chg %": "שינוי %", "Chg ₪": "שינוי ₪", "Port": "בתיק",
+    "Outside the ±{band}% band": "מחוץ לטווח ±{band}%",
+    "mark a fund more than {band}% away from its target share.": "מסמנים קרן שרחוקה יותר מ־{band}% מהחלק שנקבע לה.",
+    "Green rings are your purchases.": "העיגולים הירוקים הם הקניות שלכם.", "History": "היסטוריה",
+    "Gain": "רווח", "Gain %": "רווח %", "Tax estimate": "הערכת מס",
+    "Draft · saved": "טיוטה · נשמרה", "Locked {date}": "ננעל ב־{date}",
+    "The app doesn't place orders. Place these at your broker; once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
+        "האפליקציה לא שולחת פקודות. מבצעים אותן אצל הברוקר; אחרי ששניכם מאשרים, זו רשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
+    "Targets are set on each bucket's Edit funds page.": "היעדים נקבעים בעמוד עריכת הקרנות של כל ייעוד.",
+    "Copy for broker": "העתקה לברוקר", "Copied": "הועתק", "Copy failed: select the orders by hand": "ההעתקה לא הצליחה: סמנו את הפקודות ידנית",
+    "Approve {n} orders?": "לאשר {n} פקודות?", "Approve {n} orders · {amount}": "אישור {n} פקודות · {amount}",
+    "This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.":
+        "הפקודות נשמרות ביומן ההחלטות, ואחרי ששניכם מאשרים, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).

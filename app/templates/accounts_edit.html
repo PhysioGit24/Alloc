@@ -20,6 +20,30 @@
 <p class="fund-sub">{% if acc.symbol %}<bdi>{{ acc.symbol }}</bdi>{% endif %}{% if share is not none %}{{ ' · ' if acc.symbol }}{{ _('{share}% of this bucket', share='%.0f'|format(share)) }}{% endif %}
   {%- if gl %} · <span class="{{ 'gain' if gl.gain >= 0 else 'loss' }}">{{ gl.gain|money(sign=True) }}{% if gl.since %} {{ _('since {date}', date=gl.since|date_label) }}{% endif %}</span>{% endif %}
   {%- if price_day %}<br>{{ _('Price from {date}, updated daily', date=price_day|date_label) }}{% endif %}</p>
+{% from "_ui.html" import chg with context %}
+{% if price_chart %}
+{% with chart=price_chart, chart_class='trend', chart_title=_('Price') %}{% include "_line_chart.html" %}{% endwith %}
+{% if buys %}<p class="cap">{{ _('Green rings are your purchases.') }}</p>{% endif %}
+<nav class="seg" aria-label="{{ _('Chart range') }}">
+  {% for key, (label, days) in fund_ranges.items() %}<a href="?range={{ key }}" aria-current="{{ 'true' if key == fund_range else 'false' }}">{{ _(label) }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if gl %}
+<div class="stats small">
+  <div><div class="lbl">{{ _('Units') }}</div><div class="n">{{ acc.shares|units if acc.shares is not none else '—' }}</div></div>
+  <div><div class="lbl">{{ _('Value') }}</div><div class="n">{{ balance_now|money }}</div></div>
+  <div><div class="lbl">{{ _('Cost') }}</div><div class="n">{{ gl.basis|money }}</div></div>
+  <div><div class="lbl">{{ _('Gain') }}</div><div class="n">{{ chg(gl.gain, gl.gain|money(sign=True)) }}</div></div>
+  <div><div class="lbl">{{ _('Gain %') }}</div><div class="n">{{ chg(gl.gain, gl.pct|pct) }}</div></div>
+  <div><div class="lbl">{{ _('Tax estimate') }}</div><div class="n">{{ tax_est|money if tax_est is not none else '—' }}</div></div>
+</div>
+{% endif %}
+{% if buys %}
+<h2 class="head">{{ _('History') }}</h2>
+<ul class="confirm-list">{% for b in buys %}
+  <li><span><strong>{{ _('Buy') }} {{ b.units|units }}</strong> <span class="muted">@ {{ (b.money / b.units)|unit_price }}</span></span><span>{{ b.money|money }}</span><span class="muted">{{ b.date }}</span></li>
+{% endfor %}</ul>
+{% endif %}
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if nodate %}<p class="banner" role="status">{{ _("Saved. There's no price for that day, so profit or loss counts from the day you entered the fund.") }}</p>
 {% elif saved %}<p class="banner ok" role="status">{{ _('Saved.') }}</p>{% endif %}

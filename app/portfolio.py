@@ -41,6 +41,20 @@ def market_price(conn, account) -> int | None:
     return None
 
 
+def price_line(conn, account, since: str | None = None) -> list[tuple[str, int]]:
+    """(day, agorot per unit in shekels) for every daily price of a fund since `since`."""
+    if account["price_source"] not in sources.PRICE_FETCHERS or not account["symbol"]:
+        return []
+    out = []
+    for row in conn.execute("SELECT date, value, currency FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price' "
+                            "AND value > 0 AND date >= ? ORDER BY date", (account["price_source"], account["symbol"], since or "")):
+        currency, value = estimates.in_major_units((row["currency"] or account["currency"] or "ILS").upper(), row["value"])
+        rate = estimates.fx_rate(conn, currency, row["date"])
+        if rate:
+            out.append((row["date"], round(value * rate * 100)))
+    return out
+
+
 def _unpriced(row, value: int, price: int | None) -> bool:
     return bool(row["symbol"] and row["price_source"] in sources.PRICE_FETCHERS and not price and not value)
 
@@ -143,3 +157,69 @@ def session_results(conn, session) -> list[calculator.Result]:
         if r.plans:
             out.append(r)
     return out
+
+
+# ---- today's map and the Funds tab --------------------------------------------------
+# One filter over every fund, pension included, in the order the household reads them.
+MAP_FILTERS = {"all": "All", "short_term": "Short", "long_term": "Long", "emergency": "Emergency fund",
+               "hishtalmut_ira": "Hishtalmut / IRA", "pension": "Pension"}
+
+
+def map_key(account) -> str:
+    if account["portfolio"] == "ira" or account["bucket"] == "hishtalmut":
+        return "hishtalmut_ira"
+    return account["bucket"]
+
+
+def _prices(conn, row, n: int) -> list[float]:
+    """The last `n` daily prices of a fund, oldest first; empty without a daily source."""
+    if row["price_source"] not in sources.PRICE_FETCHERS or not row["symbol"]:
+        return []
+    rows = conn.execute("SELECT value FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price' AND value > 0 "
+                        "ORDER BY date DESC LIMIT ?", (row["price_source"], row["symbol"], n)).fetchall()
+    return [r["value"] for r in reversed(rows)]
+
+
+def map_funds(conn, key: str = "all") -> list[dict]:
+    """Every fund under one filter, largest first: its value, its price's change since the
+    day before (None without two prices), its share of its own bucket against its target,
+    and a week of prices. "all" leaves pension out, as the savings total does."""
+    accounts = {a["id"]: a for a in conn.execute("SELECT * FROM accounts WHERE active = 1")}
+    keep = (lambda a: map_key(a) != "pension") if key == "all" else (lambda a: map_key(a) == key)
+    out = []
+    for f in _build_funds(conn, keep):
+        if f.kind == "holding":
+            row = conn.execute("SELECT * FROM holdings WHERE id = ?", (f.real_id,)).fetchone()
+            acc, href = accounts[row["account_id"]], f"/accounts/holdings/{f.real_id}/edit"
+        else:
+            row = acc = accounts[f.real_id]
+            href = f"/accounts/{f.real_id}/edit"
+        week = _prices(conn, row, 7)
+        out.append({"fund": f, "group": group_of(acc) or acc["bucket"], "href": href, "spark": week, "currency": row["currency"] or "ILS",
+                    "change": (week[-1] / week[-2] - 1) * 100 if len(week) > 1 else None})
+    # Share of its own bucket, which is what its target is a share of.
+    totals: dict = {}
+    for m in out:
+        totals[m["group"]] = totals.get(m["group"], 0) + m["fund"].value
+    for m in out:
+        m["share"] = m["fund"].value * 100 / totals[m["group"]] if totals[m["group"]] else 0.0
+    return sorted(out, key=lambda m: -m["fund"].value)
+
+
+def ticker(conn) -> list[dict]:
+    """The strip over the overview, from data the daily job already keeps: each currency's
+    rate and its change, then the S&P 500 (the returns benchmark) when it's there."""
+    cells = []
+    for (currency,) in conn.execute("SELECT DISTINCT currency FROM fx ORDER BY currency = 'USD' DESC, currency LIMIT 3").fetchall():
+        rates = [r["rate"] for r in conn.execute("SELECT rate FROM fx WHERE currency = ? ORDER BY date DESC LIMIT 2", (currency,))]
+        cells.append({"name": f"{currency}/ILS", "value": f"{rates[0]:.2f}",
+                      "change": (rates[0] / rates[1] - 1) * 100 if len(rates) > 1 else None})
+    spy = _prices(conn, {"price_source": "yahoo", "symbol": "SPY"}, 2)
+    if len(spy) > 1:
+        cells.append({"name": "S&P 500", "value": None, "change": (spy[1] / spy[0] - 1) * 100})
+    return cells
+
+
+def prices_as_of(conn) -> str | None:
+    """The newest daily price the app has."""
+    return conn.execute("SELECT MAX(date) FROM market_data WHERE kind = 'price'").fetchone()[0]

@@ -193,7 +193,7 @@ def test_after_tax_leaves_the_pension_out(client):
     client.db.commit()
     for page in ("/", "/networth", f"/year/{TODAY[:4]}"):
         text = client.get(page).text
-        after = text[text.index("After tax, without pension"):][:170]
+        after = text[text.index("After tax"):][:170].split("With pension")[0]
         assert "₪30,000" in after and "₪280,000" not in after, page
 
 

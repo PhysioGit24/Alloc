@@ -7,8 +7,9 @@
   <svg class="chart {{ chart_class }}" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
        aria-label="{{ chart_title }}. {{ chart.points[0].label|tr }}: {% for v in chart.points[0]['values'] %}{{ v.name|tr }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}. {{ chart.points[-1].label|tr }}: {% for v in chart.points[-1]['values'] %}{{ v.name|tr }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}.">
     {% for t in chart.y_ticks %}
-    <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.width }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
+    <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
     {% endfor %}
+    <line class="gridline" x1="{{ chart.right }}" x2="{{ chart.right }}" y1="{{ chart.top }}" y2="{{ chart.baseline }}"></line>
     {% if chart.band %}<polygon class="band" points="{{ chart.band }}"></polygon>{% endif %}
     {% if chart.area %}<polygon class="area" points="{{ chart.area }}"></polygon>{% endif %}
     {% for s in chart.series %}
@@ -18,7 +19,8 @@
       {% if not chart.band or s.name == chart.mid %}{% for x, y in s.dots %}<circle class="dot" cx="{{ x }}" cy="{{ y }}" r="4"></circle>{% endfor %}{% endif %}
     </g>
     {% endfor %}
-    {% for t in chart.y_ticks %}<text class="label end amount" x="{{ chart.left - 12 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
+    {% for x, y in chart.marks %}<circle class="ring" cx="{{ x }}" cy="{{ y }}" r="7"></circle>{% endfor %}
+    {% for t in chart.y_ticks %}<text class="label amount" x="{{ chart.right + 10 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
     {% for t in chart.x_ticks %}<text class="label {{ t.anchor }}" x="{{ t.x }}" y="{{ chart.height - 8 }}">{{ t.label|tr }}</text>{% endfor %}
     <line class="cursor" y1="{{ chart.top }}" y2="{{ chart.baseline }}" x1="0" x2="0"></line>
   </svg>
