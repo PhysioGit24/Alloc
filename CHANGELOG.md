@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Hebrew, step 2: the language setting
+
+- Each person picks English or Hebrew in Settings. Hebrew pages are set right to left
+- The menus, footer and language setting are in Hebrew. Text without a translation yet stays in English, and a test lists it
+
 ### Hebrew, step 1: the layout
 
 - The stylesheet uses start and end instead of left and right, so pages mirror for right-to-left languages. English pages look the same
