@@ -25,7 +25,8 @@ def lang_of(user) -> str:
 
 
 def t(text: str, lang: str, **values) -> str:
-    return (HE.get(text, text) if lang == "he" else text).format(**values)
+    text = HE.get(text, text) if lang == "he" else text
+    return text.format(**values) if values else text
 
 
 @pass_context

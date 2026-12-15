@@ -8,7 +8,7 @@ TEMPLATES = pathlib.Path(__file__).parent.parent / "app" / "templates"
 
 
 def test_every_text_marked_for_translation_has_hebrew():
-    marked = {m for f in TEMPLATES.glob("*.html") for m in re.findall(r"""_\(\s*["']([^"']+)["']""", f.read_text())}
+    marked = {a or b for f in TEMPLATES.glob("*.html") for a, b in re.findall(r"""_\(\s*(?:"([^"]+)"|'([^']+)')""", f.read_text())}
     missing = sorted(marked - set(i18n.HE))
     assert not missing, "No Hebrew yet for:\n" + "\n".join(missing)
 
@@ -21,6 +21,7 @@ def test_hebrew_keeps_every_placeholder():
 def test_a_missing_word_shows_in_english():
     assert i18n.t("Not translated yet", "he") == "Not translated yet"
     assert i18n.t("Signed in as {name}", "he", name="Alex") == "החשבון של Alex"
+    assert i18n.t("Braces {stay}", "en") == "Braces {stay}"
 
 
 def test_each_person_picks_a_language_and_the_page_turns_right_to_left(client):
