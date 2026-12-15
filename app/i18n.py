@@ -143,7 +143,7 @@ HE = {
     "Targets should add up to 100%.": "סכום היעדים צריך להיות 100%.",
     "← All accounts": "→ כל החשבונות", "Invested {amount} ·": "הושקעו {amount} ·",
     " on the funds held in units": " על הקרנות שמוחזקות ביחידות", "{institution} by fund": "{institution} לפי קרן",
-    "No funds yet.": "עדיין אין קרנות.", "Funds at {institution}": "הקרנות ב־{institution}", "Held at": "גוף מנהל",
+    "No funds yet.": "עדיין אין קרנות.", "Funds at {institution}": "הקרנות ב־{institution}", "Held at": "מוחזק ב־",
     "e.g. your bank or broker": "למשל הבנק או בית ההשקעות", "Change its units, date or target": "שינוי יחידות, תאריך או יעד",
     "New here? {link}": "קרן חדשה כאן? {link}", "Add a fund at {institution}": "הוספת קרן ב־{institution}",
     "Balance today": "היתרה היום", "Balance today in shekels": "היתרה היום בשקלים", "e.g. 50,000": "למשל 50,000",
@@ -156,7 +156,7 @@ HE = {
         "נשמר. אין מחיר ליום הזה, אז הרווח או ההפסד נספרים מהיום שבו הקרן נוספה.",
     "Bought on": "תאריך קנייה",
     "Profit or loss counts from this day's price. Empty counts from the day you entered the fund.":
-        "הרווח או ההפסד נספרים מהמחיר של היום הזה. שדה ריק נספר מהיום שבו הקרן נוספה.",
+        "הרווח או ההפסד נספרים מהמחיר של היום הזה. בלי תאריך, הספירה מתחילה מהיום שבו הקרן נוספה.",
     "Opened on": "תאריך פתיחה", "It can be withdrawn tax-free 6 years later.": "אפשר למשוך אותה בלי מס אחרי 6 שנים.",
     "Bucket": "ייעוד", "Remove this fund": "הסרת הקרן", "Bring this fund back": "החזרת הקרן",
     "It stops counting in your totals. Its history is kept, and you can bring it back.":
@@ -170,7 +170,7 @@ HE = {
     "e.g. Bank deposit": "למשל פיקדון בבנק", "e.g. 40": "למשל 40", "e.g. 30": "למשל 30", "Balance today ₪": "היתרה היום ₪",
     "optional": "לא חובה",
     "Profit or loss counts from this day's price. Leave it empty to count from today.":
-        "הרווח או ההפסד נספרים מהמחיר של היום הזה. שדה ריק נספר מהיום.",
+        "הרווח או ההפסד נספרים מהמחיר של היום הזה. בלי תאריך, הספירה מתחילה מהיום.",
     "(it unlocks 6 years later)": "(נזילה אחרי 6 שנים)", "Add fund": "הוספת הקרן", "Price comes from": "המחיר מגיע מ",
     "Currency": "מטבע", "Exposure currency": "מטבע החשיפה", "Same as the fund": "כמו הקרן", "Market it tracks": "השוק שהקרן עוקבת אחריו",
     "Nothing (I type the balance)": "שום מקום (מקלידים את היתרה)", "TASE (Maya), daily price": "הבורסה (מאיה), מחיר יומי",
@@ -214,7 +214,7 @@ JS = {
     "{r}% last month": "{r}% בחודש שעבר",
     "Couldn't look it up right now. Type a name and add it anyway.": "אי אפשר לחפש כרגע. אפשר להקליד שם ולהוסיף בכל זאת.",
     "{n} units ≈ {amount} today": "{n} יחידות ≈ {amount} היום",
-    "Couldn't find {q}. It will be added under this number.": "לא מצאנו את {q}. היא תתווסף לפי המספר הזה.",
+    "Couldn't find {q}. It will be added under this number.": "לא מצאנו את {q}. היא תתווסף תחת המספר הזה.",
     " · {price} a unit": " · {price} ליחידה",
     " · no daily price, so leave units empty": " · אין מחיר יומי, אז השאירו את היחידות ריקות",
     "Couldn't look it up right now. It will be looked up again when you save.": "אי אפשר לחפש כרגע. החיפוש יחזור בשמירה.",

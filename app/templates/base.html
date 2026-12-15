@@ -10,6 +10,8 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/theme.js"></script>
+{# Words for the page scripts, in the head so every script can read them whenever it loads. #}
+{% if lang == 'he' %}<script type="application/json" id="words">{{ JS_WORDS|tojson }}</script>{% endif %}
 <title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
 </head>
 <body>
@@ -36,7 +38,6 @@
     {% endif %}
   </div>
 </div>
-{% if lang == 'he' %}<script type="application/json" id="words">{{ JS_WORDS|tojson }}</script>{% endif %}
 {% if user %}
 {% set on_tab = path == '/' or path.startswith('/session') or path.startswith('/accounts') %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">

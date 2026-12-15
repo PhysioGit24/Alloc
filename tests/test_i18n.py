@@ -123,3 +123,9 @@ def test_every_word_the_page_scripts_show_has_hebrew():
     used = {a or b for f in ("fund-lookup.js", "add-several.js")
             for a, b in re.findall(r"""\bt\(\s*(?:"([^"]+)"|'([^']+)')""", (static / f).read_text())}
     assert used and not used - set(i18n.JS), used - set(i18n.JS)
+
+
+def test_the_script_words_come_before_any_script_that_reads_them(client):
+    client.users["Alex"]["language"] = "he"
+    page = client.get("/accounts/add-several?g=long_term").text
+    assert page.index('id="words"') < page.index("add-several.js") and page.index('id="words"') < page.index("fund-lookup.js")
