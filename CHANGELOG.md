@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Hebrew, step 3: the monthly pages
+
+- The overview, the monthly session and the Accounts page are in Hebrew, including alerts, notes, purchase lists, dates and month names
+- The session's five steps fit on one row (the fifth used to wrap to a second line)
+
 ### Hebrew, step 2: the language setting
 
 - Each person picks English or Hebrew in Settings. Hebrew pages are set right to left

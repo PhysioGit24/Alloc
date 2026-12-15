@@ -217,7 +217,7 @@ def test_session_opens_on_balances_for_typed_in_funds(client):
     client.db.execute("UPDATE accounts SET shares = 5 WHERE id = ?", (priced,))
     client.db.commit()
     page = client.get("/session/2026-10").text
-    assert "First, today's balances" in page and f'name="acc_{acc}"' in page and "Priced" not in page.split("First, today")[1]
+    assert "First, today&#39;s balances" in page and f'name="acc_{acc}"' in page and "Priced" not in page.split("First, today")[1]
     r = client.post("/session/2026-10/balances", data={f"acc_{acc}": "30,000"}, follow_redirects=False)
     assert r.headers["location"] == "/session/2026-10?step=amount"
     assert "How much is left to invest" in client.get("/session/2026-10").text  # balances done, so it moves on
@@ -327,7 +327,7 @@ def test_accounts_row_shows_own_name_number_share_and_total_only(client, monkeyp
     r = client.post("/accounts", data={**form, "name": "איילון קרן כספית"}, follow_redirects=False)
     assert r.headers["location"] == "/accounts?g=emergency"
     page = client.get("/accounts?g=emergency").text
-    assert "איילון קרן כספית" in page and "5117700 · 100% of this bucket" in page and "₪12,100" in page
+    assert "איילון קרן כספית" in page and "5117700</bdi> · 100% of this bucket" in page and "₪12,100" in page
     assert "units ×" not in page and "Update balances" not in page and "Elsewhere" not in page
     assert f'href="/accounts/{a}/edit"' in page
 

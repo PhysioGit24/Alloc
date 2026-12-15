@@ -1,25 +1,25 @@
 {# Renders one calculator Result as `r`. #}
-{% if r.note %}<p class="muted">{{ r.note }}</p>{% endif %}
+{% if r.note %}<p class="muted">{{ r.note|tr }}</p>{% endif %}
 {% for p in r.plans %}
 <div class="plan">
-  <h3>{{ p.label }}{% if loop.first and r.plans|length > 1 %} <span class="tag">no tax event</span>{% endif %}</h3>
+  <h3>{{ _(p.label) }}{% if loop.first and r.plans|length > 1 %} <span class="tag">{{ _('no tax event') }}</span>{% endif %}</h3>
   {% if p.lines %}
   <div class="scroll"><table class="plan-table">
-    <thead><tr><th>Fund</th><th class="num">Units</th><th class="num">Amount</th><th>Share now → after</th></tr></thead>
+    <thead><tr><th>{{ _('Fund') }}</th><th class="num">{{ _('Units') }}</th><th class="num">{{ _('Amount') }}</th><th>{{ _('Share now → after') }}</th></tr></thead>
     <tbody>
     {% for l in p.lines %}
-      <tr><td><span class="act {{ l.action }}">{{ 'Sell' if l.action == 'sell' else 'Buy' }}</span> {{ l.fund_name }}</td>
+      <tr><td><span class="act {{ l.action }}">{{ _('Sell' if l.action == 'sell' else 'Buy') }}</span> <bdi>{{ l.fund_name }}</bdi></td>
         <td class="num">{{ l.units if l.units is not none else '—' }}</td>
-        <td class="num">{{ l.amount|money }}</td><td>{{ l.reason }}</td></tr>
+        <td class="num">{{ l.amount|money }}</td><td>{{ l.reason|tr }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% elif r.amount %}<p class="muted">No trades: the amount is too small for the minimum trade size and fees.</p>{% else %}<p class="muted">Nothing to invest, so nothing to buy.</p>{% endif %}
+  {% elif r.amount %}<p class="muted">{{ _('No trades: the amount is too small for the minimum trade size and fees.') }}</p>{% else %}<p class="muted">{{ _('Nothing to invest, so nothing to buy.') }}</p>{% endif %}
   <p class="muted">
-    {% if p.sells %}Sold {{ p.sells|money }} · {% endif %}Bought {{ p.buys|money }}{% if p.fees %} · fees {{ p.fees|money }}{% endif %} · cash left {{ p.cash_left|money }}.
-    {% if p.out_of_band_after %}Still outside the ±{{ r.band_pct|round(1) }}% band: {{ p.out_of_band_after|join(', ') }}.
-      {% if p.mode == 'buy_only' %}{% if p.months_to_band %}About {{ p.months_to_band }} more deposit{{ 's' if p.months_to_band > 1 }} of this size would bring it back, without selling.{% elif r.amount %}Deposits of this size alone won't bring it back within 10 years.{% endif %}{% endif %}
-    {% else %}Everything is within its band afterwards.{% endif %}
+    {% if p.sells %}{{ _('Sold {amount}', amount=p.sells|money) }} · {% endif %}{{ _('Bought {amount}', amount=p.buys|money) }}{% if p.fees %} · {{ _('fees {amount}', amount=p.fees|money) }}{% endif %} · {{ _('cash left {amount}.', amount=p.cash_left|money) }}
+    {% if p.out_of_band_after %}{{ _('Still outside the ±{band}% band: {names}.', band=r.band_pct|round(1), names=p.out_of_band_after|join(', ')) }}
+      {% if p.mode == 'buy_only' %}{% if p.months_to_band == 1 %}{{ _('About 1 more deposit of this size would bring it back, without selling.') }}{% elif p.months_to_band %}{{ _('About {n} more deposits of this size would bring it back, without selling.', n=p.months_to_band) }}{% elif r.amount %}{{ _("Deposits of this size alone won't bring it back within 10 years.") }}{% endif %}{% endif %}
+    {% else %}{{ _('Everything is within its band afterwards.') }}{% endif %}
   </p>
 </div>
 {% endfor %}

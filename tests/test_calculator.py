@@ -76,7 +76,7 @@ def test_calculator_page_plans(client):
     db.commit()
     client.post("/accounts/goal/ira/funds", data={f"target_{ids[0]}": "70", f"target_{ids[1]}": "30"})
     page = client.get("/calculator?portfolio=ira&amount=10000")
-    assert "Buy &amp; sell" in page.text and "Sell</span> IRA S&amp;P" in page.text
+    assert "Buy &amp; sell" in page.text and "Sell</span> <bdi>IRA S&amp;P" in page.text
     assert "Targets add up to 100%." in page.text
 
 

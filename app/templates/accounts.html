@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Accounts{% endblock %}
+{% block title %}{{ _('Accounts') }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Accounts</h1>
-  <div class="seg" role="tablist" aria-label="View accounts">
-    <a href="/accounts?view=goal" aria-current="{{ 'true' if view == 'goal' else 'false' }}">By goal</a>
-    <a href="/accounts?view=broker" aria-current="{{ 'true' if view == 'broker' else 'false' }}">By broker</a>
+  <h1>{{ _('Accounts') }}</h1>
+  <div class="seg" role="tablist" aria-label="{{ _('View accounts') }}">
+    <a href="/accounts?view=goal" aria-current="{{ 'true' if view == 'goal' else 'false' }}">{{ _('By goal') }}</a>
+    <a href="/accounts?view=broker" aria-current="{{ 'true' if view == 'broker' else 'false' }}">{{ _('By broker') }}</a>
   </div>
 </div>
 
-{% if request.query_params.get('nodate') %}<p class="banner" role="status">Saved. There's no price for that purchase date, so the gain counts from the day you entered the fund.</p>{% endif %}
+{% if request.query_params.get('nodate') %}<p class="banner" role="status">{{ _("Saved. There's no price for that purchase date, so the gain counts from the day you entered the fund.") }}</p>{% endif %}
 {% if view == 'broker' %}
 {% if broker_tiles %}
 <div class="grid">
@@ -17,27 +17,27 @@
   <a class="card bucket" href="/accounts/broker/{{ inst | urlencode }}">
     <h2>{{ inst }}</h2>
     <p class="amount">{{ tile.total|money }}</p>
-    {% if tile.gl %}<p class="muted">{{ tile.gl.pct|pct }} {{ tile.gl.text }}</p>{% endif %}
+    {% if tile.gl %}<p class="muted">{{ tile.gl.pct|pct }} {{ tile.gl.text|tr }}</p>{% endif %}
   </a>
 {% endfor %}
 </div>
 {% else %}
-<p class="muted">No short-term, long-term, IRA or emergency accounts yet.</p>
+<p class="muted">{{ _('No short-term, long-term, IRA or emergency accounts yet.') }}</p>
 {% endif %}
-<p class="muted">Keren Hishtalmut and pension accounts are on the <a href="/retirement">Pension</a> page instead.</p>
+{% set pension_link %}<a href="/retirement">{{ _('Pension') }}</a>{% endset %}<p class="muted">{{ _('Keren Hishtalmut and pension accounts are on the {page} page instead.', page=pension_link) }}</p>
 {% else %}
-{% if recorded %}<p class="banner ok">Recorded {{ recorded }} purchase{{ 's' if recorded != '1' }}. Units and balances are updated.</p>{% endif %}
-<nav class="chips" aria-label="Buckets">
+{% if recorded == '1' %}<p class="banner ok">{{ _('Recorded 1 purchase. Units and balances are updated.') }}</p>{% elif recorded %}<p class="banner ok">{{ _('Recorded {n} purchases. Units and balances are updated.', n=recorded) }}</p>{% endif %}
+<nav class="chips" aria-label="{{ _('Buckets') }}">
   {% for key, label in GROUPS.items() %}
-  <a class="chip" href="/accounts?g={{ key }}" aria-current="{{ 'true' if key == group else 'false' }}">{{ label }}</a>
+  <a class="chip" href="/accounts?g={{ key }}" aria-current="{{ 'true' if key == group else 'false' }}">{{ _(label) }}</a>
   {% endfor %}
-  <a class="chip" href="/retirement">Pension + Hishtalmut</a>
+  <a class="chip" href="/retirement">{{ _('Pension + Hishtalmut') }}</a>
 </nav>
 
 <div class="wallet-cols">
   <div>
-    <section class="wallet-hero" aria-label="{{ GROUPS[group] }}">
-      <p class="label">{{ GROUPS[group] }}</p>
+    <section class="wallet-hero" aria-label="{{ _(GROUPS[group]) }}">
+      <p class="label">{{ _(GROUPS[group]) }}</p>
       <p class="big">{{ goal_tiles[group].total|money }}</p>
       {% if meter is not none %}
       <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
@@ -45,35 +45,35 @@
         <rect class="fill" width="{{ [meter, 1]|max }}" height="8" rx="4"></rect>
       </svg>
       {% endif %}
-      <p class="note">{{ hero_note }}{% if goal_tiles[group].gl %} {{ goal_tiles[group].gl.pct|pct }} {{ goal_tiles[group].gl.text }}{% if goal_tiles[group].gl.partial %}, counting the funds held in units{% endif %}.{% endif %}</p>
+      <p class="note">{{ hero_note|tr }}{% if goal_tiles[group].gl %} {{ goal_tiles[group].gl.pct|pct }} {{ goal_tiles[group].gl.text|tr }}{% if goal_tiles[group].gl.partial %}{{ _(', counting the funds held in units') }}{% endif %}.{% endif %}</p>
     </section>
     <div class="wallet-actions">
-      <a class="button secondary" href="/accounts/add?g={{ group }}">Add a fund</a>
-      <a class="button secondary" href="/accounts/goal/{{ group }}">Edit funds</a>
+      <a class="button secondary" href="/accounts/add?g={{ group }}">{{ _('Add a fund') }}</a>
+      <a class="button secondary" href="/accounts/goal/{{ group }}">{{ _('Edit funds') }}</a>
     </div>
   </div>
 
-  <section class="card" aria-label="Funds in {{ GROUPS[group] }}">
+  <section class="card" aria-label="{{ _('Funds in {group}', group=_(GROUPS[group])) }}">
     {% if wallet_funds %}
     <ul class="lines">
       {% for w in wallet_funds %}
       <li class="tap">
         <div class="main"><strong><a class="plain" href="/accounts/{{ 'holdings/' if w.fund.kind != 'account' }}{{ w.fund.real_id }}/edit"><bdi>{{ w.fund.name }}</bdi></a></strong>
-          <span>{% if w.fund.symbol %}{{ w.fund.symbol }} · {% endif %}{{ w.detail }}</span>
-          {% if w.gl %}<span><span class="{{ 'gain' if w.gl.gain >= 0 else 'loss' }}">{{ w.gl.gain|money(sign=True) }} ({{ w.gl.pct|pct }})</span> {{ 'since ' ~ (w.gl.since|date_label) if w.gl.since else 'on ' ~ (w.gl.basis|money) ~ ' invested' }}</span>{% endif %}</div>
+          <span>{% if w.fund.symbol %}<bdi>{{ w.fund.symbol }}</bdi> · {% endif %}{{ w.detail|tr }}</span>
+          {% if w.gl %}<span><span class="{{ 'gain' if w.gl.gain >= 0 else 'loss' }}">{{ w.gl.gain|money(sign=True) }} ({{ w.gl.pct|pct }})</span> {{ _('since {date}', date=w.gl.since|date_label) if w.gl.since else _('on {amount} invested', amount=w.gl.basis|money) }}</span>{% endif %}</div>
         <div class="side-val">{{ w.fund.value|money }}
-          {% if w.status %}<span class="status {{ w.status }}">{{ {'ok': 'On target', 'below': 'Below', 'above': 'Above'}[w.status] }}</span>{% endif %}
+          {% if w.status %}<span class="status {{ w.status }}">{{ _({'ok': 'On target', 'below': 'Below', 'above': 'Above'}[w.status]) }}</span>{% endif %}
         </div>
         <span class="chevron" aria-hidden="true">›</span>
       </li>
       {% endfor %}
     </ul>
     {% if prices.oldest or prices.by_hand %}
-    <p class="price-note">{% if prices.oldest %}Updated daily. Latest prices: {{ prices.oldest|date_label }}{% if prices.by_hand %}. {% endif %}{% endif %}
-      {%- if prices.by_hand %}No daily price: {% for n in prices.by_hand %}<bdi>{{ n }}</bdi>{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
+    <p class="price-note">{% if prices.oldest %}{{ _('Updated daily. Latest prices: {date}', date=prices.oldest|date_label) }}{% if prices.by_hand %}. {% endif %}{% endif %}
+      {%- if prices.by_hand %}{{ _('No daily price:') }} {% for n in prices.by_hand %}<bdi>{{ n }}</bdi>{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
     {% endif %}
     {% else %}
-    <p class="muted">No funds here yet. <a href="/accounts/add?g={{ group }}">Add one</a>.</p>
+    {% set add_link %}<a href="/accounts/add?g={{ group }}">{{ _('Add one') }}</a>{% endset %}<p class="muted">{{ _('No funds here yet. {add}.', add=add_link) }}</p>
     {% endif %}
   </section>
 </div>
