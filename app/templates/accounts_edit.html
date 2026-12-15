@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ acc.name }}{% endblock %}
-{% block main_class %}narrow-page{% endblock %}
+{# Slides in when opened, not when it reloads after a save or a range change. #}
+{% block main_class %}narrow-page swipe-back{{ '' if request.query_params|select('in', ['saved', 'nodate', 'error', 'range'])|list else ' slide-in' }}{% endblock %}
 {% block content %}
 {# One line per thing that can change. Tapping a line opens just that one, with its own
    Save; <details name> keeps a single line open at a time and needs no script. #}
@@ -14,7 +15,7 @@
     </form>
   </details>
 {% endmacro %}
-<p class="eyebrow"><a href="{{ back }}">{{ back_label|tr }}</a></p>
+<p class="eyebrow"><a class="back-link" href="{{ back }}">{{ back_label|tr }}</a></p>
 <h1 class="fund-name"><bdi>{{ acc.name }}</bdi></h1>
 <p class="fund-total">{{ (balance_now or 0)|money }}</p>
 <p class="fund-sub">{% if acc.symbol %}<bdi>{{ acc.symbol }}</bdi>{% endif %}{% if share is not none %}{{ ' · ' if acc.symbol }}{{ _('{share}% of this bucket', share='%.0f'|format(share)) }}{% endif %}
@@ -91,4 +92,5 @@
     </form>
   </details>
 </section>
+<script src="/static/swipe-back.js"></script>
 {% endblock %}

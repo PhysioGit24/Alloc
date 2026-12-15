@@ -655,3 +655,21 @@ svg.chart .label { font-size: 11px; }
 details.goal > summary { list-style: none; cursor: pointer; }
 details.goal > summary::-webkit-details-marker { display: none; }
 details.goal[open] { padding-bottom: 16px; }
+
+/* ---- Motion: fund page slide-in, monthly-session confirm sheet --------------- */
+@keyframes slide-in { from { transform: translateX(var(--slide-from, 32px)); opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+main.slide-in { animation: slide-in 260ms var(--ease-out); }
+[dir="rtl"] main.slide-in { --slide-from: -32px; }
+main.swipe-back { transition: transform 200ms var(--ease-out); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / 0.55); animation: fade-in 200ms var(--ease-out); }
+main.narrow-page > .sheet { position: fixed; inset: auto 0 0; z-index: 21; max-width: 700px; max-height: 85dvh; overflow-y: auto; margin: 0 auto;
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--card); border-radius: 20px 20px 0 0;
+  box-shadow: 0 -1px 0 var(--line); overscroll-behavior: contain; outline: none;
+  animation: sheet-up 320ms var(--ease-out); transition: transform 200ms var(--ease-out); }
+.sheet-grip { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+@media (prefers-reduced-motion: reduce) {
+  main.slide-in, .sheet-backdrop, main.narrow-page > .sheet { animation: none; }
+  main.swipe-back, main.narrow-page > .sheet { transition: none; }
+}
