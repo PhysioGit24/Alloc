@@ -8,60 +8,60 @@
   {% if locked_group %}
     <input type="hidden" name="bucket" value="{{ locked_group }}">
   {% else %}
-  <label>Bucket
+  <label>{{ _('Bucket') }}
     <select name="bucket">
       {% for k, l in [('emergency', BUCKETS.emergency), ('short_term', BUCKETS.short_term), ('long_term', BUCKETS.long_term), ('ira', 'IRA'), ('hishtalmut', BUCKETS.hishtalmut), ('pension', BUCKETS.pension)] %}
-      <option value="{{ k }}" {% if effective_bucket == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      <option value="{{ k }}" {% if effective_bucket == k %}selected{% endif %}>{{ l|tr }}</option>{% endfor %}
     </select></label>
   {% endif %}
 
-  <label>Fund number or ticker
+  <label>{{ _('Fund number or ticker') }}
     <span class="symbol-box">
-      <input name="symbol" value="{{ acc.symbol if acc else '' }}" placeholder="e.g. 1183441 or VOO"
+      <input name="symbol" value="{{ acc.symbol if acc else '' }}" placeholder="{{ _('e.g. 1183441 or VOO') }}"
              autocapitalize="characters" autocomplete="off" spellcheck="false">
       <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
     </span>
   </label>
-  <p class="lookup-result" data-lookup-result aria-live="polite">{% if acc and acc.symbol %}{{ SOURCE_LABELS.get(acc.price_source, '') }}{% elif adding %}Leave it empty for a deposit or cash.{% endif %}</p>
-  {% if adding %}<p class="lookup-manual" data-manual hidden><button type="button" class="link">No number? Add a deposit or cash instead</button></p>{% endif %}
+  <p class="lookup-result" data-lookup-result aria-live="polite">{% if acc and acc.symbol %}{{ SOURCE_LABELS.get(acc.price_source, '')|tr }}{% elif adding %}{{ _('Leave it empty for a deposit or cash.') }}{% endif %}</p>
+  {% if adding %}<p class="lookup-manual" data-manual hidden><button type="button" class="link">{{ _('No number? Add a deposit or cash instead') }}</button></p>{% endif %}
 
-  <label data-name class="name-field">Name <input name="name" placeholder="e.g. Bank deposit"></label>
+  <label data-name class="name-field">{{ _('Name') }} <input name="name" placeholder="{{ _('e.g. Bank deposit') }}"></label>
   <div class="field-pair">
-    <label data-units>Units <input name="shares" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="e.g. 40"></label>
-    <label data-balance>Balance today ₪ <input name="balance" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="e.g. 50,000"></label>
-    <label data-only-bucket="emergency long_term short_term ira">Target % <input name="target_pct" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="optional"></label>
+    <label data-units>{{ _('Units') }} <input name="shares" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="{{ _('e.g. 40') }}"></label>
+    <label data-balance>{{ _('Balance today ₪') }} <input name="balance" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="{{ _('e.g. 50,000') }}"></label>
+    <label data-only-bucket="emergency long_term short_term ira">{{ _('Target %') }} <input name="target_pct" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="{{ _('optional') }}"></label>
   </div>
   <p class="hint" data-units-value></p>
   <div data-bought>
-  <label>Bought on <input type="date" name="invested_date" max="{{ today }}"></label>
-  <p class="hint">Profit or loss counts from this day's price. Leave it empty to count from today.</p>
+  <label>{{ _('Bought on') }} <input type="date" name="invested_date" max="{{ today }}"></label>
+  <p class="hint">{{ _("Profit or loss counts from this day's price. Leave it empty to count from today.") }}</p>
   </div>
-  <label data-only-bucket="hishtalmut">Opened on <span class="muted">(it unlocks 6 years later)</span>
+  <label data-only-bucket="hishtalmut">{{ _('Opened on') }} <span class="muted">{{ _('(it unlocks 6 years later)') }}</span>
     <input type="date" name="opened_on" max="{{ today }}"></label>
-  <button class="primary block">Add fund</button>
+  <button class="primary block">{{ _('Add fund') }}</button>
   {# Filled in by the lookup; nobody needs to see them. #}
   <div hidden>
     <input name="institution" value="{{ locked_institution or '' }}">
-    <label>Price comes from
+    <label>{{ _('Price comes from') }}
       <select name="price_source">
         {% for k in ('', 'maya', 'yahoo', 'gemelnet', 'pensianet') %}
-        <option value="{{ k }}" {% if '' == k %}selected{% endif %}>{{ SOURCE_LABELS[k] }}</option>{% endfor %}
+        <option value="{{ k }}" {% if '' == k %}selected{% endif %}>{{ SOURCE_LABELS[k]|tr }}</option>{% endfor %}
       </select></label>
     <div class="field-pair">
-      <label>Currency <input name="currency" value="{{ acc.currency if acc else 'ILS' }}" placeholder="ILS"{% if adding %} data-filled="true"{% endif %}></label>
-      <label>Exposure currency
+      <label>{{ _('Currency') }} <input name="currency" value="{{ acc.currency if acc else 'ILS' }}" placeholder="ILS"{% if adding %} data-filled="true"{% endif %}></label>
+      <label>{{ _('Exposure currency') }}
         <select name="exposure_currency">
-          <option value="" {% if not (acc and acc.exposure_currency) %}selected{% endif %}>Same as the fund</option>
+          <option value="" {% if not (acc and acc.exposure_currency) %}selected{% endif %}>{{ _('Same as the fund') }}</option>
           {% for k in ('USD', 'ILS', 'EUR', 'other') %}
-          <option value="{{ k }}" {% if acc and acc.exposure_currency == k %}selected{% endif %}>{{ k if k != 'other' else 'Other' }}</option>
+          <option value="{{ k }}" {% if acc and acc.exposure_currency == k %}selected{% endif %}>{{ k if k != 'other' else _('Other') }}</option>
           {% endfor %}
         </select></label>
     </div>
-    <label>Market it tracks
+    <label>{{ _('Market it tracks') }}
       <select name="exposure_market">
-        <option value="" {% if not (acc and acc.exposure_market) %}selected{% endif %}>Not set</option>
+        <option value="" {% if not (acc and acc.exposure_market) %}selected{% endif %}>{{ _('Not set') }}</option>
         {% for k, l in EXPOSURE_MARKETS.items() %}
-        <option value="{{ k }}" {% if acc and acc.exposure_market == k %}selected{% endif %}>{{ l }}</option>
+        <option value="{{ k }}" {% if acc and acc.exposure_market == k %}selected{% endif %}>{{ l|tr }}</option>
         {% endfor %}
       </select></label>
   </div>

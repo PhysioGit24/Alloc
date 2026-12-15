@@ -130,6 +130,7 @@ def create_app() -> FastAPI:
     templates.env.filters["pct"] = logic.fmt_pct
     templates.env.globals["_"] = i18n.gettext
     templates.env.globals["LANGUAGES"] = i18n.LANGUAGES
+    templates.env.globals["JS_WORDS"] = i18n.JS
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price
@@ -212,13 +213,21 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(logic.LockedError)
     async def locked(request: Request, exc: logic.LockedError):
-        return templates.TemplateResponse(request, "error.html", {"message": str(exc)}, status_code=409)
+        return templates.TemplateResponse(request, "error.html", {"user": signed_in(request), "message": str(exc)}, status_code=409)
 
     def error_page(request: Request, status: int, message: str):
         if request.url.path.startswith(("/auth/", "/funds/lookup")):  # read by a script
             return JSONResponse({"detail": message}, status_code=status)
         title = "Page not found" if status == 404 else "That didn't work"
-        return templates.TemplateResponse(request, "error.html", {"title": title, "message": message}, status_code=status)
+        return templates.TemplateResponse(request, "error.html", {"user": signed_in(request), "title": title, "message": message},
+                                          status_code=status)
+
+    def signed_in(request: Request) -> dict | None:
+        """Whoever is signed in, for an error page in their language; nobody if it can't be told."""
+        try:
+            return auth.session_user(request)
+        except Exception:  # the error may have come before the database or the session was ready
+            return None
 
     @app.exception_handler(AnyHTTPException)
     async def http_error(request: Request, exc: AnyHTTPException):

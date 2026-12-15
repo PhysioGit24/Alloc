@@ -2,18 +2,18 @@
 {% block title %}{{ institution }}{% endblock %}
 {% block content %}
 <h1>{{ institution }}</h1>
-<p class="muted"><a href="/accounts?view=broker">&larr; All accounts</a></p>
+<p class="muted"><a href="/accounts?view=broker">{{ _('← All accounts') }}</a></p>
 
 <section class="card">
   <p class="amount">{{ total_value|money }}</p>
   {% if total_gl %}
-  <p class="muted">{{ total_gl.text|capitalize ~ ':' if total_gl.since else 'Invested ' ~ (total_invested|money) ~ ' ·' }}
-    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</span>{% if total_gl.partial %} on the funds held in units{% endif %}</p>
+  <p class="muted">{{ (total_gl.text|tr|capitalize) ~ ':' if total_gl.since else _('Invested {amount} ·', amount=total_invested|money) }}
+    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</span>{% if total_gl.partial %}{{ _(' on the funds held in units') }}{% endif %}</p>
   {% endif %}
 
   {% if chart %}
   <div class="pie-wrap">
-    <svg class="pie" viewBox="0 0 {{ chart.size }} {{ chart.size }}" role="img" aria-label="{{ institution }} by fund">
+    <svg class="pie" viewBox="0 0 {{ chart.size }} {{ chart.size }}" role="img" aria-label="{{ _('{institution} by fund', institution=institution) }}">
       {% for s in chart.slices %}<path class="s{{ s.color }}" d="{{ s.path }}"><title>{{ s.label }}{% if s.ticker %} ({{ s.ticker }}){% endif %}: {{ s.value|money }} ({{ s.pct }}%)</title></path>{% endfor %}
     </svg>
     <ul class="pie-legend">
@@ -24,20 +24,20 @@
       {% endfor %}
     </ul>
   </div>
-  {% else %}<p class="muted">No funds yet.</p>{% endif %}
+  {% else %}<p class="muted">{{ _('No funds yet.') }}</p>{% endif %}
 </section>
 
 {% if fund_rows %}
-<section class="card lines-card" aria-label="Funds at {{ institution }}">
+<section class="card lines-card" aria-label="{{ _('Funds at {institution}', institution=institution) }}">
   {% for row in fund_rows %}{% set f = row.fund %}
   {% if row.acc %}
   <details class="line" name="broker-line">
     <summary><span><bdi>{{ f.name }}</bdi></span><strong>{{ f.value|money }}</strong></summary>
     <form method="post" action="/accounts/{{ row.acc.id }}/set">
       <input type="hidden" name="field" value="held_at"><input type="hidden" name="back" value="broker">
-      <label>Held at <input name="value" value="{{ row.acc.institution }}" placeholder="e.g. your bank or broker" list="brokers"></label>
-      <button class="primary">Save</button>
-      <p class="hint"><a href="/accounts/{{ row.acc.id }}/edit">Change its units, date or target</a></p>
+      <label>{{ _('Held at') }} <input name="value" value="{{ row.acc.institution }}" placeholder="{{ _('e.g. your bank or broker') }}" list="brokers"></label>
+      <button class="primary">{{ _('Save') }}</button>
+      <p class="hint"><a href="/accounts/{{ row.acc.id }}/edit">{{ _('Change its units, date or target') }}</a></p>
     </form>
   </details>
   {% else %}
@@ -47,5 +47,5 @@
   <datalist id="brokers">{% for b in brokers %}<option value="{{ b }}">{% endfor %}</datalist>
 </section>
 {% endif %}
-<p class="muted">New here? <a href="/accounts/add?held_at={{ institution|urlencode }}">Add a fund at {{ institution }}</a></p>
+{% set add_link %}<a href="/accounts/add?held_at={{ institution|urlencode }}">{{ _('Add a fund at {institution}', institution=institution) }}</a>{% endset %}<p class="muted">{{ _('New here? {link}', link=add_link) }}</p>
 {% endblock %}

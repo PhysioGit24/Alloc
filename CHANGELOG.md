@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Hebrew, step 4a: the fund pages
+
+- Edit funds, a fund's own page, the broker view, add a fund and add several are in Hebrew, including what the number lookup says while you type
+- Error pages use the signed-in person's language
+
 ### Hebrew, step 3: the monthly pages
 
 - The overview, the monthly session and the Accounts page are in Hebrew, including alerts, notes, purchase lists, dates and month names

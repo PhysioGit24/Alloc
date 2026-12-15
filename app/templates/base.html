@@ -36,6 +36,7 @@
     {% endif %}
   </div>
 </div>
+{% if lang == 'he' %}<script type="application/json" id="words">{{ JS_WORDS|tojson }}</script>{% endif %}
 {% if user %}
 {% set on_tab = path == '/' or path.startswith('/session') or path.startswith('/accounts') %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">

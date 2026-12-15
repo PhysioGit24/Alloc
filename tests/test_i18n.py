@@ -49,7 +49,7 @@ def _english_left(html: str, allowed: set[str]) -> list[str]:
     return sorted(set(re.findall(r"[A-Za-z][A-Za-z'’-]+", text)))
 
 
-def test_the_monthly_pages_have_no_english_left_in_hebrew(client):
+def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     from scripts import seed_demo
     from app import logic
     client.db.execute("DELETE FROM users")
@@ -60,10 +60,14 @@ def test_the_monthly_pages_have_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"
     allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
                                                  "UNION SELECT name FROM goals UNION SELECT name FROM users "
-                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English"}
+                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR"}  # currency codes and the example ticker stay
     pages = ["/", "/?view=goals", "/?view=exposure", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
              "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
-            [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")]
+            [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")] + \
+            [f"/accounts/goal/{g}" for g in ("emergency", "long_term", "ira")] + \
+            ["/accounts/add?g=long_term", "/accounts/add", "/accounts/add-several?g=long_term", "/accounts/goal/long_term?saved=1"] + \
+            [f"/accounts/{a}/edit" for (a,) in client.db.execute("SELECT id FROM accounts")] + \
+            [f"/accounts/broker/{i}" for (i,) in client.db.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")]
     client.post(f"/session/{month}/approve")
     client.switch("Partner")
     client.post(f"/session/{month}/approve")
@@ -112,3 +116,10 @@ def test_names_people_typed_are_never_translated():
     assert i18n.tr("Buy 3 units of Buy Apple", "he") == "קנייה של 3 יחידות של Buy Apple"
     assert i18n.tr("May holiday", "he") == "May holiday" and i18n.tr("May 2027", "he") == "מאי 2027"
     assert i18n.tr("0 months", "he") == "0 months"  # never shown, but never blank either
+
+
+def test_every_word_the_page_scripts_show_has_hebrew():
+    static = TEMPLATES.parent / "static"
+    used = {a or b for f in ("fund-lookup.js", "add-several.js")
+            for a, b in re.findall(r"""\bt\(\s*(?:"([^"]+)"|'([^']+)')""", (static / f).read_text())}
+    assert used and not used - set(i18n.JS), used - set(i18n.JS)
