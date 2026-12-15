@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ h.name }}{% endblock %}
-{% block main_class %}narrow-page{% endblock %}
+{# Slides in when opened, not when it reloads after a save or a range change. #}
+{% block main_class %}narrow-page swipe-back{{ '' if request.query_params|select('in', ['saved', 'nodate', 'error', 'range'])|list else ' slide-in' }}{% endblock %}
 {% block content %}
 {# A fund inside a multi-fund account, in the same one-line-at-a-time design as accounts_edit.html. #}
 {% macro line(field, label, value, set=true) %}
@@ -14,7 +15,7 @@
     </form>
   </details>
 {% endmacro %}
-<p class="eyebrow"><a href="{{ back }}">{{ back_label|tr }}</a></p>
+<p class="eyebrow"><a class="back-link" href="{{ back }}">{{ back_label|tr }}</a></p>
 <h1 class="fund-name"><bdi>{{ h.name }}</bdi></h1>
 <p class="fund-total">{{ (balance_now or 0)|money }}</p>
 <p class="fund-sub">{{ _('Part of the {account} account', account=h.account_name) }}</p>
@@ -29,4 +30,5 @@
     {% if other_targets %}<p class="hint">{{ _('The other funds in this bucket add up to {n}%', n='%g'|format(other_targets)) }}{% if other_targets < 100 %}{{ _(', so {n}% here completes it', n='%g'|format(100 - other_targets)) }}{% endif %}.</p>{% endif %}
   {% endcall %}
 </section>
+<script src="/static/swipe-back.js"></script>
 {% endblock %}

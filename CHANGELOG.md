@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Motion
+
+- A fund page slides in when you open it (not when it reloads after a save), and on a phone you can drag from the screen edge to go back
+- The monthly session's confirm step is a sheet that rises over your orders; drag it down, press Escape or tap Cancel to go back. Without JavaScript it is the same sheet with a working Cancel
+- Both stay still with reduced motion turned on
+
 ### Trading-style layout
 
 - Dark by default, square corners, two signal colors (up green, down red), Heebo for Hebrew and English alike; a light theme stays one tap away

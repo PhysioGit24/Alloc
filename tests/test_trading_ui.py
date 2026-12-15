@@ -87,3 +87,27 @@ def test_session_hides_the_tabs_and_confirms_before_approving(client):
     approve = plain(client.get(f"/session/{month}?step=approve").text)
     assert "orders?" in approve and "orders · ₪5,000" in approve and ">Cancel<" in approve
     assert 'class="tabbar"' in client.get("/").text
+
+
+def test_fund_page_slides_in_once_and_swipes_back(client):
+    ids = _load(client.db)
+    acc = next(iter(ids.values()))
+    page = client.get(f"/accounts/{acc}/edit").text
+    assert 'class="narrow-page swipe-back slide-in"' in page
+    assert '<script src="/static/swipe-back.js"></script>' in page and 'class="back-link"' in page
+    for query in ("saved=1", "range=1y"):  # a reload after a save or a range change doesn't slide again
+        assert 'class="narrow-page swipe-back"' in client.get(f"/accounts/{acc}/edit?{query}").text
+    assert client.get("/static/swipe-back.js").status_code == 200
+
+
+def test_confirm_is_a_sheet_over_the_buy_step(client):
+    _load(client.db)
+    month = date.today().strftime("%Y-%m")
+    client.post(f"/session/{month}/plan", data={"savings_amount": "5000", "alloc_long_term": "5000"})
+    page = client.get(f"/session/{month}?step=approve").text
+    assert "<div inert>" in page and "Copy for broker" in page  # the buy step stays behind, out of reach
+    assert 'role="dialog" aria-modal="true"' in page and '<script src="/static/sheet.js"></script>' in page
+    for cls in ('sheet-backdrop', 'back sheet-cancel'):  # both close it without JS
+        assert f'class="{cls}" href="/session/{month}?step=buy"' in page
+    assert "<div inert>" not in client.get(f"/session/{month}?step=buy").text
+    assert client.get("/static/sheet.js").status_code == 200
