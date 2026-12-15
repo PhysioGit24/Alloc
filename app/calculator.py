@@ -35,6 +35,7 @@ class Fund:
     price: int | None = None    # agorot per unit; None = unknown, amounts only
     kind: str = "account"       # "account" (a plain account) or "holding" (a fund inside a multi-fund account)
     symbol: str = ""            # ticker or fund number, for display only
+    unpriced: bool = False      # has a ticker but no price was ever found, and holds nothing: maybe a typo
 
     @property
     def real_id(self) -> int:
@@ -248,7 +249,7 @@ def plan_buy_sell(amount, funds, band_pct=10.0, fee=0, min_trade=0) -> Plan:
 def calculate(amount: int, funds: list[Fund], portfolio: str = "long_term", band_pct: float = 10.0,
               fee: int = 0, min_trade: int = 0, reserve: int = 0) -> Result:
     result = Result(amount=amount, portfolio=portfolio, funds=funds, band_pct=band_pct)
-    targeted = [f for f in funds if f.target_pct > 0 or f.value > 0]
+    targeted = [f for f in funds if (f.target_pct > 0 or f.value > 0) and not f.unpriced]
     target_sum = sum(f.target_pct for f in funds)
     if not funds or target_sum <= 0:
         result.note = (f"Set a target % for each fund in the {PORTFOLIOS.get(portfolio, portfolio)} on the "
@@ -260,11 +261,17 @@ def calculate(amount: int, funds: list[Fund], portfolio: str = "long_term", band
     if missing:
         result.note += (" " if result.note else "") + (
             "No unit price yet for " + ", ".join(missing) + ", so those show an amount instead of units.")
+    unpriced = [f.name for f in funds if f.target_pct > 0 and f.unpriced]
+    if unpriced:
+        result.note += (" " if result.note else "") + (
+            "Left out, because no price was ever found for " + ", ".join(unpriced) + ". Check the number or ticker.")
+        if not any(f.target_pct > 0 for f in targeted):
+            return result
     investable = max(0, amount - reserve)
     buy_only = plan_buy_only(investable, targeted, band_pct, fee, min_trade)
     buy_only.cash_left += amount - investable  # an amount below the reserve is all kept
     result.plans.append(buy_only)
-    if portfolio in CAN_SELL:
+    if portfolio in CAN_SELL and not unpriced:  # its missing share would have the others sold and bought back
         if buy_only.out_of_band_after:
             buy_sell = plan_buy_sell(investable, targeted, band_pct, fee, min_trade)
             buy_sell.cash_left += amount - investable

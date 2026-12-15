@@ -22,10 +22,10 @@
 <section class="card lines-card fields">
   {% call line('name', 'Name', h.name) %}<input name="name" aria-label="Name" value="{{ h.name }}" required>{% endcall %}
   {% call line('balance', 'Balance today', balance_now|money if balance_now is not none else 'not set', balance_now is not none) %}
-    <input name="balance" aria-label="Balance today in shekels" inputmode="decimal" autocomplete="off" placeholder="{{ '%.0f'|format(balance_now / 100) if balance_now else 'e.g. 50,000' }}" required>
+    <input name="balance" aria-label="Balance today in shekels" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="{{ '%.0f'|format(balance_now / 100) if balance_now else 'e.g. 50,000' }}" required>
   {% endcall %}
   {% call line('target_pct', 'Target', '%g%%'|format(h.target_pct) if h.target_pct else 'not set', h.target_pct) %}
-    <input name="target_pct" aria-label="Target percent of the bucket" inputmode="decimal" autocomplete="off" value="{{ '%g'|format(h.target_pct) if h.target_pct else '' }}" placeholder="% of the bucket">
+    <input name="target_pct" aria-label="Target percent of the bucket" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" value="{{ '%g'|format(h.target_pct) if h.target_pct else '' }}" placeholder="% of the bucket">
     {% if other_targets %}<p class="hint">The other funds in this bucket add up to {{ '%g'|format(other_targets) }}%{% if other_targets < 100 %}, so {{ '%g'|format(100 - other_targets) }}% here completes it{% endif %}.</p>{% endif %}
   {% endcall %}
 </section>

@@ -1,6 +1,7 @@
 """Ticking a purchase on the monthly checklist updates that fund everywhere it shows,
 with funds set up the way `cli load-holdings` leaves them (plain accounts with units
 worked out from today's price and a target)."""
+import re
 from datetime import date
 
 FUNDS = [  # name, maya number, amount ₪, target %, price ₪ (made up)
@@ -62,7 +63,7 @@ def test_checklist_made_before_the_upgrade_still_finds_the_fund(client):
                           (s,)).lastrowid
     client.db.commit()
     page = client.get("/session/2026-09").text
-    assert 'name="units" inputmode="decimal" value="4"' in page
+    assert re.search(r'name="units"[^>]*value="4"', page)
     before = client.db.execute("SELECT shares FROM accounts WHERE id = ?", (sp,)).fetchone()["shares"]
     client.post(f"/transfers/{t}", data={"done": "1"})
     assert round(client.db.execute("SELECT shares FROM accounts WHERE id = ?", (sp,)).fetchone()["shares"] - before, 4) == 4

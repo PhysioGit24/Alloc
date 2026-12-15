@@ -10,7 +10,6 @@ fund's target starts as its type's share divided between the funds of that type,
 each of long-term savings and the IRA. Nothing here suggests a split.
 """
 import json
-import math
 from datetime import date
 from urllib.parse import urlencode
 
@@ -146,10 +145,10 @@ def read_fund(conn, form, draft: dict) -> dict:
     if not symbol:
         raise ValueError("Type the fund's number or ticker.")
     try:
-        units = float(str(form.get("units", "")).replace(",", ""))
+        units = logic.parse_number(str(form.get("units", "")), logic.MAX_UNITS)
     except ValueError:
         units = 0.0
-    if not math.isfinite(units) or units <= 0:
+    if units <= 0:
         raise ValueError(f"{symbol}: type how many units you have.")
     funds = draft.get("funds", [])
     if len(funds) >= MAX_FUNDS:
@@ -158,6 +157,9 @@ def read_fund(conn, form, draft: dict) -> dict:
     symbol = found.get("symbol", symbol)
     if any(f["symbol"] == symbol and f["place"] == place for f in funds):
         raise ValueError(f"{symbol} is already on the list.")
+    if not found["found"] and draft.get("unsure") != symbol:
+        draft["unsure"] = symbol
+        raise ValueError(f"We couldn't find {symbol}. Check the number or ticker. If it's right, add it once more and we'll keep it.")
     source = found["price_source"] if found["found"] else lookup.infer_source(symbol, place)
     if source not in PRICE_FETCHERS:
         raise ValueError(f"{symbol} has no daily price, so units can't value it. Add it from Accounts with its balance.")
@@ -213,6 +215,10 @@ def summary(draft: dict) -> list[tuple[str, str, str]]:
                                              f"by {g['year']}" if g["year"] else "") if x)
                 out.append(g["name"] + (f" ({extra})" if extra else ""))
         return ", ".join(out) or "None picked"
+    def account(key):  # one that holds funds is made of them, so without any there is nothing to create
+        place = {"broker": "long_term", "ira": "ira"}.get(key)
+        empty = place and not any(f["place"] == place for f in draft.get("funds", []))
+        return ACCOUNTS[key][0] + (" (nothing to save until you add its funds)" if empty else "")
     split, accounts, funds = draft.get("split"), draft.get("accounts") or {}, draft.get("funds", [])
     emergency = "Not now"
     if draft.get("emergency"):
@@ -223,7 +229,7 @@ def summary(draft: dict) -> list[tuple[str, str, str]]:
         ("Long-term goals", named("long_term"), "goals"),
         ("Drop you could sit through", f"Up to {draft['drop']}%" if draft.get("drop") else "Skipped", "comfort"),
         ("Long-term split", ", ".join(f"{PARTS[k]} {v}%" for k, v in split.items() if v) if split else "Skipped", "split"),
-        ("Accounts", ", ".join(ACCOUNTS[k][0] for k in accounts) or "None yet", "accounts"),
+        ("Accounts", ", ".join(account(k) for k in accounts) or "None yet", "accounts"),
         ("Funds", f"{len(funds)} added" if funds else "None yet", "funds"),
     ]
 
@@ -269,6 +275,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             try:
                 funds.append(read_fund(conn, form, draft))
             except ValueError as exc:
+                if draft.get("unsure") != (load(conn) or {}).get("unsure"):
+                    _save(conn, draft)  # a number that wasn't found is taken the second time
                 return go("funds", str(exc))
         _save(conn, draft)
         return go("funds")
@@ -301,7 +309,7 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
         for f, target in zip(draft.get("funds", []), targets(draft)):
             to_save.append((f"{f['place']}:{f['symbol']}", {
                 "name": f["name"], "bucket": f["place"], "price_source": f["source"], "symbol": f["symbol"],
-                "currency": f["currency"], "shares": repr(f["units"]), "target_pct": f"{target:g}",
+                "currency": f["currency"], "shares": logic.plain_number(f["units"]), "target_pct": f"{target:g}",
                 "exposure_market": f["market"], "exposure_currency": f["exposure_currency"]}))
         for key, fields in to_save:
             if key in written:

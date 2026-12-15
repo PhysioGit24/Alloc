@@ -41,6 +41,10 @@ def market_price(conn, account) -> int | None:
     return None
 
 
+def _unpriced(row, value: int, price: int | None) -> bool:
+    return bool(row["symbol"] and row["price_source"] in sources.PRICE_FETCHERS and not price and not value)
+
+
 def _build_funds(conn, matches) -> list[calculator.Fund]:
     """One Fund per account normally; an account with active holdings contributes one
     Fund per holding instead, each priced and targeted independently. `matches` is a
@@ -61,12 +65,14 @@ def _build_funds(conn, matches) -> list[calculator.Fund]:
                 out.append(calculator.Fund(
                     h["id"] + calculator.HOLDING_ID_OFFSET, f"{acc['name']} – {h['name']}", value,
                     h["target_pct"] or 0.0, price, kind="holding", symbol=h["symbol"],
+                    unpriced=_unpriced(h, value, price),
                 ))
         else:
             value = values.get(acc["id"], (0, False))[0]
             price = market_price(conn, acc) or acc["unit_price"]
             out.append(calculator.Fund(
-                acc["id"], acc["name"], value, acc["target_pct"] or 0.0, price, symbol=acc["symbol"]))
+                acc["id"], acc["name"], value, acc["target_pct"] or 0.0, price, symbol=acc["symbol"],
+                unpriced=_unpriced(acc, value, price)))
     return out
 
 

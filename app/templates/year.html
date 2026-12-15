@@ -29,7 +29,7 @@
   <details class="sub">
     <summary>Savings rate</summary>
     <form method="post" action="/year/{{ s.year }}/income" class="stack">
-      <label>Net income for {{ s.year }} (₪, optional) <input name="income" inputmode="decimal" value="{{ '%.0f'|format(s.income / 100) if s.income else '' }}"></label>
+      <label>Net income for {{ s.year }} (₪, optional) <input name="income" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(s.income / 100) if s.income else '' }}"></label>
       <button class="primary">Save</button>
     </form>
     {% if s.savings_rate is not none %}<p>Savings rate: <strong>{{ s.savings_rate|round(1) }}%</strong> of income.</p>
@@ -43,7 +43,7 @@
     <thead><tr><th></th><th class="num">Start of {{ s.year }}</th><th class="num">End of {{ s.year }}</th></tr></thead>
     <tbody>
       <tr><td>Before tax</td><td class="num">{{ s.nw_start.net|money }}</td><td class="num">{{ s.nw_end.net|money }}</td></tr>
-      <tr><td>After tax <span class="muted">(estimate)</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
+      <tr><td>After tax, without pension <span class="muted">(estimate)</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
     </tbody>
   </table>
   <p>Change: <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ '+' if s.nw_change >= 0 else '' }}{{ s.nw_change|money }}</strong></p>

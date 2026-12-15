@@ -30,13 +30,13 @@
       <div class="fund-row-fields">
         <label>Units
           {% if r.priced %}
-          <input name="units_{{ r.acc.id }}" inputmode="decimal" autocomplete="off" value="{{ r.acc.shares|units(false) }}" placeholder="—">
+          <input name="units_{{ r.acc.id }}" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" value="{{ r.acc.shares|units(false) }}" placeholder="—">
           {% else %}
           <span class="readonly" title="This fund has no market price, so its balance is typed on the Accounts page.">—</span>
           {% endif %}
         </label>
         <label>Target %
-          <input name="target_{{ r.acc.id }}" inputmode="decimal" autocomplete="off" data-target value="{{ '%g'|format(r.acc.target_pct) if r.acc.target_pct else '' }}" placeholder="0">
+          <input name="target_{{ r.acc.id }}" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" data-target value="{{ '%g'|format(r.acc.target_pct) if r.acc.target_pct else '' }}" placeholder="0">
         </label>
       </div>
       {% if r.acc.shares and f.price %}

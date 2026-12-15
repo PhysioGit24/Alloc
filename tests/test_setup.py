@@ -129,7 +129,9 @@ def test_funds_can_be_removed_and_not_added_twice(fresh):
 
 
 def test_unknown_fund_is_kept_under_its_number(fresh):
-    add(fresh, "7654321")
+    assert "We+couldn%27t+find+7654321" in add(fresh, "7654321")  # a typo, until it's typed twice
+    assert "We+couldn%27t+find+7654322" in add(fresh, "7654322")
+    assert "couldn%27t" in add(fresh, "7654321") and "error" not in add(fresh, "7654321")
     assert "not found yet" in fresh.get("/setup?step=funds").text
     post(fresh, "finish")
     row = fresh.db.execute("SELECT * FROM accounts").fetchone()

@@ -49,7 +49,7 @@ def test_max_market_share_and_alert_threshold(conn):
     b = add(conn, "Small", "long_term", exposure_market="bonds")
     enter(conn, b, 200_00, "2026-01-01")
     market, pct = exposure.max_market_share(conn)
-    assert market == "us_tech" and pct == 80.0
+    assert market == "US tech" and pct == 80.0
 
     found = alerts.evaluate(conn)
     assert "exposure:concentration" in found  # 80% > the default 70% threshold
@@ -57,6 +57,13 @@ def test_max_market_share_and_alert_threshold(conn):
     db.set_setting(conn, "exposure_max_pct", "90")
     found = alerts.evaluate(conn)
     assert "exposure:concentration" not in found  # 80% is under a 90% threshold
+
+
+def test_the_alert_counts_all_the_money_like_the_exposure_page(conn):
+    enter(conn, add(conn, "Tech", "long_term", exposure_market="us_tech"), 200_00, "2026-01-01")
+    enter(conn, add(conn, "Who knows", "pension"), 800_00, "2026-01-01")
+    assert exposure.max_market_share(conn) == ("US tech", 20.0)
+    assert "exposure:concentration" not in alerts.evaluate(conn)
 
 
 def test_max_market_share_none_when_nothing_tagged(conn):

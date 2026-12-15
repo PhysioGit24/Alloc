@@ -3,8 +3,7 @@
 Rules, in order (defaults agreed in the plan):
   1. Emergency fund: top up to the minimum months of living expenses.
   2. Short-term savings: what each dated goal needs this month to be reached on time.
-  3. Keren Hishtalmut: the voluntary monthly deposit set in Settings (0 = none).
-  4. Long-term savings: everything left.
+  3. Long-term savings: everything left.
 The suggestion is only offered; long-term savings stays the default until you apply it.
 """
 import math

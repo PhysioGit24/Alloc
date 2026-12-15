@@ -130,7 +130,7 @@ WORDS = [
     ("cash", ("free cash",)), ("stocks", ("מניות בודדות",)),
 ]
 # The fund form's older, coarser market tag, for a fund nothing above recognises.
-MARKET_PROFILES = {"us_large": "sp500", "us_tech": "nasdaq100", "global": "acwi", "emerging": "emerging",
+MARKET_PROFILES = {"us_large": "sp500", "us_tech": "nasdaq100", "global": "acwi", "europe": "europe", "emerging": "emerging",
                    "israel": "israel_stocks", "gold": "gold", "crypto": "crypto", "cash": "cash", "bonds": "bonds"}
 
 # The market a profile belongs to (exposure.EXPOSURE_MARKETS labels), when the fund has no market tag.

@@ -226,7 +226,7 @@ DEFAULT_SETTINGS = {
     "capital_gains_rate": "25",      # % tax on real capital gains (Israeli individuals)
     "include_surtax": "0",           # מס יסף: extra 5% on gains above the threshold, per person
     "surtax_threshold": "72156000",  # agorot (₪721,560/year); frozen 2025-2027, update when it changes
-    "exposure_max_pct": "70",        # alert when one tagged market is above this % of total exposure
+    "exposure_max_pct": "70",        # alert when one market is above this % of all the money
 }
 
 # Columns added after the first release: (table, column, definition).
@@ -318,6 +318,8 @@ def init(conn: sqlite3.Connection) -> None:
     # Same idea, for exposure tagging: only ever fills an empty value, matched against
     # the fund's own name/symbol/track text. Anything that matches no rule stays
     # untagged on purpose - never guessed as "other".
+    # "MSCI Europe" used to be taken for a world fund, from the "MSCI" in its name.
+    conn.execute("UPDATE accounts SET exposure_market = 'europe' WHERE exposure_market = 'global' AND name LIKE '%msci europe%'")
     for row in conn.execute("SELECT id, name, symbol, track FROM accounts WHERE exposure_market = ''").fetchall():
         haystack = f"{row['name']} {row['symbol']} {row['track']}".lower()
         for needle, market, currency in EXPOSURE_RULES:

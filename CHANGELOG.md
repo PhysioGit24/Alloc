@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Recording the same calculator plan twice asks first, so units aren't counted twice
+- A ticker with no known price gets no money in the calculator, makes no other fund trade, and shows an alert
+- A plan that buys nothing no longer shows up as a purchase
+- Amounts with unclear separators are refused instead of guessed, and settings mistakes name the field
+- European funds count as Europe, and the after-tax figure leaves the pension out
+
 ## v1.0.0
 
 The first release.

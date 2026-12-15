@@ -30,7 +30,7 @@
   <h2>Early retirement</h2>
   <form method="post" action="/goals/fire" class="fire-form">
     <label>Monthly income you'll need (₪)
-      <input name="income" inputmode="decimal" autocomplete="off" required placeholder="e.g. 15,000" value="{{ income_text }}"></label>
+      <input name="income" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" required placeholder="e.g. 15,000" value="{{ income_text }}"></label>
     <div class="buttons"><button class="primary">Set as my goal</button>
       <button class="secondary" formmethod="get" formaction="/goals#early-retirement">Only calculate</button></div>
   </form>

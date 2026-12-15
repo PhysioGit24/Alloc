@@ -20,21 +20,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const savingsBalance = parseInt(form.dataset.savingsBalance, 10);
   const factor = parseFloat(form.dataset.factor);
 
-  function recompute() {
+  const planTotal = parseInt(form.dataset.planTotal, 10);
+  // A slider snaps to its steps. Until it's moved, count with the exact number behind it.
+  const read = (el) => parseFloat(el.dataset.exact ?? el.value);
+
+  function recompute(event) {
+    delete event.target.dataset.exact;
     const years = parseInt(form.age.value, 10);
-    const monthlySavings = Math.round(parseFloat(form.monthly.value) * 100);
-    const monthlyPension = Math.round(parseFloat(form.pension_monthly.value) * 100);
-    const rate = parseFloat(form.rate.value) / 100;
+    const monthlySavings = Math.round(read(form.monthly) * 100);
+    const monthlyPension = Math.round(read(form.pension_monthly) * 100);
+    const rate = read(form.rate) / 100;
     const total = futureValue(pensionBalance, monthlyPension, years, rate)
                  + futureValue(savingsBalance, monthlySavings, years, rate);
     document.getElementById('whatif-total').textContent = fmtMoney(total);
+    const difference = total - planTotal;
+    document.getElementById('whatif-difference').textContent = (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference));
     document.getElementById('whatif-income').textContent = fmtMoney(Math.round(total / factor));
     document.getElementById('age-value').textContent = years;
-    document.getElementById('monthly-value').textContent = form.monthly.value;
-    document.getElementById('pension-monthly-value').textContent = form.pension_monthly.value;
-    document.getElementById('rate-value').textContent = form.rate.value;
+    document.getElementById('monthly-value').textContent = Math.round(read(form.monthly));
+    document.getElementById('pension-monthly-value').textContent = Math.round(read(form.pension_monthly));
+    document.getElementById('rate-value').textContent = Math.round(read(form.rate) * 10) / 10;
   }
 
   form.querySelectorAll('input[type=range]').forEach((el) => el.addEventListener('input', recompute));
-  recompute();
 });

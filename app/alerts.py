@@ -12,6 +12,7 @@ from .db import app_name, get_setting, now, transaction
 
 STALE_SOURCE_DAYS = 3
 STALE_BALANCE_DAYS = 45
+STALE_PRICE_DAYS = 10  # longer than any holiday closing
 SESSION_DUE_DAY = 5
 
 
@@ -32,6 +33,18 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             found[f"source:{s['source']}"] = (
                 "stale", f"{s['source']} hasn't updated since {since}, so estimates use the last good data.",
             )
+
+    # The source answers, but with an old price, or never had one for this number.
+    for acc in conn.execute("SELECT MIN(id) id, name, price_source, symbol FROM accounts WHERE active = 1 AND symbol != '' "
+                            "AND COALESCE(shares, 1) > 0 GROUP BY price_source, symbol"):
+        if acc["price_source"] not in sources.PRICE_FETCHERS or f"source:{acc['price_source']} {acc['symbol']}" in found:
+            continue
+        day = conn.execute("SELECT MAX(date) d FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'",
+                           (acc["price_source"], acc["symbol"])).fetchone()["d"]
+        if not day:
+            found[f"price:{acc['id']}"] = ("stale", f"No price found for {acc['name']}. Check its number or ticker.")
+        elif date.fromisoformat(day[:10]) < today - timedelta(days=STALE_PRICE_DAYS):
+            found[f"price:{acc['id']}"] = ("stale", f"{acc['name']}'s latest price is from {logic.fmt_date_label(day)}, so its value may be out of date.")
 
     # A balance nobody has entered for a while. A shares-tracked fund is designed to
     # go untouched for months between buys/sells - its freshness is covered by the
@@ -80,7 +93,7 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
     if share and share[1] > threshold:
         market, pct = share
         found["exposure:concentration"] = (
-            "stale", f"{exposure.EXPOSURE_MARKETS.get(market, market)} is {pct:.0f}% of your tagged exposure, "
+            "stale", f"{market} is {pct:.0f}% of your money, "
             f"above your {threshold:g}% setting.",
         )
 
@@ -119,7 +132,7 @@ def _href(key: str) -> str:
         return f"/session/{rest}"
     if kind == "balance":
         return "/session?step=balances"
-    if kind == "move":
+    if kind in ("move", "price"):
         return f"/accounts/{rest.split(':')[0]}/edit"
     if kind == "exposure":
         return "/exposure"

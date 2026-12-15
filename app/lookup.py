@@ -16,14 +16,15 @@ from .db import now, transaction
 # TASE often mix Hebrew and the index's English name, so both are listed.
 MARKET_WORDS = [
     ("us_tech", ("nasdaq", "נאסד", "tech", "טכנולוג")),
-    ("us_large", ("s&p", "s & p", "sp500", "sp 500", "אס אנד פי")),
-    ("emerging", ("emerging", "מתעוררים")),
+    ("us_large", ("msci usa", "s&p", "s & p", "sp500", "sp 500", "אס אנד פי")),
+    ("emerging", ("emerging", "msci china", "msci india", "מתעוררים")),
     ("gold", ("gold", "זהב")),
     ("crypto", ("bitcoin", "crypto", "ביטקוין", "קריפטו")),
     ("cash", ("money market", "כספית", "כספי")),
     ("bonds", ("bond", "treasury", "אג\"ח", "אג״ח", "אגח", "שקלית")),
     ("israel", ("ta-35", "ta-125", "ta 125", "ta 35", "ת\"א", "ת״א", "תל אביב", "israel")),
-    ("global", ("world", "acwi", "all-world", "all world", "global", "עולם", "גלובל", "msci")),
+    ("global", ("world", "acwi", "all-world", "all world", "global", "עולם", "גלובל")),
+    ("europe", ("europe", "stoxx", "אירופה")),
 ]
 USD_MARKETS = {"us_large", "us_tech"}
 SOURCE_LABELS = {

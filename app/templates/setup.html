@@ -30,7 +30,7 @@
     <p class="muted">For surprises. A few months of expenses, easy to reach.</p>
     <div class="goal-picks">
       <input class="sr-only" type="checkbox" id="emergency" name="emergency" value="1" {% if draft.emergency %}checked{% endif %}><label class="chip" for="emergency">Save for emergencies</label>
-      <div class="goal-detail"><label>Your monthly expenses (₪) <input name="monthly_expenses" inputmode="decimal" placeholder="Not sure yet" value="{{ draft.expenses|money_input }}"></label></div>
+      <div class="goal-detail"><label>Your monthly expenses (₪) <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} placeholder="Not sure yet" value="{{ draft.expenses|money_input }}"></label></div>
     </div>
   </section>
   {% for bucket, (title, hint, options) in GOALS.items() %}
@@ -44,7 +44,7 @@
         {% if key.endswith('_other') %}<label>What is it for? <input name="name_{{ key }}" maxlength="80" value="{{ g.name if g and g.name != label else '' }}"></label>
         {% else %}<strong>{{ label }}</strong>{% endif %}
         <div class="field-pair">
-          <label>Amount (₪) <input name="amount_{{ key }}" inputmode="decimal" placeholder="Not sure yet" value="{{ g.amount|money_input if g else '' }}"></label>
+          <label>Amount (₪) <input name="amount_{{ key }}" inputmode="decimal" {{ MONEY_RULE }} placeholder="Not sure yet" value="{{ g.amount|money_input if g else '' }}"></label>
           <label>By year <input name="year_{{ key }}" inputmode="numeric" maxlength="4" placeholder="No date" value="{{ g.year if g else '' }}"></label>
         </div>
       </div>
@@ -103,7 +103,7 @@
       <span><span class="title">{{ label }}</span><span class="why">{{ hint }}</span></span></label>
     {% if key in WITH_BALANCE %}
     <div class="pick-detail field-pair">
-      <label>Balance today (₪) <input name="balance_{{ key }}" inputmode="decimal" placeholder="Later" value="{{ have[key].balance|money_input if key in have else '' }}"></label>
+      <label>Balance today (₪) <input name="balance_{{ key }}" inputmode="decimal" {{ MONEY_RULE }} placeholder="Later" value="{{ have[key].balance|money_input if key in have else '' }}"></label>
       {% if key == 'bank' %}<label>Counts toward <select name="bank_bucket">{% for b in ('emergency', 'short_term') %}<option value="{{ b }}" {% if key in have and have[key].bucket == b %}selected{% endif %}>{{ BUCKETS[b] }}</option>{% endfor %}</select></label>{% endif %}
     </div>
     {% endif %}
@@ -128,7 +128,7 @@
   <form method="post" action="/setup/funds" class="fund-add">
     <input type="hidden" name="kind" value="{{ key }}">
     <label class="grow">Number or ticker <input name="symbol" required maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-    <label>Units <input name="units" required inputmode="decimal"></label>
+    <label>Units <input name="units" required inputmode="decimal" {{ NUMBER_RULE }}></label>
     {% if places|length > 1 %}<label>Held in <select name="place">{% for p in places %}<option value="{{ p }}">{{ PLACES[p] }}</option>{% endfor %}</select></label>
     {% else %}<input type="hidden" name="place" value="{{ places[0] }}">{% endif %}
     <button class="secondary">Add</button>

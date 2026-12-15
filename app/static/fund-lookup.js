@@ -70,7 +70,7 @@
     }
 
     function showUnitsValue() {
-      const n = parseFloat(form.elements.shares.value);
+      const n = parseFloat(form.elements.shares.value.replace(/,/g, ''));
       const on = unitPrice && n > 0 && !units.hidden;
       unitsValue.textContent = on ? n + ' units ≈ ' + money(n * unitPrice / 100, 'ILS') + ' today' : '';
       unitsValue.hidden = !on;

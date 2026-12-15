@@ -99,4 +99,5 @@ def test_session_approval_lists_unit_purchases(client):
     client.switch("Partner")
     client.post(f"/session/{month}/approve")
     rows = [r[0] for r in db.execute("SELECT description FROM transfers")]
-    assert rows == ["Buy 6 units of World ETF"]
+    assert rows == ["Buy 6 units of World ETF", "Left as cash from Long-term portfolio"]
+    assert db.execute("SELECT SUM(amount) FROM transfers").fetchone()[0] == 1000_00  # nothing goes missing
