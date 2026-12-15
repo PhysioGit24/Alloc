@@ -14,7 +14,15 @@ def add_account(conn, name, bucket):
 def test_money_round_trip():
     assert logic.parse_money("12,345.6") == 1234560
     assert logic.parse_money("") == 0
-    assert logic.fmt_money(1234560) == "₪12,346"
+    assert logic.fmt_money(1234560) == "\u2066₪12,346\u2069"
+
+
+def test_amounts_and_changes_keep_their_sign_on_the_left():
+    assert logic.fmt_money(-50000) == "\u2066−₪500\u2069"
+    assert logic.fmt_money(50000, sign=True) == "\u2066+₪500\u2069"
+    assert logic.fmt_money(-40, sign=True) == "\u2066+₪0\u2069"  # rounds to nothing, so no minus
+    assert logic.fmt_pct(-1.04) == "\u2066−1.0%\u2069" and logic.fmt_pct(2.5) == "\u2066+2.5%\u2069"
+    assert logic.fmt_pct(None) == "—"
     with pytest.raises(ValueError):
         logic.parse_money("-5")
 

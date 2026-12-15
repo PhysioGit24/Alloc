@@ -8,7 +8,7 @@
   <p class="amount">{{ total_value|money }}</p>
   {% if total_gl %}
   <p class="muted">{{ total_gl.text|capitalize ~ ':' if total_gl.since else 'Invested ' ~ (total_invested|money) ~ ' ·' }}
-    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ '%+.0f'|format(total_gl.gain / 100) }}₪ ({{ '%+.1f'|format(total_gl.pct) }}%)</span>{% if total_gl.partial %} on the funds held in units{% endif %}</p>
+    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</span>{% if total_gl.partial %} on the funds held in units{% endif %}</p>
   {% endif %}
 
   {% if chart %}

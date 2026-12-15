@@ -17,7 +17,7 @@
   <a class="card bucket" href="/accounts/broker/{{ inst | urlencode }}">
     <h2>{{ inst }}</h2>
     <p class="amount">{{ tile.total|money }}</p>
-    {% if tile.gl %}<p class="muted">{{ '%+.1f'|format(tile.gl.pct) }}% {{ tile.gl.text }}</p>{% endif %}
+    {% if tile.gl %}<p class="muted">{{ tile.gl.pct|pct }} {{ tile.gl.text }}</p>{% endif %}
   </a>
 {% endfor %}
 </div>
@@ -45,7 +45,7 @@
         <rect class="fill" width="{{ [meter, 1]|max }}" height="8" rx="4"></rect>
       </svg>
       {% endif %}
-      <p class="note">{{ hero_note }}{% if goal_tiles[group].gl %} {{ '%+.1f'|format(goal_tiles[group].gl.pct) }}% {{ goal_tiles[group].gl.text }}{% if goal_tiles[group].gl.partial %}, counting the funds held in units{% endif %}.{% endif %}</p>
+      <p class="note">{{ hero_note }}{% if goal_tiles[group].gl %} {{ goal_tiles[group].gl.pct|pct }} {{ goal_tiles[group].gl.text }}{% if goal_tiles[group].gl.partial %}, counting the funds held in units{% endif %}.{% endif %}</p>
     </section>
     <div class="wallet-actions">
       <a class="button secondary" href="/accounts/add?g={{ group }}">Add a fund</a>
@@ -60,7 +60,7 @@
       <li class="tap">
         <div class="main"><strong><a class="plain" href="/accounts/{{ 'holdings/' if w.fund.kind != 'account' }}{{ w.fund.real_id }}/edit"><bdi>{{ w.fund.name }}</bdi></a></strong>
           <span>{% if w.fund.symbol %}{{ w.fund.symbol }} · {% endif %}{{ w.detail }}</span>
-          {% if w.gl %}<span><span class="{{ 'gain' if w.gl.gain >= 0 else 'loss' }}">{{ '+' if w.gl.gain >= 0 else '−' }}{{ (w.gl.gain|abs)|money }} ({{ '%+.1f'|format(w.gl.pct) }}%)</span> {{ 'since ' ~ (w.gl.since|date_label) if w.gl.since else 'on ' ~ (w.gl.basis|money) ~ ' invested' }}</span>{% endif %}</div>
+          {% if w.gl %}<span><span class="{{ 'gain' if w.gl.gain >= 0 else 'loss' }}">{{ w.gl.gain|money(sign=True) }} ({{ w.gl.pct|pct }})</span> {{ 'since ' ~ (w.gl.since|date_label) if w.gl.since else 'on ' ~ (w.gl.basis|money) ~ ' invested' }}</span>{% endif %}</div>
         <div class="side-val">{{ w.fund.value|money }}
           {% if w.status %}<span class="status {{ w.status }}">{{ {'ok': 'On target', 'below': 'Below', 'above': 'Above'}[w.status] }}</span>{% endif %}
         </div>

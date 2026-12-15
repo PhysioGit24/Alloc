@@ -1,5 +1,6 @@
 """Where the money sits, by market and by currency, across every bucket."""
 from app import alerts, db, exposure, logic, makeup
+from conftest import plain
 
 
 def add(conn, name, bucket, **kw):
@@ -77,14 +78,14 @@ def test_max_market_share_none_when_nothing_tagged(conn):
 
 def test_pension_toggle_only_shows_when_it_changes_something(client):
     fund(client.db, "Who knows", 100_00)
-    page = client.get("/exposure?by=market").text
+    page = plain(client.get("/exposure?by=market").text)
     assert "Who knows" in page and "Not known yet" in page
     assert "include_pension=0" not in page.split("breakdowns")[0].split("</nav>")[-1] and "No pension or Keren Hishtalmut" in page
     study = add(client.db, "Example Hishtalmut S&P 500", "hishtalmut")
     enter(client.db, study, 500_00, "2026-01-01")
-    page = client.get("/exposure").text
+    page = plain(client.get("/exposure").text)
     assert "United States: ₪500" in page
-    page = client.get("/exposure?include_pension=0").text
+    page = plain(client.get("/exposure?include_pension=0").text)
     assert 'href="/exposure?include_pension=0" aria-current="true"' in page and "United States" not in page
 
 

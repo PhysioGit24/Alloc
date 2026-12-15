@@ -2,6 +2,11 @@ import os
 
 import pytest
 
+
+def plain(text: str) -> str:
+    """Page text as people see it: without the invisible marks that keep amounts left to right."""
+    return text.replace("\u2066", "").replace("\u2069", "")
+
 os.environ["FD_NO_AUTOAPP"] = "1"
 os.environ["FD_SECRET_KEY"] = "test-secret"
 os.environ["FD_ORIGIN"] = "http://testserver"

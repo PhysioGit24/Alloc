@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
                  + futureValue(savingsBalance, monthlySavings, years, rate);
     document.getElementById('whatif-total').textContent = fmtMoney(total);
     const difference = total - planTotal;
-    document.getElementById('whatif-difference').textContent = (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference));
+    document.getElementById('whatif-difference').textContent = '\u2066' + (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference)) + '\u2069';
     document.getElementById('whatif-income').textContent = fmtMoney(Math.round(total / factor));
     document.getElementById('age-value').textContent = years;
     document.getElementById('monthly-value').textContent = Math.round(read(form.monthly));

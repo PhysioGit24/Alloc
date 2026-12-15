@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import alerts, db, estimates, logic, lookup, main, planner, portfolio, projection, setup
+from conftest import plain
 
 TODAY = date.today().isoformat()
 AGO = (date.today() - timedelta(days=60)).isoformat()
@@ -319,7 +320,7 @@ def test_the_what_if_starts_on_the_plan_itself(client):
     client.db.execute("UPDATE settings SET value = '70' WHERE key = 'years_to_retirement'")
     client.db.execute("UPDATE settings SET value = '15000000' WHERE key = 'pension_monthly_contribution'")
     client.db.commit()
-    page = client.get("/retirement").text
+    page = plain(client.get("/retirement").text)
     assert '<span id="whatif-difference">+₪0</span>' in page and 'max="70"' in page and 'max="150000"' in page
 
 

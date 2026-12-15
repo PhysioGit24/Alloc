@@ -123,6 +123,7 @@ def create_app() -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["money"] = logic.fmt_money
+    templates.env.filters["pct"] = logic.fmt_pct
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price

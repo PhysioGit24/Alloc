@@ -51,10 +51,25 @@ def parse_money(text: str | None) -> int:
     return round(parse_number(text, MAX_AMOUNT / 100) * 100)
 
 
-def fmt_money(agorot: int | None) -> str:
+# Wrapped around amounts and signed percentages: in a right-to-left sentence "+₪500" would
+# otherwise show its plus sign on the wrong side. Invisible, and harmless in English.
+LTR, END = "\u2066", "\u2069"
+
+
+def fmt_money(agorot: int | None, sign: bool = False) -> str:
+    """'₪1,250', '−₪1,250', or with sign=True '+₪1,250' for a change."""
     if agorot is None:
         return "—"
-    return f"₪{agorot / 100:,.0f}"
+    mark = "−" if round(agorot / 100) < 0 else ("+" if sign else "")
+    return f"{LTR}{mark}₪{abs(agorot) / 100:,.0f}{END}"
+
+
+def fmt_pct(value: float | None, digits: int = 1) -> str:
+    """A change in percent: '+2.5%' or '−1.0%'."""
+    if value is None:
+        return "—"
+    text = f"{value:+.{digits}f}%".replace("-", "−")
+    return f"{LTR}{text}{END}"
 
 
 def fmt_units(units: float | None, grouped: bool = True) -> str:
