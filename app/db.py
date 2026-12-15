@@ -202,6 +202,29 @@ BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
 CREATE TRIGGER IF NOT EXISTS allocations_locked_del BEFORE DELETE ON allocations
 WHEN (SELECT status FROM sessions WHERE id = OLD.session_id) = 'approved'
 BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS allocations_locked_upd BEFORE UPDATE ON allocations
+WHEN EXISTS (SELECT 1 FROM sessions WHERE id IN (OLD.session_id, NEW.session_id) AND status = 'approved')
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS approvals_locked_ins BEFORE INSERT ON approvals
+WHEN (SELECT status FROM sessions WHERE id = NEW.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS approvals_locked_upd BEFORE UPDATE ON approvals
+WHEN EXISTS (SELECT 1 FROM sessions WHERE id IN (OLD.session_id, NEW.session_id) AND status = 'approved')
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS approvals_locked_del BEFORE DELETE ON approvals
+WHEN (SELECT status FROM sessions WHERE id = OLD.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS transfers_locked_ins BEFORE INSERT ON transfers
+WHEN (SELECT status FROM sessions WHERE id = NEW.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+-- Ticking a transfer on or off (with what was really bought) is the one change allowed after approval.
+CREATE TRIGGER IF NOT EXISTS transfers_locked_upd BEFORE UPDATE ON transfers
+WHEN EXISTS (SELECT 1 FROM sessions WHERE id IN (OLD.session_id, NEW.session_id) AND status = 'approved')
+ AND (NEW.done = OLD.done OR NEW.id != OLD.id OR NEW.description != OLD.description OR NEW.session_id != OLD.session_id)
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS transfers_locked_del BEFORE DELETE ON transfers
+WHEN (SELECT status FROM sessions WHERE id = OLD.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
 CREATE TRIGGER IF NOT EXISTS snapshots_locked BEFORE INSERT ON snapshots
 WHEN NEW.session_id IS NOT NULL
  AND (SELECT status FROM sessions WHERE id = NEW.session_id) = 'approved'
@@ -295,6 +318,7 @@ def connect(path: str | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA recursive_triggers = ON")  # or INSERT OR REPLACE would get past the no-delete triggers
     conn.execute("PRAGMA journal_mode = WAL")
     return conn
 

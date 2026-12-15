@@ -122,10 +122,6 @@ def refresh(conn, today: date | None = None) -> int:
     return new
 
 
-def open_alerts(conn):
-    return conn.execute("SELECT * FROM alerts WHERE resolved_at IS NULL ORDER BY kind, created_at DESC").fetchall()
-
-
 def _href(key: str) -> str:
     kind, _, rest = key.partition(":")
     if kind == "session":
@@ -139,17 +135,14 @@ def _href(key: str) -> str:
     return "/tracks"
 
 
-def display(conn) -> list[dict]:
-    """Open alerts for the overview, each linking to where it's fixed. Stale balances
+def display(conn, today: date | None = None) -> list[dict]:
+    """What needs attention right now, for the overview, each linking to where it's fixed. Stale balances
     are one line however many funds there are, since one monthly session fixes them all."""
     out, stale = [], []
-    for a in open_alerts(conn):
-        if a["key"].startswith("balance:"):
-            stale.append(a)
-        else:
-            out.append({"kind": a["kind"], "message": a["message"], "href": _href(a["key"])})
+    for key, (kind, message) in sorted(evaluate(conn, today).items(), key=lambda a: a[1][0]):
+        (stale if key.startswith("balance:") else out).append({"kind": kind, "message": message, "href": _href(key), "key": key})
     if len(stale) == 1:
-        out.append({"kind": "stale", "message": stale[0]["message"], "href": _href(stale[0]["key"])})
+        out += stale
     elif stale:
         names = [conn.execute("SELECT name FROM accounts WHERE id = ?", (int(a["key"].split(":")[1]),)).fetchone()
                  for a in stale]

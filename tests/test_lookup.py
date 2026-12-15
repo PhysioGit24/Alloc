@@ -173,9 +173,9 @@ def _locked_session_with_a_buy(client, units=None, amount=150000, action="buy", 
     client.db.execute("UPDATE accounts SET shares = ?, invested = 100000, price_source = '', unit_price = 10000 WHERE id = ?", (shares, acc))
     client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
     s = logic.get_or_create_session(client.db, "2026-09")
-    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s["id"],))
     client.db.execute("INSERT INTO transfers (session_id, description, amount, account_id, units, action) VALUES (?, 'Buy', ?, ?, ?, ?)",
                       (s["id"], amount, acc, units, action))
+    client.db.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-10-01' WHERE id = ?", (s["id"],))
     client.db.commit()
     return acc, client.db.execute("SELECT id FROM transfers").fetchone()["id"]
 
@@ -261,8 +261,7 @@ def test_alerts_read_plainly_link_and_group_balances(conn):
     from app import alerts
     for name in ("Bank", "Deposit", "Cash"):
         conn.execute("INSERT INTO accounts (name, bucket) VALUES (?, 'emergency')", (name,))
-    alerts.refresh(conn, date(2026, 10, 17))
-    shown = alerts.display(conn)
+    shown = alerts.display(conn, date(2026, 10, 17))
     msgs = {a["message"]: a["href"] for a in shown}
     assert msgs["September's session isn't approved yet."] == "/session/2026-09"
     assert msgs["3 balances need updating: Bank, Deposit and Cash."] == "/session?step=balances"

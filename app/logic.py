@@ -233,6 +233,13 @@ def emergency_status(conn: sqlite3.Connection, balance: int) -> dict:
 
 # ---- monthly session -------------------------------------------------------
 
+def get_session(conn: sqlite3.Connection, month: str) -> sqlite3.Row | dict:
+    """For showing a month: one nobody has saved anything in yet is an empty draft, not a new row."""
+    row = conn.execute("SELECT * FROM sessions WHERE month = ?", (month,)).fetchone()
+    return row or {"id": None, "month": month, "savings_amount": 0, "answers": "{}", "notes": "", "status": "draft",
+                   "approved_at": None}
+
+
 def get_or_create_session(conn: sqlite3.Connection, month: str) -> sqlite3.Row:
     row = conn.execute("SELECT * FROM sessions WHERE month = ?", (month,)).fetchone()
     if row:
@@ -538,7 +545,7 @@ def mark_transfer(conn, transfer_id: int, done: bool, user: str,
         fund.update(account_id=fund_id, holding_id=None)
     sell = fund["action"] == "sell"
     with transaction(conn):
-        applied = None
+        applied, set_fund, values = None, "", ()
         if done and (fund["account_id"] or fund["holding_id"]):
             planned = fund["units"]
             units = planned if units is None else units
@@ -549,14 +556,14 @@ def mark_transfer(conn, transfer_id: int, done: bool, user: str,
                 applied = apply_purchase(conn, fund["account_id"], units, amount, sell=sell)
             else:
                 applied = apply_holding_purchase(conn, fund["holding_id"], amount, sell=sell)
-            conn.execute("UPDATE transfers SET amount = ?, units = ?, account_id = ?, holding_id = ?, action = ? WHERE id = ?",
-                         (amount, units, fund["account_id"], fund["holding_id"], fund["action"], transfer_id))
+            set_fund = ", amount = ?, units = ?, account_id = ?, holding_id = ?, action = ?"
+            values = (amount, units, fund["account_id"], fund["holding_id"], fund["action"])
             applied = json.dumps(applied)
         elif not done and t["applied"]:
             undo_purchase(conn, json.loads(t["applied"]))
-        conn.execute(
-            "UPDATE transfers SET done = ?, done_at = ?, applied = ? WHERE id = ?",
-            (1 if done else 0, now() if done else None, applied, transfer_id),
+        conn.execute(  # one statement: the database lets an approved month's transfer change only while ticking it
+            f"UPDATE transfers SET done = ?, done_at = ?, applied = ?{set_fund} WHERE id = ?",
+            (1 if done else 0, now() if done else None, applied, *values, transfer_id),
         )
         audit(conn, user, "transfer_done" if done else "transfer_undone", {"id": transfer_id})
 
