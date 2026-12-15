@@ -23,9 +23,13 @@ MAX_AMOUNT = 10**13  # agorot (100 billion shekels); far below what SQLite can s
 MAX_UNITS = 10**9
 
 
+# A pasted amount can carry ₪ and the invisible marks fmt_money puts around it.
+PASTED = {ord("₪"): None, 0x2066: None, 0x2069: None}
+
+
 def parse_number(text: str | None, limit: float = math.inf) -> float:
     """'1,234.56' -> 1234.56. ValueError for anything else, below zero or above `limit`."""
-    text = (text or "").replace("₪", "").strip()
+    text = (text or "").translate(PASTED).strip()
     if text.startswith("-"):
         raise ValueError("amounts cannot be negative")
     if not re.fullmatch(rf"(?:{GROUPED}(?:\.\d*)?|\.\d+)", text, re.ASCII):
@@ -42,7 +46,7 @@ def plain_number(value: float) -> str:
 
 def parse_money(text: str | None) -> int:
     """'12,345.6' -> 1234560 agorot. Blank means zero."""
-    text = (text or "").replace("₪", "").strip()
+    text = (text or "").translate(PASTED).strip()
     if not text:
         return 0
     # "1.500" is more likely fifteen hundred written the European way than one and a half.

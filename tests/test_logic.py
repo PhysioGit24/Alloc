@@ -1,8 +1,9 @@
+import re
 import sqlite3
 
 import pytest
 
-from app import logic
+from app import logic, main
 
 
 def add_account(conn, name, bucket):
@@ -23,6 +24,12 @@ def test_amounts_and_changes_keep_their_sign_on_the_left():
     assert logic.fmt_money(-40, sign=True) == "\u2066+₪0\u2069"  # rounds to nothing, so no minus
     assert logic.fmt_pct(-1.04) == "\u2066−1.0%\u2069" and logic.fmt_pct(2.5) == "\u2066+2.5%\u2069"
     assert logic.fmt_pct(None) == "—"
+
+
+def test_an_amount_copied_from_a_page_can_be_typed_back():
+    shown = logic.fmt_money(123400)
+    assert logic.parse_money(shown) == 123400 and logic.parse_number(shown) == 1234
+    assert re.fullmatch(re.search(r'pattern="([^"]*)"', main.MONEY_RULE).group(1), shown)  # the browser's check too
     with pytest.raises(ValueError):
         logic.parse_money("-5")
 
