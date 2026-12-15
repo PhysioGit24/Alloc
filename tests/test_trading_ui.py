@@ -1,0 +1,89 @@
+"""The trading layout: today's map, the Funds tab, a fund's chart with its buys, the session's confirm step."""
+from datetime import date, timedelta
+
+from app import portfolio as pm
+from app.charts import band_chart, sparkline, treemap
+from conftest import plain
+from test_ticking_purchases import _approve, _load
+
+TODAY = date.today().isoformat()
+YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
+
+
+def test_treemap_tiles_fill_the_box_in_proportion():
+    tiles = treemap([50, 30, 10, 5, 5], 358, 240)
+    assert len(tiles) == 5
+    assert abs(sum(w * h for _, _, w, h in tiles) - 358 * 240) < 5
+    assert abs(tiles[0][2] * tiles[0][3] / (358 * 240) - 0.5) < 0.01  # the largest is half the box
+    assert all(x >= 0 and y >= 0 and x + w <= 358.1 and y + h <= 240.1 for x, y, w, h in tiles)
+
+
+def test_sparkline_and_buy_marks():
+    assert sparkline([1.0]) is None
+    assert sparkline([1.0, 2.0]) == "0.0,13.0 56.0,1.0"
+    chart = band_chart({"Price": [("2026-01-01", 100), ("2026-02-01", 110), ("2026-03-01", 120)]},
+                       marks=("2025-12-01", "2026-02-15"))
+    assert chart["marks"] == [chart["series"][0]["dots"][1]]  # a buy before the line starts isn't drawn
+    assert chart["right"] == chart["width"] - 100  # the ₪ scale sits on the right
+
+
+def _account(db, name, bucket, portfolio="", symbol="", balance=0):
+    acc = db.execute("INSERT INTO accounts (name, bucket, portfolio, price_source, symbol) VALUES (?, ?, ?, ?, ?)",
+                     (name, bucket, portfolio, "yahoo" if symbol else "", symbol)).lastrowid
+    db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')",
+               (acc, TODAY, balance))
+    return acc
+
+
+def test_map_filters_put_ira_with_hishtalmut_and_leave_pension_out_of_all(conn):
+    _account(conn, "Long", "long_term", symbol="LNG", balance=600_00)
+    _account(conn, "IRA", "long_term", portfolio="ira", balance=300_00)
+    _account(conn, "Hish", "hishtalmut", balance=100_00)
+    _account(conn, "Pension", "pension", balance=900_00)
+    conn.executemany("INSERT INTO market_data VALUES ('yahoo', 'LNG', ?, 'price', ?, 'ILS', 'x')", [(YESTERDAY, 100.0), (TODAY, 102.0)])
+    names = lambda key: [m["fund"].name for m in pm.map_funds(conn, key)]
+    assert names("all") == ["Long", "IRA", "Hish"]
+    assert names("hishtalmut_ira") == ["IRA", "Hish"] and names("pension") == ["Pension"]
+    long = pm.map_funds(conn, "long_term")[0]
+    assert round(long["change"], 2) == 2.0 and long["share"] == 100 and long["spark"] == [100.0, 102.0]
+
+
+def test_overview_map_and_funds_tab(client):
+    db = client.db
+    _account(db, "Long fund", "long_term", symbol="LNG", balance=750_00)
+    _account(db, "Cash", "short_term", balance=250_00)
+    db.executemany("INSERT INTO market_data VALUES ('yahoo', 'LNG', ?, 'price', ?, 'ILS', 'x')", [(YESTERDAY, 100.0), (TODAY, 99.5)])
+    db.execute("UPDATE accounts SET target_pct = 50 WHERE name = 'Long fund'")
+    db.commit()
+    page = client.get("/").text
+    tree = page.split('id="map"')[1]
+    assert 'class="down2"' in tree and "75%" in tree and 'href="/accounts/1/edit"' in tree
+    assert 'aria-current="true">Short</a>' in client.get("/?map=short_term").text
+    funds = plain(client.get("/funds").text)
+    assert "₪1,000" in funds and "−0.50%" in funds
+    assert 'title="Outside the ±10% band"' in funds  # 100% of its bucket against a 50% target
+    assert ">Cash<" not in plain(client.get("/funds?g=long_term").text)
+
+
+def test_fund_page_rings_its_buys_and_lists_them(client):
+    ids = _load(client.db)
+    _approve(client, "2026-10")
+    t = client.db.execute("SELECT * FROM transfers WHERE account_id IS NOT NULL ORDER BY id LIMIT 1").fetchone()
+    number = client.db.execute("SELECT symbol FROM accounts WHERE id = ?", (t["account_id"],)).fetchone()[0]
+    client.db.execute("INSERT INTO market_data VALUES ('maya', ?, ?, 'price', 100, 'ILS', 'x')", (number, YESTERDAY))
+    client.db.commit()
+    client.post(f"/transfers/{t['id']}", data={"done": "1", "units": "4"})
+    page = client.get(f"/accounts/{t['account_id']}/edit").text
+    assert 'class="ring"' in page and "History" in page and "Buy 4" in page
+    assert 'class="ring"' not in client.get(f"/accounts/{next(i for i in ids.values() if i != t['account_id'])}/edit").text
+
+
+def test_session_hides_the_tabs_and_confirms_before_approving(client):
+    _load(client.db)
+    month = date.today().strftime("%Y-%m")
+    client.post(f"/session/{month}/plan", data={"savings_amount": "5000", "alloc_long_term": "5000"})
+    buy = client.get(f"/session/{month}?step=buy").text
+    assert 'class="tabbar"' not in buy and 'data-copy="BUY ' in buy and " hidden " in buy  # the copy button needs JS
+    approve = plain(client.get(f"/session/{month}?step=approve").text)
+    assert "orders?" in approve and "orders · ₪5,000" in approve and ">Cancel<" in approve
+    assert 'class="tabbar"' in client.get("/").text

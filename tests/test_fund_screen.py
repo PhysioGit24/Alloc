@@ -57,7 +57,7 @@ def test_moving_to_the_ira_and_removing(client):
     put(client, acc, "bucket", "ira")
     assert (row(client, acc)["bucket"], row(client, acc)["portfolio"]) == ("long_term", "ira")
     assert put(client, acc, "active", "0") == "/accounts?g=ira"
-    assert "Fund" not in client.get("/accounts?g=ira").text.split("Funds in IRA")[1]
+    assert "Fund" not in client.get("/accounts?g=ira").text.split("Funds in IRA")[1].split("</main>")[0]
     assert "Bring this fund back" in client.get(f"/accounts/{acc}/edit").text
     put(client, acc, "active", "1")
     assert row(client, acc)["active"] == 1

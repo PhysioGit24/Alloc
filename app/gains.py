@@ -121,6 +121,16 @@ def since_typed(value: int, estimate) -> dict | None:
     return {**out, "basis": estimate.entered, "since": estimate.entered_on[:10]} if out else None
 
 
+def buys(conn, account_id: int) -> list[dict]:
+    """Purchases ticked off on this fund in a monthly session, newest first."""
+    out = []
+    for t in conn.execute("SELECT amount, done_at, applied FROM transfers WHERE applied IS NOT NULL ORDER BY done_at DESC, id DESC"):
+        applied = json.loads(t["applied"])
+        if applied.get("account_id") == account_id and (applied.get("shares") or 0) > 0:
+            out.append({"date": (t["done_at"] or "")[:10], "units": applied["shares"], "money": applied.get("invested") or t["amount"]})
+    return out
+
+
 def price_days(conn, accounts) -> dict[int, str | None]:
     """Each fund's latest price (or return) date, None when it has no daily source."""
     out = {}

@@ -6,6 +6,10 @@ for (const box of document.querySelectorAll(".chart-box")) {
   const cursor = svg.querySelector(".cursor");
   const readout = box.querySelector(".chart-readout");
   const resting = readout.textContent;
+  // On the overview the big amount above follows the finger too.
+  const hero = svg.classList.contains("hero-chart") && document.getElementById("hero");
+  const heroChange = hero && document.getElementById("hero-change");
+  const heroText = hero && hero.textContent, heroChangeHtml = heroChange && heroChange.innerHTML;
 
   const show = (event) => {
     const rect = svg.getBoundingClientRect();
@@ -18,14 +22,23 @@ for (const box of document.querySelectorAll(".chart-box")) {
       ? near.values[0].text
       : near.values.map((v) => `${v.name} ${v.text}`).join(" · ");
     readout.textContent = `${near.label}: ${values}`;
+    if (hero) {
+      hero.textContent = near.values[0].text;
+      if (heroChange) heroChange.textContent = near.label;
+    }
   };
   const rest = () => {
     box.classList.remove("reading");
     readout.textContent = resting;
+    if (hero) {
+      hero.textContent = heroText;
+      if (heroChange) heroChange.innerHTML = heroChangeHtml;  // the server's own markup, put back as it was
+    }
   };
   svg.addEventListener("pointerdown", show);
   svg.addEventListener("pointermove", show);
   svg.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") rest(); // after a tap the amount stays readable
   });
+  if (hero) svg.addEventListener("pointerup", (event) => { if (event.pointerType !== "mouse") rest(); });
 }

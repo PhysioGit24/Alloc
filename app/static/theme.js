@@ -1,15 +1,13 @@
 const THEME_KEY = 'fd-theme';
 
+// Dark is the default; "auto" follows the device.
 function applyTheme(choice) {
-  if (choice === 'light' || choice === 'dark') {
-    document.documentElement.setAttribute('data-theme', choice);
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-  }
+  const light = choice === 'light' || (choice === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
 }
 
-let current = 'auto';
-try { current = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+let current = 'dark';
+try { current = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) {}
 applyTheme(current);
 
 function setTheme(choice) {

@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, calculator, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
+from . import alerts, auth, calculator, charts, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars
 from .db import BUCKETS, audit, transaction
@@ -283,22 +283,26 @@ def create_app() -> FastAPI:
 
     # ---- overview ------------------------------------------------------------
 
-    OVERVIEW_RANGES = {"1y": "1 year", "all": "All time", "retire": "Retirement"}
-    OVERVIEW_VIEWS = {"buckets": "Buckets", "goals": "Goals", "exposure": "Exposure"}
-    OVERVIEW_BUCKET_ORDER = ("emergency", "short_term", "long_term", "ira", "hishtalmut", "pension")
+    OVERVIEW_RANGES = {"1w": ("1W", 7), "1m": ("1M", 30), "1y": ("1Y", 365), "all": ("All", None), "retire": ("Retirement", None)}
+
+    def map_tiles(funds: list[dict]) -> list[dict]:
+        """Today's map: one tile per fund, sized by value and shaded by today's price change."""
+        funds = [m for m in funds if m["fund"].value > 0]
+        total = sum(m["fund"].value for m in funds)
+        tiles = []
+        for m, (x, y, w, h) in zip(funds, charts.treemap([m["fund"].value for m in funds], 358, 240) if funds else []):
+            c = m["change"] or 0
+            shade = "flat" if abs(c) < 0.005 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
+            tiles.append({**m, "x": x, "y": y, "w": w, "h": h, "shade": shade, "of_total": round(m["fund"].value * 100 / total)})
+        return tiles
 
     @app.get("/", response_class=HTMLResponse)
     def overview(request: Request, user=Depends(current_user)):
         if setup.is_fresh(conn):
             return RedirectResponse("/setup", status_code=303)
-        summaries = logic.bucket_summaries(conn)
-        by_key = {s.key: s for s in summaries}
-        month = logic.current_month()
-        session = conn.execute("SELECT * FROM sessions WHERE month = ?", (month,)).fetchone()
-        chosen_range = request.query_params.get("range")
-        chosen_range = chosen_range if chosen_range in OVERVIEW_RANGES else "1y"
-        view = request.query_params.get("view")
-        view = view if view in OVERVIEW_VIEWS else "buckets"
+        q = request.query_params
+        chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
+        chosen_map = q.get("map") if q.get("map") in pm.MAP_FILTERS else "all"
 
         values = estimates.current_values(conn)
         nw = projection.net_worth(conn, values=values)
@@ -308,92 +312,29 @@ def create_app() -> FastAPI:
         tax_summary = tax.portfolio_tax(conn, values=values)
         net_worth_after_tax = nw_no_pension["net"] - tax_summary["total_tax"]
 
-        # The chart on top: savings (entered and estimated) over 12 months or all time, or the pension
+        # The chart on top: savings (entered and estimated) over a week to all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
         proj = None
         if chosen_range == "retire":
             proj = projection.retirement(conn, values=values)
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
-            points = projection.value_history(conn, days=365 if chosen_range == "1y" else None, values=values,
-                                              exclude=("pension",))
+            points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values, exclude=("pension",))
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        today = date.today()
-        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), nw_no_pension["savings"], today)
+        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), nw_no_pension["savings"], date.today())
         any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
-
-        plans = planner.goal_plans(conn)
-        paces = {}
-        for p in plans:
-            if p.remaining <= 0:
-                continue
-            pace = planner.recent_monthly(conn, p.goal["bucket"])
-            yield_ = projection.bucket_annual_yield(conn, p.goal["bucket"], values=values)
-            paces[p.goal["id"]] = planner.projected_months(p.remaining, pace, p.funded, yield_)
-
-        # One list under the chart, switched by the Buckets / Goals / Exposure tabs.
-        rows = []
-        if view == "buckets":
-            # Same values as the hero and the Accounts page (daily estimates, units ×
-            # price) and IRA on its own row as there, so the rows add up to the total.
-            group_value = dict.fromkeys(OVERVIEW_BUCKET_ORDER, 0)
-            group_est = set()
-            for acc in conn.execute("SELECT id, bucket, portfolio FROM accounts WHERE active = 1"):
-                key = "ira" if acc["portfolio"] == "ira" else acc["bucket"]
-                if key in group_value and acc["id"] in values:
-                    group_value[key] += values[acc["id"]][0]
-                    if values[acc["id"]][1]:
-                        group_est.add(key)
-            total = sum(group_value.values()) or 1
-            for i, key in enumerate(OVERVIEW_BUCKET_ORDER):
-                b = by_key.get(key)
-                balance = group_value[key]
-                if key == "ira" and not balance:
-                    continue
-                target = b.target if b else 0
-                percent = round(balance * 100 / target) if target else None
-                note = (f"{percent}% of {logic.fmt_money(target)} target" if percent is not None
-                        else f"{round(balance * 100 / total)}% of savings")
-                if b and b.last_updated:
-                    note += f" · updated {logic.fmt_date_label(b.last_updated)}"
-                href = "/retirement" if key in ("hishtalmut", "pension") else f"/accounts?g={key}"
-                rows.append({"name": b.label if b else pm.GROUPS[key], "value": logic.fmt_money(balance), "note": note,
-                             "estimate": key in group_est,
-                             "href": href, "pct": min(100, percent) if percent is not None else round(balance * 100 / total),
-                             "color": i})
-        elif view == "goals":
-            for i, p in enumerate(plans):
-                months = paces.get(p.goal["id"])
-                if p.status == "no_amount":
-                    rows.append({"name": p.goal["name"], "value": "—", "href": "/goals",
-                                 "note": "No amount set yet", "pct": 0, "color": i})
-                    continue
-                if p.remaining <= 0:
-                    pace = "Reached"
-                elif months is None:
-                    pace = "No recent saving toward it, so no pace yet"
-                else:
-                    pace = f"At this rate, reached in {logic.fmt_months(months)}"
-                rows.append({"name": p.goal["name"], "value": f"{min(p.percent, 100)}%", "href": "/goals",
-                             "note": f"{logic.fmt_money(p.funded)} of {logic.fmt_money(p.goal['target_amount'])} · {pace}",
-                             "pct": min(p.percent, 100), "color": i})
-        else:
-            market = exposure.breakdown(conn, "market", values=values)
-            total = sum(market.values()) or 1
-            for i, (label, value) in enumerate(sorted(market.items(), key=lambda kv: (kv[0] == "Untagged", -kv[1]))):
-                pct = round(value * 100 / total)
-                rows.append({"name": label, "value": f"{pct}%", "note": logic.fmt_money(value), "pct": pct, "color": i,
-                             "href": "/exposure?by=market"})
+        as_of = pm.prices_as_of(conn)
 
         return render(
             request, "overview.html", user,
-            nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax,
-            month=month, session=session, alerts=alerts.display(conn),
-            ranges=OVERVIEW_RANGES, chosen_range=chosen_range, views=OVERVIEW_VIEWS, view=view,
-            chart=chart, proj=proj, rows=rows, changes=changes, any_estimate=any_estimate,
+            nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax, alerts=alerts.display(conn),
+            ranges=OVERVIEW_RANGES, chosen_range=chosen_range, maps=pm.MAP_FILTERS, chosen_map=chosen_map,
+            chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
+            tiles=map_tiles(pm.map_funds(conn, chosen_map)), plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
+            prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),
         )
 
@@ -792,6 +733,20 @@ def create_app() -> FastAPI:
             recorded=request.query_params.get("recorded"),
         )
 
+    @app.get("/funds", response_class=HTMLResponse)
+    def funds_page(request: Request, user=Depends(current_user)):
+        chosen = request.query_params.get("g")
+        chosen = chosen if chosen in pm.MAP_FILTERS else "all"
+        rows = pm.map_funds(conn, chosen)
+        band = pm.settings(conn)["band_pct"]
+        for m in rows:
+            target = m["fund"].target_pct
+            m["off"] = (m["share"] - target) if target and abs(m["share"] - target) > target * band / 100 else 0
+            m["today"] = round(m["fund"].value * m["change"] / (100 + m["change"])) if m["change"] is not None else None
+            m["spark"] = charts.sparkline(m["spark"])
+        return render(request, "funds.html", user, rows=rows, maps=pm.MAP_FILTERS, chosen=chosen, band=band,
+                      total=sum(m["fund"].value for m in rows), today_total=sum(m["today"] or 0 for m in rows))
+
     def recorded_today(group: str, amount: int) -> int:
         """How many times a plan for this portfolio and amount was recorded in the last day."""
         since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
@@ -908,6 +863,8 @@ def create_app() -> FastAPI:
             seed_units(account_id, units_val, user["name"])
         return RedirectResponse(f"/accounts/goal/{key}?saved=1", status_code=303)
 
+    FUND_RANGES = {"1m": ("1M", 31), "1y": ("1Y", 365), "all": ("All", None)}
+
     @app.get("/accounts/{account_id}/edit", response_class=HTMLResponse)
     def account_edit_page(request: Request, account_id: int, user=Depends(current_user)):
         acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
@@ -917,7 +874,15 @@ def create_app() -> FastAPI:
         value = estimates.current_values(conn).get(account_id, (None, False))[0]
         total = sum(f.value for f in pm.group_funds(conn, group)) if group else 0
         q = request.query_params
-        return render(request, "accounts_edit.html", user, acc=acc, back=f"/accounts?g={group}" if group else "/retirement",
+        # The fund's own chart: its price, with the purchases ticked off in sessions ringed on it.
+        fund_range = q.get("range") if q.get("range") in FUND_RANGES else "1y"
+        days = FUND_RANGES[fund_range][1]
+        buys = gains.buys(conn, account_id)
+        line = pm.price_line(conn, acc, (date.today() - timedelta(days=days)).isoformat() if days else None)
+        price_chart = band_chart({"Price": line}, marks=tuple(b["date"] for b in buys)) if len(line) > 1 else None
+        tax_row = next((r for r in tax.portfolio_tax(conn)["rows"] if r["account"]["id"] == account_id), None)
+        return render(request, "accounts_edit.html", user, acc=acc, buys=buys, price_chart=price_chart,
+                      fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row else None, back=f"/accounts?g={group}" if group else "/retirement",
                       back_label=pm.GROUPS[group] if group else "Pension", balance_now=value,
                       share=(value or 0) * 100 / total if total else None, gl=(gains.of(value, acc) or gains.since_typed(value, estimates.all_estimates(conn).get(account_id))) if value else None,
                       price_day=gains.price_days(conn, [acc])[account_id],

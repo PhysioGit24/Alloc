@@ -1,93 +1,86 @@
 {% extends "base.html" %}
+{% from "_ui.html" import tri, chg, filters, meter with context %}
+{% block main_class %}trade{% endblock %}
 {% block content %}
-{% set q = '&view=' ~ view %}
-<div class="page-head">
-  <div>
-    <p class="eyebrow">{{ month|month_label }}</p>
-    <h1>{{ _('Overview') }}</h1>
-  </div>
-  {% if not session or session.status != 'approved' %}
-  <a class="button" href="/session">{{ _('Start the {month} session' if not session else 'Continue the {month} session', month=month|month_label(short=True)) }}</a>
-  {% endif %}
+<header class="topbar">
+  <span class="mark">{{ APP_NAME }}</span>
+  {% if prices_as_of %}<span class="status{{ ' stale' if prices_stale }}"><span class="sq" aria-hidden="true"></span>{{ _('Prices from {date}' if prices_stale else 'Prices {date}', date=prices_as_of) }}</span>{% endif %}
+</header>
+{% if ticker %}
+<div class="ticker">
+  {% for t in ticker %}<div><bdi dir="ltr">{{ t.name }}</bdi><span class="v">{% if t.value %}{{ t.value }} {% endif %}{% if t.change is not none %}{{ chg(t.change, '%.1f%%'|format(t.change|abs)) }}{% endif %}</span></div>{% endfor %}
 </div>
+{% endif %}
 
 {% if year_card %}
-<section class="card year-card" aria-label="{{ _('Year-end summary') }}">
-  <p><strong>{{ _('Your {year} in review is ready.', year=year_card) }}</strong> <span class="muted">{{ _("What you saved, what it earned and what's taxed.") }}</span></p>
-  <a class="button secondary" href="/year/{{ year_card }}">{{ _('See {year}', year=year_card) }}</a>
+<p class="year-card"><a href="/year/{{ year_card }}">{{ _('Your {year} in review is ready.', year=year_card) }} ›</a></p>
+{% endif %}
+
+<section class="hero" aria-label="{{ _('Net worth') }}">
+  {% if chosen_range == 'retire' and proj and chart %}
+    <h1 class="lbl">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</h1>
+    <p class="hero-amount" id="hero">{{ proj.scenarios[1].balance|money }}</p>
+    <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
+  {% else %}
+    <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
+    <p class="hero-amount" id="hero">{{ nw_no_pension.net|money }}</p>
+    <p class="delta" id="hero-change">{% for c in changes %}{% set base = nw_no_pension.savings - c.amount %}{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
+    <p class="lbl sub">{{ _('After tax') }} {{ net_worth_after_tax|money }} · {{ _('With pension') }} {{ nw.net|money }}</p>
+  {% endif %}
+</section>
+
+<section class="sec">
+  {% if chart %}
+  {% with chart_class='trend hero-chart', chart_title=_('Pension projection' if chart.band else 'Savings over time') %}{% include "_line_chart.html" %}{% endwith %}
+  {% if not chart.band and chart.first_label == chart.last_label %}
+  <p class="muted">{{ _('The line grows from here: the daily estimate adds a point each day.') }}</p>
+  {% elif not chart.band %}<p class="cap">{{ _('Touch and drag the chart to read any day.') }}</p>{% endif %}
+  {% elif chosen_range == 'retire' %}
+  {% set settings_link %}<a href="/settings">{{ _('Settings') }}</a>{% endset %}
+  <p class="muted">{% if proj.years %}{% set fund_link %}<a href="/retirement">{{ _('pension fund') }}</a>{% endset %}{{ _('Add your {fund} or set its monthly deposits in {settings} to see a projection.', fund=fund_link, settings=settings_link) }}{% else %}{{ _('Set the years to retirement on the {settings} page to see a projection.', settings=settings_link) }}{% endif %}</p>
+  {% else %}
+  {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}<p class="muted">{{ _('Enter your balances on the {accounts} page and the chart starts today.', accounts=accounts_link) }}</p>
+  {% endif %}
+  <nav class="seg row" aria-label="{{ _('Chart range') }}">
+    {% for key, (label, days) in ranges.items() %}
+    <a href="/?range={{ key }}&map={{ chosen_map }}" aria-current="{{ 'true' if key == chosen_range else 'false' }}">{{ _(label) }}</a>
+    {% endfor %}
+  </nav>
+</section>
+
+{% if alerts %}
+<section class="sec">
+  <h2 class="head">{{ _('Needs attention') }}</h2>
+  <ul class="alert-list">{% for a in alerts %}<li class="{{ a.kind }}"><a href="{{ a.href }}">{{ a.message|tr }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
 
-<div class="ov">
-  <section class="card" aria-label="{{ _('Net worth') }}">
-    {% if chosen_range == 'retire' and proj and chart %}
-      <p class="eyebrow">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</p>
-      <p class="hero-amount">{{ proj.scenarios[1].balance|money }}</p>
-      <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
-    {% else %}
-      <p class="eyebrow">{{ _('Savings, without pension') }}</p>
-      <p class="hero-amount">{{ nw_no_pension.net|money }}</p>
-      {% if changes %}
-      <p class="delta">{% for c in changes %}<span class="{{ 'up' if c.amount >= 0 else 'down' }}">{{ c.amount|money(sign=True) }} {{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
-      {% endif %}
-      <div class="hero-sub">
-        <div><span>{{ _('With pension') }}</span><strong>{{ nw.net|money }}</strong></div>
-        <div><span>{{ _('After tax, without pension (estimate)') }}</span><strong>{{ net_worth_after_tax|money }}</strong></div>
-      </div>
-    {% endif %}
-
-    {% if chart %}
-    {% with chart_class='trend', chart_title=_('Pension projection' if chart.band else 'Savings over time') %}{% include "_line_chart.html" %}{% endwith %}
-    {% if not chart.band and chart.first_label == chart.last_label %}
-    <p class="muted">{{ _('The line grows from here: the daily estimate adds a point each day.') }}</p>
-    {% endif %}
-    {% elif chosen_range == 'retire' %}
-    {% set settings_link %}<a href="/settings">{{ _('Settings') }}</a>{% endset %}
-    <p class="muted">{% if proj.years %}{% set fund_link %}<a href="/retirement">{{ _('pension fund') }}</a>{% endset %}{{ _('Add your {fund} or set its monthly deposits in {settings} to see a projection.', fund=fund_link, settings=settings_link) }}{% else %}{{ _('Set the years to retirement on the {settings} page to see a projection.', settings=settings_link) }}{% endif %}</p>
-    {% else %}
-    {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}<p class="muted">{{ _('Enter your balances on the {accounts} page and the chart starts today.', accounts=accounts_link) }}</p>
-    {% endif %}
-
-    <nav class="seg full" aria-label="{{ _('Chart range') }}">
-      {% for key, label in ranges.items() %}
-      <a href="/?range={{ key }}{{ q }}" aria-current="{{ 'true' if key == chosen_range else 'false' }}">{{ _(label) }}</a>
-      {% endfor %}
-    </nav>
-  </section>
-
-  <section class="card" aria-label="{{ _('Needs attention') }}">
-    <h2>{{ _('Needs attention') }}</h2>
-    {% if alerts %}
-    <ul class="alert-list">{% for a in alerts %}<li class="{{ a.kind }}"><a href="{{ a.href }}">{{ a.message|tr }}</a></li>{% endfor %}</ul>
-    {% else %}
-    <p class="muted">{{ _('Nothing right now.') }}</p>
-    {% endif %}
-  </section>
-</div>
-
-<section class="card">
-  <nav class="tabs" aria-label="{{ _('Breakdown') }}">
-    {% for key, label in views.items() %}
-    <a href="/?range={{ chosen_range }}&view={{ key }}" aria-current="{{ 'true' if key == view else 'false' }}">{{ _(label) }}</a>
+<section class="sec" id="map">
+  <div class="head"><h2>{{ _("Today's map") }}</h2><span class="lbl">{{ _('Size = share · color = today') }}</span></div>
+  {{ filters(maps, chosen_map, '/?range=' ~ chosen_range ~ '&map=', _("Today's map")) }}
+  {% if tiles %}
+  <svg class="treemap" viewBox="0 0 358 240" role="group" aria-label="{{ _("Today's map") }}">
+    {% for t in tiles %}{% set name = t.fund.symbol or t.fund.name %}
+    <a href="{{ t.href }}" aria-label="{{ t.fund.name }}, {{ t.change|pct(2) if t.change is not none else '—' }}, {{ t.of_total }}%">
+      <rect class="{{ t.shade }}" x="{{ t.x + 1 }}" y="{{ t.y + 1 }}" width="{{ [t.w - 2, 0]|max }}" height="{{ [t.h - 2, 0]|max }}"></rect>
+      {% if t.w > 34 and t.h > 26 %}<text class="name" x="{{ t.x + 7 }}" y="{{ t.y + 18 }}">{{ name|truncate(((t.w - 12) / 7.5)|int, true, '…', 0) }}</text>{% endif %}
+      {% if t.w > 56 and t.h > 40 %}<text x="{{ t.x + 7 }}" y="{{ t.y + t.h - 8 }}">{{ t.change|pct(2) if t.change is not none else '—' }} · {{ t.of_total }}%</text>{% endif %}
+    </a>
     {% endfor %}
-  </nav>
-  {% if rows %}
-  <ul class="rows">
-    {% for r in rows %}
-    <li><a href="{{ r.href }}">
-      <div class="row-head"><span class="name">{{ r.name if view == 'goals' else r.name|tr }}{% if r.estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</span><span class="value">{{ r.value }}</span></div>
-      <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="track" width="100" height="8"></rect>
-        <rect class="fill s{{ r.color % 8 }}" width="{{ r.pct }}" height="8"></rect>
-      </svg>
-      <div class="row-note">{{ r.note|tr }}</div>
-    </a></li>
-    {% endfor %}
-  </ul>
-  {% elif view == 'goals' %}
-  {% set add_link %}<a href="/goals">{{ _('Add a goal') }}</a>{% endset %}<p class="muted">{{ _('No goals yet. {add} to see your progress here.', add=add_link) }}</p>
+  </svg>
+  {% else %}<p class="muted">{{ _('Nothing to show yet.') }}</p>{% endif %}
+</section>
+
+<section class="sec">
+  <div class="head"><h2>{{ _('Goals') }}</h2><a class="link" href="/goals">{{ _('All goals') }} ›</a></div>
+  {% for p in plans %}
+  <div class="goal">
+    <div class="r"><strong><bdi>{{ p.goal.name }}</bdi></strong><strong>{{ p.percent if p.goal.target_amount else '—' }}{{ '%' if p.goal.target_amount }}</strong></div>
+    {{ meter(p.percent if p.goal.target_amount else 0, p.goal.name) }}
+    <div class="r cap"><span>{{ p.funded|money }}</span><span>{{ _('goal {amount}', amount=p.goal.target_amount|money) if p.goal.target_amount else _('No amount set yet') }}</span></div>
+  </div>
   {% else %}
-  <p class="muted">{{ _('Nothing to show yet.') }}</p>
-  {% endif %}
+  {% set add_link %}<a href="/goals">{{ _('Add a goal') }}</a>{% endset %}<p class="muted">{{ _('No goals yet. {add} to see your progress here.', add=add_link) }}</p>
+  {% endfor %}
 </section>
 {% endblock %}

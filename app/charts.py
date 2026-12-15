@@ -36,7 +36,8 @@ def short_money(agorot: float, step: float = 0) -> str:
             decimals = next((n for n in range(4) if abs(step / size * 10 ** n - round(step / size * 10 ** n)) < 1e-6), 3)
             text = f"{abs(shekels) / size:,.{decimals}f}"
             return f"{'−' if shekels < 0 else ''}₪{text}{suffix}"
-    return f"{'−' if shekels < 0 else ''}₪{abs(shekels):,.0f}"
+    decimals = 0 if not step % 1 else 2  # a fund's unit price moves in agorot
+    return f"{'−' if shekels < 0 else ''}₪{abs(shekels):,.{decimals}f}"
 
 
 def _point_label(kind: str, label: str) -> str:
@@ -47,10 +48,12 @@ def _point_label(kind: str, label: str) -> str:
     return label
 
 
-def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, height: int = 280) -> dict | None:
+def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, height: int = 280,
+               marks: tuple[str, ...] = ()) -> dict | None:
     """Lines over time, all sharing the same x-labels. One series is a plain trend, two
     a comparison, and three (low/mid/high) a shaded range with the middle one on top,
     so a projection doesn't look like one precise line. Points sit at their real dates.
+    `marks` are days (a fund's buys) ringed on the first line, at the last point by then.
     None when there is nothing to draw: under two points, or every value is zero."""
     names = list(scenarios)
     series = scenarios[names[0]]
@@ -72,7 +75,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         lo = 0
     step = _nice_step(hi - lo)
     lo, hi = math.floor(lo / step) * step, math.ceil(hi / step) * step
-    pad_l, pad_r, pad_t, pad_b = 100, 10, 18, 40  # room for amounts on the left, dates below
+    pad_l, pad_r, pad_t, pad_b = 10, 100, 18, 40  # room for the ₪ scale on the right, dates below
 
     def x_at(pos):
         return round(pad_l + (pos - xs[0]) / (xs[-1] - xs[0]) * (width - pad_l - pad_r), 1)
@@ -95,6 +98,10 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
     } for i, n in enumerate(names)]
     band = join(coords[names[0]]) + " " + join(reversed(coords[names[2]])) if len(names) == 3 else None
 
+    def mark_at(day):
+        before = [i for i, label in enumerate(labels) if label <= day]
+        return coords[names[0]][before[-1]] if before else None
+
     ticks = [lo + step * i for i in range(round((hi - lo) / step) + 1)]
     x_ticks = []
     if kind == "date":
@@ -115,7 +122,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         x_ticks = [(x_at(xs[0]), "Today", "start")]
 
     return {
-        "width": width, "height": height, "left": pad_l, "top": pad_t, "baseline": height - pad_b,
+        "width": width, "height": height, "left": pad_l, "right": width - pad_r, "top": pad_t, "baseline": height - pad_b,
         "series": drawn, "lines": {n: join(c) for n, c in coords.items()},
         "band": band, "mid": names[len(names) // 2],
         # Filling down to the axis is only honest when the axis starts at zero.
@@ -124,6 +131,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         "y_ticks": [{"y": y_at(t), "label": short_money(t, step)} for t in ticks],
         "x_ticks": [{"x": x, "label": t, "anchor": a} for x, t, a in x_ticks],
         "has_gap": bool(breaks),
+        "marks": [m for m in map(mark_at, marks) if m],
         "first_label": labels[0], "last_label": labels[-1],
         "points": [{
             "x": x_at(p), "label": _point_label(kind, labels[i]),
@@ -191,3 +199,50 @@ def pie_chart(items: list[tuple[str, str, int]], size: int = 160) -> dict | None
                        "path": path, "color": "none" if label == UNTAGGED else i % PIE_COLORS})
         angle += sweep
     return {"size": size, "slices": slices, "total": total}
+
+
+def treemap(values: list[int], width: float, height: float) -> list[tuple[float, float, float, float]]:
+    """(x, y, w, h) for each value, largest first, squarified so tiles stay close to square.
+    Values must be positive and sorted largest first."""
+    total = sum(values)
+    areas = [v * width * height / total for v in values]
+    out, x, y, w, h, row = [], 0.0, 0.0, float(width), float(height), []
+
+    def worst(r, side):
+        s = sum(r)
+        return max(side * side * max(r) / (s * s), s * s / (side * side * min(r)))
+
+    def lay(r):
+        nonlocal x, y, w, h
+        s = sum(r)
+        if w >= h:
+            cw, cy = s / h, y
+            for a in r:
+                out.append((x, cy, cw, a / cw))
+                cy += a / cw
+            x, w = x + cw, w - cw
+        else:
+            rh, cx = s / w, x
+            for a in r:
+                out.append((cx, y, a / rh, rh))
+                cx += a / rh
+            y, h = y + rh, h - rh
+
+    for a in areas:
+        if row and worst(row + [a], min(w, h)) > worst(row, min(w, h)):
+            lay(row)
+            row = []
+        row.append(a)
+    if row:
+        lay(row)
+    return [tuple(round(n, 1) for n in r) for r in out]
+
+
+def sparkline(prices: list[float], width: int = 56, height: int = 14) -> str | None:
+    """Polyline points for a small price line, None under two prices."""
+    if len(prices) < 2:
+        return None
+    lo, hi = min(prices), max(prices)
+    span = (hi - lo) or 1
+    return " ".join(f"{i * width / (len(prices) - 1):.1f},{height - 1 - (p - lo) / span * (height - 2):.1f}"
+                    for i, p in enumerate(prices))

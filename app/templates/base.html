@@ -4,8 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121510" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b0e11">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
@@ -31,6 +30,7 @@
     </main>
     {% if user %}
     <footer>
+      <a href="/more">{{ _("More") }}</a> ·
       {{ _("Signed in as {name}", name=user.name) }} ·
       <a href="/audit">{{ _("Activity log") }}</a> ·
       <button type="button" class="link" id="logout">{{ _("Sign out") }}</button>
@@ -39,13 +39,15 @@
   </div>
 </div>
 {% if user %}
-{% set on_tab = path == '/' or path.startswith('/session') or path.startswith('/accounts') %}
+{# The monthly session is one task from start to end, so it hides the tabs. #}
+{% if not path.startswith('/session') %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">
-  <a href="/" aria-current="{{ is_here(path, '/') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{ _("Home") }}</a>
-  <a href="/session" aria-current="{{ is_here(path, '/session') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M8 3v4 M16 3v4 M3 10h18 M9 15l2 2 4-4"/></svg>{{ _("Session") }}</a>
-  <a href="/accounts" aria-current="{{ is_here(path, '/accounts') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11 M16 14h.01"/></svg>{{ _("Accounts") }}</a>
-  <a href="/more" aria-current="{{ 'false' if on_tab else 'page' }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01 M12 12h.01 M19 12h.01"/></svg>{{ _("More") }}</a>
+  <a href="/" aria-current="{{ is_here(path, '/') }}">{{ _("Overview") }}</a>
+  <a href="/goals" aria-current="{{ is_here(path, '/goals') }}">{{ _("Goals") }}</a>
+  <a href="/funds" aria-current="{{ 'page' if path.startswith(('/funds', '/accounts')) else 'false' }}">{{ _("Funds") }}</a>
+  <a href="/session" aria-current="false">{{ _("Month") }}</a>
 </nav>
+{% endif %}
 <script src="/static/logout.js"></script>
 <script src="/static/fund-lookup.js"></script>
 <script src="/static/chart.js"></script>

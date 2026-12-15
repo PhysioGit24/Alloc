@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_ui.html" import tri, chg, filters with context %}
+{% block title %}{{ _('Funds') }}{% endblock %}
+{% block main_class %}trade{% endblock %}
+{% block content %}
+<header class="topbar"><h1>{{ _('Funds') }}</h1><a class="ghost" href="/accounts/add">+ {{ _('Add fund') }}</a></header>
+{{ filters(maps, chosen, '/funds?g=', _('Funds')) }}
+<section class="sec">
+  <p class="lbl">{{ _(maps[chosen]) }} · ₪</p>
+  <p class="total-line"><span class="hero-amount">{{ total|money }}</span>
+    {% if today_total %}{{ chg(today_total, today_total|money(sign=True) ~ ' ' ~ _('today')) }}{% endif %}</p>
+</section>
+<section class="sec">
+  {% if rows %}
+  <table class="t">
+    <thead><tr><th scope="col">{{ _('Fund') }}</th><th scope="col">{{ _('Price') }}</th><th scope="col">{{ _('Chg %') }}</th><th scope="col">{{ _('Chg ₪') }}</th><th scope="col">{{ _('Port') }}</th><th scope="col">{{ _('Goal') }}</th></tr></thead>
+    {% for m in rows %}{% set f = m.fund %}
+    <tbody class="fund">
+      <tr><th scope="row"><a href="{{ m.href }}"><bdi>{{ f.symbol or f.name }}</bdi></a></th>
+        <td>{{ '₪%.2f'|format(f.price / 100) if f.price else '—' }}</td>
+        <td>{{ chg(m.change, m.change|pct(2)) if m.change is not none else '—' }}</td>
+        <td>{{ chg(m.today, m.today|money(sign=True)) if m.today is not none else '—' }}</td>
+        <td>{% if m.off %}<span class="{{ 'up' if m.off > 0 else 'down' }}" title="{{ _('Outside the ±{band}% band', band='%g'|format(band)) }}">{{ tri(m.off) }}</span>{% endif %}{{ '%.0f'|format(m.share) }}</td>
+        <td class="muted">{{ '%g%%'|format(f.target_pct) if f.target_pct else '—' }}</td></tr>
+      <tr class="sub"><td colspan="4"><bdi>{{ f.name }}</bdi></td>
+        <td colspan="2">{% if m.spark %}<svg class="spark" viewBox="0 0 56 14" aria-hidden="true"><polyline points="{{ m.spark }}"></polyline></svg>{% endif %}</td></tr>
+    </tbody>
+    {% endfor %}
+  </table>
+  <p class="cap">{{ tri(1) }}{{ tri(-1) }} {{ _('mark a fund more than {band}% away from its target share.', band='%g'|format(band)) }}</p>
+  {% else %}<p class="muted">{{ _('Nothing to show yet.') }}</p>{% endif %}
+</section>
+{% endblock %}

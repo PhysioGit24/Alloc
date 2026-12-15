@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Trading-style layout
+
+- Dark by default, square corners, two signal colors (up green, down red), Heebo for Hebrew and English alike; a light theme stays one tap away
+- Four bottom tabs, Overview, Goals, Funds and Month, hidden during the monthly session
+- Overview: price date and currency strip, savings with today's change, a chart with the ₪ scale on the right that moves the big amount as you drag, 1W to All ranges, today's map (each fund sized by value and shaded by its price move, filtered by bucket) and goal meters
+- Funds tab: one table of price, change, share and target per fund, with a week's sparkline and ▲▼ only outside the band
+- A fund's page shows its price chart with your ticked purchases ringed, units, value, cost, gain and tax estimate, and its purchase history
+- Monthly session: Exit, Draft · saved, Step n of 5, a Copy for broker button and a confirm step that names the orders before approving
+
 ### Hebrew, step 4b: every page
 
 - Settings, calculator, goals, returns, net worth, tracks, exposure (with every country, sector and currency), pension, year-end, both logs, setup and sign-in are in Hebrew

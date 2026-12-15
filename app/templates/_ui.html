@@ -1,0 +1,12 @@
+{# Small pieces the trading-style pages share. #}
+{% macro tri(n) %}{% if n %}<svg class="tri{{ ' dn' if n < 0 }}" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 1 7.5 7H.5z"></path></svg>{% endif %}{% endmacro %}
+{% macro chg(n, text) %}<span class="{{ 'up' if n > 0 else 'down' if n < 0 else 'muted' }}">{{ tri(n) }}{{ text }}</span>{% endmacro %}
+{# Six filter links in a 3 × 2 grid; `href` is the page address up to the value. #}
+{% macro filters(options, chosen, href, label) %}
+<nav class="seg grid3" aria-label="{{ label }}">
+  {% for key, name in options.items() %}<a href="{{ href }}{{ key }}" aria-current="{{ 'true' if key == chosen else 'false' }}">{{ _(name) }}</a>{% endfor %}
+</nav>
+{% endmacro %}
+{% macro meter(pct, name) %}
+<svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" role="meter" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ name }}"><rect class="track" width="100" height="8"></rect><rect class="fill" width="{{ [pct, 100]|min }}" height="8"></rect></svg>
+{% endmacro %}
