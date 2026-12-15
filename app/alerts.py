@@ -85,7 +85,7 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             if abs(move) >= threshold:
                 name = conn.execute("SELECT name FROM accounts WHERE id = ?", (e.account_id,)).fetchone()["name"]
                 found[f"move:{e.account_id}:{today.isoformat()}"] = (
-                    "anomaly", f"{name} moved {move:+.1f}% since {logic.fmt_date_label(prev['date'])} (estimate).",
+                    "anomaly", f"{name} moved {logic.fmt_pct(move)} since {logic.fmt_date_label(prev['date'])} (estimate).",
                 )
     # One tagged market is carrying most of the money - no amounts, just the share.
     share = exposure.max_market_share(conn, include_pension=True)

@@ -10,7 +10,7 @@
     <tr><td>Savings, all five buckets</td><td class="num">{{ nw.savings|money }}</td></tr>
     {% for i in nw['items'] %}
     <tr><td>{{ i.item.name }} <span class="muted">{{ 'owed' if i.item.kind == 'liability' else '' }}{% if i.date %} · {{ i.date }}{% endif %}</span></td>
-        <td class="num">{{ '−' if i.item.kind == 'liability' }}{{ i.value|money }}</td></tr>
+        <td class="num">{{ (-i.value if i.item.kind == 'liability' else i.value)|money }}</td></tr>
     {% endfor %}
     <tr><th>Net worth</th><th class="num">{{ nw.net|money }}</th></tr>
     <tr><td>After tax, without pension <span class="muted">(estimate, not tax advice)</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>

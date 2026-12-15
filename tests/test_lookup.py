@@ -3,6 +3,7 @@ import re
 from datetime import date
 
 from app import lookup, projection, sources
+from conftest import plain
 
 
 def _no_network(monkeypatch):
@@ -252,7 +253,7 @@ def test_overview_leads_with_savings_and_todays_change(client):
     for acc, d, bal in ((lt, yesterday, 1000000), (lt, date.today().isoformat(), 1050000), (pen, yesterday, 9000000)):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')", (acc, d, bal))
     client.db.commit()
-    hero = client.get("/").text.split("Needs attention")[0]
+    hero = plain(client.get("/").text).split("Needs attention")[0]
     assert "Savings, without pension" in hero and "₪10,500" in hero and "+₪500 today" in hero
     assert "₪100,500" in hero  # with pension, underneath
 

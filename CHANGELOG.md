@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Hebrew, step 1: the layout
+
+- The stylesheet uses start and end instead of left and right, so pages mirror for right-to-left languages. English pages look the same
+- Hebrew text is set in Heebo, which replaces Noto Sans Hebrew and is also used for the ₪ sign
+- Amounts and percentage changes keep their sign on the left in a right-to-left sentence, and negative amounts read −₪500 instead of ₪-500
+
 ### Changed
 
 - The database now refuses every change to an approved month's split, approvals and transfers, except ticking a transfer on or off

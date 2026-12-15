@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from app import alerts, estimates, jobs, sources
+from conftest import plain
 
 
 def fund(conn, name="Kaspit", symbol="5137740", **kw):
@@ -49,7 +50,7 @@ def test_accounts_page_says_how_fresh_prices_are_and_what_has_none(client):
     price(client.db, start, 100.0)
     price(client.db, today.isoformat(), 102.0)
     client.db.commit()
-    page = client.get("/accounts?g=short_term").text
+    page = plain(client.get("/accounts?g=short_term").text)
     assert "+₪20 (+2.0%)" in page and "Updated daily. Latest prices:" in page and "No daily price: <bdi>Single stocks</bdi>" in page
-    assert "updated daily" in client.get(f"/accounts/{a}/edit").text
-    assert "updated daily" not in client.get(f"/accounts/{b}/edit").text
+    assert "updated daily" in plain(client.get(f"/accounts/{a}/edit").text)
+    assert "updated daily" not in plain(client.get(f"/accounts/{b}/edit").text)

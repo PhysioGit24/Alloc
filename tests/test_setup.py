@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app import alerts, planner, setup
+from conftest import plain
 
 FUNDS = {"1111111": ("World Stock Fund", "maya", 12_000), "2222222": ("Emerging Fund", "maya", 5_000), "3333333": ("Bond Fund", "maya", 10_000)}
 
@@ -65,9 +66,9 @@ def test_the_whole_wizard(fresh):
     for args in (("1111111", "stocks"), ("2222222", "stocks"), ("3333333", "bonds")):
         assert add(fresh, *args, place="long_term") == "/setup?step=funds"
     add(fresh, "1111111", "stocks", "2.5", place="ira")
-    page = fresh.get("/setup?step=funds").text
+    page = plain(fresh.get("/setup?step=funds").text)
     assert "World Stock Fund" in page and "target 37.5%" in page
-    review = fresh.get("/setup?step=review").text
+    review = plain(fresh.get("/setup?step=review").text)
     assert "Car (₪80,000 by 2099), Vacation" in review and "Piano school" in review and "Stocks 75%, Bonds 25%" in review
     # Nothing is written before the end.
     assert fresh.db.execute("SELECT COUNT(*) c FROM accounts").fetchone()["c"] == 0
@@ -86,7 +87,7 @@ def test_the_whole_wizard(fresh):
     assert setting(fresh, "setup_done") == date.today().isoformat() and setting(fresh, "setup_draft") is None
     # A goal without an amount is not "reached", and every page that lists goals copes.
     assert {p.goal["name"]: p.status for p in planner.goal_plans(fresh.db)}["Vacation"] == "no_amount"
-    assert "No amount" in fresh.get("/goals").text and "No amount set yet" in fresh.get("/?view=goals").text
+    assert "No amount" in plain(fresh.get("/goals").text) and "No amount set yet" in plain(fresh.get("/?view=goals").text)
     assert post(fresh, "finish") == "/"
     assert fresh.db.execute("SELECT COUNT(*) c FROM accounts").fetchone()["c"] == 6
 

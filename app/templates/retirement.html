@@ -86,7 +86,7 @@
   </form>
   <p>Projected total at retirement: <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
   <p>Estimated monthly pension income <span class="muted">(annuity estimate, balance ÷ {{ whatif.factor|round(0)|int }})</span>: <strong id="whatif-income">{{ whatif.monthly_income|money }}</strong></p>
-  <p class="muted"><span id="whatif-difference">{{ '+' if whatif.difference >= 0 else '−' }}{{ (whatif.difference|abs)|money }}</span> vs. your current plan ({{ whatif.current_plan_total|money }}).</p>
+  <p class="muted"><span id="whatif-difference">{{ whatif.difference|money(sign=True) }}</span> vs. your current plan ({{ whatif.current_plan_total|money }}).</p>
 </section>
 <script src="/static/whatif.js"></script>
 {% endblock %}

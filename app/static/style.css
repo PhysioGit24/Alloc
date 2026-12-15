@@ -53,14 +53,23 @@
   src: url("/static/fonts/manrope-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02FF, U+1D00-1DBF, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-/* Self-hosted, SIL OFL 1.1 - see fonts/NotoSansHebrew-OFL.txt. Manrope has no Hebrew
-   glyphs, so Hebrew text (fund names, מס יסף, etc.) needs its own subset here;
-   the unicode-range lets the browser pick it automatically, same mechanism as
-   the Latin/Latin-ext split above - no per-element font markup needed. */
+/* Heebo, SIL OFL 1.1 - see fonts/Heebo-OFL.txt. Manrope has no Hebrew, so Hebrew text on
+   English pages (fund names, מס יסף) takes Heebo's letters through this unicode-range. */
 @font-face {
-  font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("/static/fonts/noto-sans-hebrew.woff2") format("woff2");
+  font-family: "Manrope"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/heebo-hebrew.woff2") format("woff2");
   unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+/* Hebrew pages are set in Heebo throughout, English included. */
+@font-face {
+  font-family: "Heebo"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/heebo-hebrew.woff2") format("woff2");
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: "Heebo"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/heebo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 * { box-sizing: border-box; }
 body {
@@ -74,7 +83,7 @@ a { color: var(--accent); }
 .side {
   width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 24px; padding: 24px 16px;
-  background: var(--card); border-right: 1px solid var(--line);
+  background: var(--card); border-inline-end: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 17px; letter-spacing: -0.01em; }
 .brand-mark {
@@ -136,7 +145,7 @@ a.card:active { transform: scale(0.97); background-color: var(--accent-soft); tr
 .total { font-size: 17px; }
 .muted { color: var(--muted); font-size: 14px; }
 .banner { background: var(--banner); border-radius: 12px; padding: 12px 14px; }
-.banner.ok { border-left: 4px solid var(--good); }
+.banner.ok { border-inline-start: 4px solid var(--good); }
 .error { color: var(--bad); }
 .state.below { color: var(--bad); } .state.ok { color: var(--good); } .state.above { color: var(--warn); }
 .tag { font-size: 12px; font-weight: 600; background: var(--surface-2); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
@@ -208,15 +217,15 @@ button.check:active { transform: scale(0.88); }
 
 /* ---- Tables and lists ------------------------------------------------------- */
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { text-align: start; padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 13px; color: var(--muted); font-weight: 600; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
 .checklist { list-style: none; padding: 0; margin: 0; }
 .checklist li { margin: 0; }
 .checklist form { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); }
 .checklist li:last-child form { border-bottom: 0; }
 .checklist form.transfer { flex-wrap: wrap; padding: 6px 0; }
-.transfer-actual { display: flex; gap: 8px; flex: 1 1 100%; padding-left: 56px; }
+.transfer-actual { display: flex; gap: 8px; flex: 1 1 100%; padding-inline-start: 56px; }
 .transfer-actual label { flex: 1; font-size: 13px; }
 .transfer-actual input { width: 100%; }
 details > summary { cursor: pointer; }
@@ -254,7 +263,7 @@ svg.meter .fill.s6 { fill: var(--series-7); } svg.meter .fill.s7 { fill: var(--s
 @media (hover: hover) { .lines > li.tap:hover { background: var(--surface-2); box-shadow: -8px 0 0 var(--surface-2), 8px 0 0 var(--surface-2); } }
 .lines .chevron { color: var(--muted); font-size: 18px; }
 .lines .main strong { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
-.balance-lines input { width: 120px; text-align: right; }
+.balance-lines input { width: 120px; text-align: end; }
 .lines .main span { font-size: 12px; color: var(--muted); }
 .lines .side-val { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; white-space: nowrap; font-weight: 700; }
 
@@ -278,7 +287,7 @@ svg.meter .fill.s6 { fill: var(--series-7); } svg.meter .fill.s7 { fill: var(--s
 .alert-list a { color: var(--text); text-decoration: none; }
 .alert-list a:hover { text-decoration: underline; }
 .alert-list a::after { content: " ›"; color: var(--muted); }
-.alerts { border-left: 0; }
+.alerts { border-inline-start: 0; }
 .alert.anomaly { color: inherit; }
 
 /* ---- Accounts: one bucket at a time ---------------------------------------- */
@@ -304,7 +313,7 @@ svg.meter .fill.s6 { fill: var(--series-7); } svg.meter .fill.s7 { fill: var(--s
 .question { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin: 4px 0 20px; }
 .big-input { font-size: 34px; font-weight: 800; padding: 16px 18px; border-radius: 18px; background: var(--card); text-align: center; }
 .choice {
-  display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; font: inherit; color: var(--text);
+  display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: start; font: inherit; color: var(--text);
   padding: 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); margin-bottom: 12px; cursor: pointer;
 }
 .choice:hover { border-color: var(--accent); }
@@ -394,10 +403,10 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 /* Add a fund: one short screen (fund-lookup.js fills in the rest) */
 .fund-form > label, .fund-form [data-bought] > label, .fund-form .field-pair > label { margin: 0 0 14px; }
 .symbol-box { position: relative; display: block; margin-top: 6px; }
-.symbol-box input { padding-right: 40px; font-size: 17px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.symbol-box input { padding-inline-end: 40px; font-size: 17px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
 .symbol-box input::placeholder { text-transform: none; font-weight: 400; letter-spacing: 0; }
 .lookup-manual { margin: -8px 0 14px; font-size: 14px; }
-.symbol-check { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--good); font-weight: 800; }
+.symbol-check { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); color: var(--good); font-weight: 800; }
 .lookup-result { margin: -8px 0 14px; font-size: 14px; color: var(--muted); }
 .lookup-result:empty { display: none; }
 .lookup-result.ok { color: var(--good); font-weight: 600; }
@@ -420,7 +429,7 @@ details.more[open] > summary { margin-bottom: 12px; }
 .fund-row-head .name a { font-weight: 700; color: var(--text); text-decoration: none; }
 .fund-row-head .name a:hover { text-decoration: underline; }
 .fund-row-head .name span { font-size: 13px; color: var(--muted); }
-.fund-row-head .side-val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+.fund-row-head .side-val { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
 .fund-row-fields { display: flex; gap: 10px; }
 .fund-row-fields label { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
 .fund-row-fields input { margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -446,7 +455,7 @@ a.plain { color: inherit; text-decoration: none; } a.plain:hover { text-decorati
   background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none;
 }
 .toggle[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.toggle[aria-current="true"]::before { content: "✓"; margin-right: 6px; }
+.toggle[aria-current="true"]::before { content: "✓"; margin-inline-end: 6px; }
 .breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 16px; align-items: start; }
 .breakdowns .pie-legend { min-width: min(100%, 270px); }
 .fund-math { margin: 10px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -460,14 +469,15 @@ section.lines-card { padding-top: 4px; padding-bottom: 4px; }
 .line:first-child { border-top: 0; }
 .line > summary, a.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 8px 0; font-size: 15px; cursor: pointer; list-style: none; }
 .line > summary::-webkit-details-marker { display: none; }
-.line > summary::after, a.line::after { content: "›"; color: var(--muted); font-size: 18px; margin-left: -4px; }
+.line > summary::after, a.line::after { content: "›"; color: var(--muted); font-size: 18px; margin-inline-start: -4px; }
 .line > summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line > summary small { display: block; font-size: 12px; color: var(--muted); }
-.line > summary strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.line > summary strong { font-weight: 600; text-align: end; overflow-wrap: anywhere; }
 .line > summary strong.unset { font-weight: 400; color: var(--muted); }
 .line > summary.danger { color: var(--bad); }
 .line[open] { background: var(--accent-soft); margin: 0 -12px; padding: 0 12px; border-radius: 12px; }
 .line[open] > summary::after { transform: rotate(90deg); }
+[dir="rtl"] .line[open] > summary::after { transform: rotate(-90deg); }
 .line form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 0 0 14px; }
 .line form > input:not([type="hidden"]), .line form > select, .line form > label { flex: 1 1 160px; min-width: 0; margin: 0; }
 .line form > button { margin: 0; }
@@ -478,7 +488,7 @@ section.lines-card { padding-top: 4px; padding-bottom: 4px; }
 .price-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
 .facts { list-style: none; margin: 12px 0 14px; padding: 0; }
 .facts li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
-.facts li:first-child { border-top: 0; } .facts span { color: var(--muted); } .facts strong { text-align: right; }
+.facts li:first-child { border-top: 0; } .facts span { color: var(--muted); } .facts strong { text-align: end; }
 .fire-form label { margin: 0 0 12px; } .fire-form .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .fire-form button { margin: 0; }
 .fire-sub { margin-bottom: 8px; } .fine-print { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
 
@@ -514,3 +524,12 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 .fund-add button { margin: 10px 0; }
 .setup .lines form { flex: none; }
 .setup .lines button.link { min-height: 44px; }
+
+/* ---- Right to left (Hebrew) ----------------------------------------------- */
+/* Sides above are logical (start/end), so the layout mirrors by itself. These are the exceptions. */
+:lang(he) body { font-family: "Heebo", "Manrope", system-ui, sans-serif; }
+:lang(he) :is(h1, h2, .question, .hero-amount, .amount, .wallet-hero .big, .fund-total, .brand, .nav-group-title) { letter-spacing: 0; }
+:lang(he) h2 { font-size: 14px; text-transform: none; }   /* Hebrew has no capitals to make a 12px heading stand out */
+:lang(he) .nav-group-title { font-size: 12px; text-transform: none; }
+[dir="rtl"] svg.meter, [dir="rtl"] svg.drift { transform: scaleX(-1); }  /* bars fill from the right */
+[dir="rtl"] svg.chart { direction: ltr; }                                 /* time still runs left to right */

@@ -46,7 +46,7 @@
       <tr><td>After tax, without pension <span class="muted">(estimate)</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
     </tbody>
   </table>
-  <p>Change: <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ '+' if s.nw_change >= 0 else '' }}{{ s.nw_change|money }}</strong></p>
+  <p>Change: <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ s.nw_change|money(sign=True) }}</strong></p>
   <p class="muted">After-tax figures apply today's overall effective tax rate to each date's savings - not a full
     historical reconstruction (that would need that date's own CPI/exchange rates and cost basis).</p>
 </section>
@@ -59,8 +59,8 @@
     {% for key, label in GROUPS.items() %}
     {% set p = s.portfolio_returns[key] %}
     <tr><td>{{ label }}</td>
-      <td class="num">{{ '%+.1f%%'|format(p.ours * 100) if p and p.ours is not none else '—' }}</td>
-      <td class="num">{{ '%+.1f%%'|format(p.benchmark * 100) if p and p.benchmark is not none else '—' }}</td>
+      <td class="num">{{ (p.ours * 100)|pct if p and p.ours is not none else '—' }}</td>
+      <td class="num">{{ (p.benchmark * 100)|pct if p and p.benchmark is not none else '—' }}</td>
     </tr>
     {% endfor %}
     </tbody>

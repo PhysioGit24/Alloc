@@ -109,8 +109,8 @@ def cmd_load_holdings(conn, args):
         if args.dry_run:
             conn.rollback()
     for name, group, balance, target, price, units in rows:
-        unit_txt = f"{units:g} units at {logic.fmt_money(price)}" if units is not None else "no price, amount only"
-        print(f"{group:<10} {name[:40]:<40} {logic.fmt_money(balance):>12}  target {target:g}%  {unit_txt}")
+        unit_txt = f"{units:g} units at {logic.fmt_money(price).strip(logic.LTR + logic.END)}" if units is not None else "no price, amount only"
+        print(f"{group:<10} {name[:40]:<40} {logic.fmt_money(balance).strip(logic.LTR + logic.END):>12}  target {target:g}%  {unit_txt}")
     print(f"{'Would load' if args.dry_run else 'Loaded'} {len(rows)} funds; "
           f"{'would create' if args.dry_run else 'created'} {created} accounts.")
 

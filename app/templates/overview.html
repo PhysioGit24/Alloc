@@ -28,7 +28,7 @@
       <p class="eyebrow">Savings, without pension</p>
       <p class="hero-amount">{{ nw_no_pension.net|money }}</p>
       {% if changes %}
-      <p class="delta">{% for c in changes %}<span class="{{ 'up' if c.amount >= 0 else 'down' }}">{{ '+' if c.amount >= 0 else '−' }}{{ (c.amount|abs)|money }} {{ c.label or 'since ' ~ (c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">estimate</span>{% endif %}</p>
+      <p class="delta">{% for c in changes %}<span class="{{ 'up' if c.amount >= 0 else 'down' }}">{{ c.amount|money(sign=True) }} {{ c.label or 'since ' ~ (c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">estimate</span>{% endif %}</p>
       {% endif %}
       <div class="hero-sub">
         <div><span>With pension</span><strong>{{ nw.net|money }}</strong></div>

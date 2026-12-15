@@ -59,7 +59,7 @@ class NotSignedIn(Exception):
 
 # Checked by the browser before a form is sent, so a typo is pointed out where it was made and
 # nothing typed is lost. logic.parse_money and parse_number are the real check.
-_RULE = 'pattern="\\s*₪?\\s*(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d{%s})?\\s*" title="%s"'
+_RULE = 'pattern="[\\s\\u2066]*₪?\\s*(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d{%s})?[\\s\\u2069]*" title="%s"'
 MONEY_RULE = Markup(_RULE % ("1,2", "An amount such as 1,250 or 12.50"))
 NUMBER_RULE = Markup(_RULE % ("1,", "A number such as 12 or 12.5"))
 
@@ -123,6 +123,7 @@ def create_app() -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["money"] = logic.fmt_money
+    templates.env.filters["pct"] = logic.fmt_pct
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price

@@ -18,7 +18,7 @@
 <h1 class="fund-name"><bdi>{{ acc.name }}</bdi></h1>
 <p class="fund-total">{{ (balance_now or 0)|money }}</p>
 <p class="fund-sub">{% if acc.symbol %}{{ acc.symbol }}{% endif %}{% if share is not none %}{{ ' · ' if acc.symbol }}{{ '%.0f'|format(share) }}% of this bucket{% endif %}
-  {%- if gl %} · <span class="{{ 'gain' if gl.gain >= 0 else 'loss' }}">{{ '+' if gl.gain >= 0 else '−' }}{{ (gl.gain|abs)|money }}{% if gl.since %} since {{ gl.since|date_label }}{% endif %}</span>{% endif %}
+  {%- if gl %} · <span class="{{ 'gain' if gl.gain >= 0 else 'loss' }}">{{ gl.gain|money(sign=True) }}{% if gl.since %} since {{ gl.since|date_label }}{% endif %}</span>{% endif %}
   {%- if price_day %}<br>Price from {{ price_day|date_label }}, updated daily{% endif %}</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if nodate %}<p class="banner" role="status">Saved. There's no price for that day, so profit or loss counts from the day you entered the fund.</p>

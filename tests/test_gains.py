@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app import gains, logic
+from conftest import plain
 
 
 def fund(conn, shares=None, invested=None, symbol="111", price=10.0, day=None, name="Fund"):
@@ -127,7 +128,7 @@ def test_gain_counts_from_the_purchase_date(client, monkeypatch):
     client.post("/accounts", data={**FORM, "shares": "100", "invested_date": "2024-03-03"})
     r = client.db.execute("SELECT * FROM accounts").fetchone()
     assert (r["tracked_since"], r["tracked_basis"], asked) == ("2024-03-03", 500_00, [("maya", "111", "2024-03-03")])
-    assert "+₪500 (+100.0%)</span> since 3 Mar 2024" in client.get("/accounts?g=long_term").text
+    assert "+₪500 (+100.0%)</span> since 3 Mar 2024" in plain(client.get("/accounts?g=long_term").text)
     # Saving again without changes asks nobody; correcting the units keeps the same date.
     client.post("/accounts", data={**FORM, "id": r["id"], "shares": "100", "invested_date": "2024-03-03"})
     assert len(asked) == 1

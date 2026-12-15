@@ -3,6 +3,7 @@ with funds set up the way `cli load-holdings` leaves them (plain accounts with u
 worked out from today's price and a target)."""
 import re
 from datetime import date
+from conftest import plain
 
 FUNDS = [  # name, maya number, amount ₪, target %, price ₪ (made up)
     ("Nasdaq-100 fund", "1000001", 10000, 10, 120.0),
@@ -145,11 +146,11 @@ def test_units_and_invested_in_value_and_gain_out(client):
     ids = _load(client.db)
     acc = ids["S&P 500 fund"]  # ₪31.20 a unit
     client.post("/accounts/goal/long_term/funds", data={f"units_{acc}": "1000", f"invested_{acc}": "20000", f"target_{acc}": "50"})
-    page = client.get("/accounts?g=long_term").text
+    page = plain(client.get("/accounts?g=long_term").text)
     assert "units ×" not in page and "₪31,200" in page
     client.db.execute("UPDATE market_data SET value = 40 WHERE symbol = '1000002'")
     client.db.commit()
-    assert "= <strong>₪40,000</strong>" in client.get("/accounts/goal/long_term").text
+    assert "= <strong>₪40,000</strong>" in plain(client.get("/accounts/goal/long_term").text)
     s = client.db.execute("INSERT INTO sessions (month, savings_amount, status, approved_at, created_at) "
                           "VALUES ('2026-09', 0, 'draft', NULL, 'x')").lastrowid
     t = client.db.execute("INSERT INTO transfers (session_id, description, amount, account_id, units) "

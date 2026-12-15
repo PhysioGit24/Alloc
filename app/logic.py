@@ -23,9 +23,13 @@ MAX_AMOUNT = 10**13  # agorot (100 billion shekels); far below what SQLite can s
 MAX_UNITS = 10**9
 
 
+# A pasted amount can carry ₪ and the invisible marks fmt_money puts around it.
+PASTED = {ord("₪"): None, 0x2066: None, 0x2069: None}
+
+
 def parse_number(text: str | None, limit: float = math.inf) -> float:
     """'1,234.56' -> 1234.56. ValueError for anything else, below zero or above `limit`."""
-    text = (text or "").replace("₪", "").strip()
+    text = (text or "").translate(PASTED).strip()
     if text.startswith("-"):
         raise ValueError("amounts cannot be negative")
     if not re.fullmatch(rf"(?:{GROUPED}(?:\.\d*)?|\.\d+)", text, re.ASCII):
@@ -42,7 +46,7 @@ def plain_number(value: float) -> str:
 
 def parse_money(text: str | None) -> int:
     """'12,345.6' -> 1234560 agorot. Blank means zero."""
-    text = (text or "").replace("₪", "").strip()
+    text = (text or "").translate(PASTED).strip()
     if not text:
         return 0
     # "1.500" is more likely fifteen hundred written the European way than one and a half.
@@ -51,10 +55,25 @@ def parse_money(text: str | None) -> int:
     return round(parse_number(text, MAX_AMOUNT / 100) * 100)
 
 
-def fmt_money(agorot: int | None) -> str:
+# Wrapped around amounts and signed percentages: in a right-to-left sentence "+₪500" would
+# otherwise show its plus sign on the wrong side. Invisible, and harmless in English.
+LTR, END = "\u2066", "\u2069"
+
+
+def fmt_money(agorot: int | None, sign: bool = False) -> str:
+    """'₪1,250', '−₪1,250', or with sign=True '+₪1,250' for a change."""
     if agorot is None:
         return "—"
-    return f"₪{agorot / 100:,.0f}"
+    mark = "−" if round(agorot / 100) < 0 else ("+" if sign else "")
+    return f"{LTR}{mark}₪{abs(agorot) / 100:,.0f}{END}"
+
+
+def fmt_pct(value: float | None, digits: int = 1) -> str:
+    """A change in percent: '+2.5%' or '−1.0%'."""
+    if value is None:
+        return "—"
+    text = f"{value:+.{digits}f}%".replace("-", "−")
+    return f"{LTR}{text}{END}"
 
 
 def fmt_units(units: float | None, grouped: bool = True) -> str:
