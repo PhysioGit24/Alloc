@@ -3,6 +3,9 @@
 // Without this script every field shows and the server does the same lookup when
 // the form is saved.
 (function () {
+  // A Hebrew page carries its words as JSON (base.html); anything missing stays English.
+  const words = JSON.parse((document.getElementById('words') || {}).textContent || '{}');
+  const t = (text, values) => (words[text] || text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? values[k] : m));
   const PRICED = ['maya', 'yahoo'];
 
   function money(value, currency, decimals) {
@@ -72,7 +75,7 @@
     function showUnitsValue() {
       const n = parseFloat(form.elements.shares.value.replace(/,/g, ''));
       const on = unitPrice && n > 0 && !units.hidden;
-      unitsValue.textContent = on ? n + ' units ≈ ' + money(n * unitPrice / 100, 'ILS') + ' today' : '';
+      unitsValue.textContent = on ? t('{n} units ≈ {amount} today', { n: n, amount: money(n * unitPrice / 100, 'ILS') }) : '';
       unitsValue.hidden = !on;
     }
 
@@ -81,7 +84,7 @@
       check.hidden = true;
       unitPrice = null;
       if (adding) {
-        show("The TASE number from your broker's app, or a ticker like VOO.");
+        show(t("The TASE number from your broker's app, or a ticker like VOO."));
         manual.hidden = false;
         showName(false);
         mode(true);
@@ -95,7 +98,7 @@
       check.hidden = true;
       unitPrice = null;
       form.elements.price_source.value = '';
-      show('A deposit or cash: type its name and how much is in it today.');
+      show(t('A deposit or cash: type its name and how much is in it today.'));
       manual.hidden = true;
       showName(true);
       mode(false);
@@ -111,13 +114,13 @@
       pending = new AbortController();
       check.hidden = true;
       if (manual) manual.hidden = true;
-      show('Looking up ' + q + '…');
+      show(t('Looking up {q}…', { q: q }));
       try {
         const params = new URLSearchParams({ q: q, bucket: bucket ? bucket.value : '' });
         const resp = await fetch('/funds/lookup?' + params, { credentials: 'same-origin', signal: pending.signal });
         const data = await resp.json();
         if (!data.found) {
-          show("Couldn't find " + q + '. Check the number, or type a name and add it anyway.', 'warn');
+          show(t("Couldn't find {q}. Check the number, or type a name and add it anyway.", { q: q }), 'warn');
           unitPrice = null;
           showName(true);
           mode(true);
@@ -133,7 +136,7 @@
         unitPrice = data.unit_ils || null;
         const parts = [];
         if (data.price !== undefined) parts.push(money(data.price, data.currency, 2));
-        if (data.last_return !== undefined) parts.push(data.last_return + '% last month');
+        if (data.last_return !== undefined) parts.push(t('{r}% last month', { r: data.last_return }));
         const market = label('exposure_market');
         if (market) parts.push(market);
         show(parts.map((p) => ' · ' + p).join(''), 'ok', data.name || data.symbol);
@@ -142,7 +145,7 @@
         mode(PRICED.includes(data.price_source));
       } catch (err) {
         if (err.name !== 'AbortError') {
-          show("Couldn't look it up right now. Type a name and add it anyway.", 'warn');
+          show(t("Couldn't look it up right now. Type a name and add it anyway."), 'warn');
           showName(true);
         }
       }

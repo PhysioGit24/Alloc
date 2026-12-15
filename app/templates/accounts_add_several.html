@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Add several funds{% endblock %}
+{% block title %}{{ _('Add several funds') }}{% endblock %}
 {% block content %}
-<p class="eyebrow"><a href="/accounts?g={{ group }}">{{ GROUPS[group] }}</a></p>
+<p class="eyebrow"><a href="/accounts?g={{ group }}">{{ GROUPS[group]|tr }}</a></p>
 <div class="page-head">
-  <h1>Add several funds</h1>
-  <a class="button secondary" href="/accounts/add?g={{ group }}">Just one</a>
+  <h1>{{ _('Add several funds') }}</h1>
+  <a class="button secondary" href="/accounts/add?g={{ group }}">{{ _('Just one') }}</a>
 </div>
-<p class="muted">One fund per row: its TASE number or ticker, how many units you hold, the day you bought them and its target. Each number is looked up as you type. Empty rows are skipped.</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="muted">{{ _('One fund per row: its TASE number or ticker, how many units you hold, the day you bought them and its target. Each number is looked up as you type. Empty rows are skipped.') }}</p>
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% set targets = group in ('long_term', 'short_term', 'ira') %}
 <form method="post" action="/accounts/add-several" data-targets data-several>
   <input type="hidden" name="bucket" value="{{ group }}">
@@ -15,24 +15,24 @@
   {% for i in rows %}
     <li class="card fund-row" data-row>
       <div class="fund-row-fields several-fields">
-        <label class="wide">Number or ticker
-          <input name="symbol_{{ i }}" data-row-symbol placeholder="e.g. 1183441 or VOO" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-        <label>Units <input name="units_{{ i }}" inputmode="decimal" {{ NUMBER_RULE }} placeholder="e.g. 40"></label>
-        <label>Bought on <input type="date" name="bought_{{ i }}" max="{{ today }}"></label>
-        {% if targets %}<label>Target % <input name="target_{{ i }}" inputmode="decimal" {{ NUMBER_RULE }} data-target placeholder="e.g. 30"></label>{% endif %}
+        <label class="wide">{{ _('Number or ticker') }}
+          <input name="symbol_{{ i }}" data-row-symbol placeholder="{{ _('e.g. 1183441 or VOO') }}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+        <label>{{ _('Units') }} <input name="units_{{ i }}" inputmode="decimal" {{ NUMBER_RULE }} placeholder="{{ _('e.g. 40') }}"></label>
+        <label>{{ _('Bought on') }} <input type="date" name="bought_{{ i }}" max="{{ today }}"></label>
+        {% if targets %}<label>{{ _('Target %') }} <input name="target_{{ i }}" inputmode="decimal" {{ NUMBER_RULE }} data-target placeholder="{{ _('e.g. 30') }}"></label>{% endif %}
       </div>
       <p class="lookup-result" data-row-result aria-live="polite"></p>
       <input type="hidden" name="name_{{ i }}" data-row-name>
     </li>
   {% endfor %}
   </ul>
-  <p><button type="button" class="link" data-add-row>Add another row</button></p>
+  <p><button type="button" class="link" data-add-row>{{ _('Add another row') }}</button></p>
   <section class="card funds-total">
     {% if targets %}
-    <p>Targets add up to <strong data-target-sum>0%</strong></p>
-    <p class="hint" data-target-hint>Targets should add up to 100% across the bucket's funds, including the ones you already have.</p>
+    <p>{{ _('Targets add up to') }} <strong data-target-sum>0%</strong></p>
+    <p class="hint" data-target-hint>{{ _("Targets should add up to 100% across the bucket's funds, including the ones you already have.") }}</p>
     {% endif %}
-    <button class="primary block">Add these funds</button>
+    <button class="primary block">{{ _('Add these funds') }}</button>
   </section>
 </form>
 <script src="/static/targets.js"></script>

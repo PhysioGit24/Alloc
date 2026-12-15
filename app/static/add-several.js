@@ -1,6 +1,9 @@
 // Add several funds: looks up each row's number or ticker as it's typed and shows the
 // fund under it. Without this script the server does the same lookup on save.
 (function () {
+  // A Hebrew page carries its words as JSON (base.html); anything missing stays English.
+  const words = JSON.parse((document.getElementById('words') || {}).textContent || '{}');
+  const t = (text, values) => (words[text] || text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? values[k] : m));
   const form = document.querySelector('form[data-several]');
   if (!form) return;
   const bucket = form.elements.bucket.value;
@@ -30,18 +33,18 @@
       last = q.toUpperCase();
       name.value = '';
       if (!q) { show(''); return; }
-      show('Looking up ' + q + '…');
+      show(t('Looking up {q}…', { q: q }));
       try {
         const resp = await fetch('/funds/lookup?' + new URLSearchParams({ q: q, bucket: bucket }), { credentials: 'same-origin' });
         const data = await resp.json();
         if (symbol.value.trim().toUpperCase() !== q.toUpperCase()) return;
-        if (!data.found) { show("Couldn't find " + q + '. It will be added under this number.', 'warn'); return; }
+        if (!data.found) { show(t("Couldn't find {q}. It will be added under this number.", { q: q }), 'warn'); return; }
         name.value = data.name || '';
-        const unit = data.unit_ils ? ' · ₪' + (data.unit_ils / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' a unit' : '';
-        const noUnits = ['maya', 'yahoo'].includes(data.price_source) ? '' : ' · no daily price, so leave units empty';
+        const unit = data.unit_ils ? t(' · {price} a unit', { price: '₪' + (data.unit_ils / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }) }) : '';
+        const noUnits = ['maya', 'yahoo'].includes(data.price_source) ? '' : t(' · no daily price, so leave units empty');
         show(unit + noUnits, 'ok', data.name || data.symbol);
       } catch (err) {
-        show("Couldn't look it up right now. It will be looked up again when you save.", 'warn');
+        show(t("Couldn't look it up right now. It will be looked up again when you save."), 'warn');
       }
     }
 

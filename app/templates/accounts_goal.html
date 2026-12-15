@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}{{ label }}{% endblock %}
+{% block title %}{{ label|tr }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <p class="eyebrow"><a href="/accounts?g={{ key }}">Accounts</a></p>
-    <h1>{{ label }}</h1>
+    <p class="eyebrow"><a href="/accounts?g={{ key }}">{{ _('Accounts') }}</a></p>
+    <h1>{{ label|tr }}</h1>
   </div>
-  <a class="button secondary" href="/accounts/add?g={{ key }}">Add a fund</a>
+  <a class="button secondary" href="/accounts/add?g={{ key }}">{{ _('Add a fund') }}</a>
 </div>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if request.query_params.get('saved') %}<p class="banner ok">Saved.</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
+{% if request.query_params.get('saved') %}<p class="banner ok">{{ _('Saved.') }}</p>{% endif %}
 
 {% if rows %}
-<p class="muted">Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.</p>
+<p class="muted">{{ _("Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.") }}</p>
 <form method="post" action="/accounts/goal/{{ key }}/funds" class="funds-editor" data-targets>
   <ul class="fund-rows">
     {% for r in rows %}{% set f = r.fund %}
@@ -20,7 +20,7 @@
       <div class="fund-row-head">
         <div class="name">
           {% if r.acc %}<a href="/accounts/{{ r.acc.id }}/edit"><bdi>{{ f.name }}</bdi></a>{% else %}<bdi>{{ f.name }}</bdi>{% endif %}
-          <span>{% if f.symbol %}{{ f.symbol }} · {% endif %}{{ '%.1f'|format(r.now_pct) }}% of the bucket now</span>
+          <span>{% if f.symbol %}<bdi>{{ f.symbol }}</bdi> · {% endif %}{{ _('{pct}% of the bucket now', pct='%.1f'|format(r.now_pct)) }}</span>
         </div>
         <div class="side-val">{{ f.value|money }}
           {% if r.gl %}<span class="{{ 'gain' if r.gl.gain >= 0 else 'loss' }}">{{ r.gl.pct|pct }}</span>{% endif %}
@@ -28,40 +28,40 @@
       </div>
       {% if r.acc %}
       <div class="fund-row-fields">
-        <label>Units
+        <label>{{ _('Units') }}
           {% if r.priced %}
           <input name="units_{{ r.acc.id }}" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" value="{{ r.acc.shares|units(false) }}" placeholder="—">
           {% else %}
-          <span class="readonly" title="This fund has no market price, so its balance is typed on the Accounts page.">—</span>
+          <span class="readonly" title="{{ _('This fund has no market price, so its balance is typed on the Accounts page.') }}">—</span>
           {% endif %}
         </label>
-        <label>Target %
+        <label>{{ _('Target %') }}
           <input name="target_{{ r.acc.id }}" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" data-target value="{{ '%g'|format(r.acc.target_pct) if r.acc.target_pct else '' }}" placeholder="0">
         </label>
       </div>
       {% if r.acc.shares and f.price %}
-      <p class="fund-math">{{ r.acc.shares|units }} units × {{ f.price|unit_price }} now = <strong>{{ f.value|money }}</strong>
-        {%- if r.gl %} · <span class="{{ 'gain' if r.gl.gain >= 0 else 'loss' }}">{{ r.gl.gain|money(sign=True) }} {{ 'since ' ~ (r.gl.since|date_label) if r.gl.since else 'on ' ~ (r.gl.basis|money) ~ ' invested' }}</span>{% endif %}</p>
+      {% set value %}<strong>{{ f.value|money }}</strong>{% endset %}<p class="fund-math">{{ _('{units} units × {price} now = {value}', units=r.acc.shares|units, price=f.price|unit_price, value=value) }}
+        {%- if r.gl %} · <span class="{{ 'gain' if r.gl.gain >= 0 else 'loss' }}">{{ r.gl.gain|money(sign=True) }} {{ _('since {date}', date=r.gl.since|date_label) if r.gl.since else _('on {amount} invested', amount=r.gl.basis|money) }}</span>{% endif %}</p>
       {% elif r.priced and r.acc.shares is none %}
-      <p class="fund-math">Add your units and the value will follow the price every day.</p>
+      <p class="fund-math">{{ _('Add your units and the value will follow the price every day.') }}</p>
       {% endif %}
       {% else %}
-      <p class="muted">Part of a multi-fund account; its details can't be edited here.</p>
+      <p class="muted">{{ _("Part of a multi-fund account; its details can't be edited here.") }}</p>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
 
   <section class="card funds-total">
-    <div class="row"><span>Total of these funds</span><strong>{{ total_value|money }}</strong></div>
-    {% if total_gl %}<div class="row"><span>Gain or loss {{ total_gl.text }}{% if total_gl.partial %} (funds held in units){% endif %}</span><strong class="{{ 'gain' if total_gl.gain >= 0 else 'loss' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</strong></div>{% endif %}
-    <div class="row"><span>Targets add up to</span><strong data-target-sum class="{{ '' if (target_sum - 100)|abs < 0.05 else 'warn' }}">{{ '%g'|format(target_sum) }}%</strong></div>
-    <p class="hint" data-target-hint {% if (target_sum - 100)|abs < 0.05 %}hidden{% endif %}>Targets should add up to 100%.</p>
-    <button class="primary block">Save</button>
+    <div class="row"><span>{{ _('Total of these funds') }}</span><strong>{{ total_value|money }}</strong></div>
+    {% if total_gl %}<div class="row"><span>{{ _('Gain or loss {text}', text=total_gl.text|tr) }}{% if total_gl.partial %}{{ _(' (funds held in units)') }}{% endif %}</span><strong class="{{ 'gain' if total_gl.gain >= 0 else 'loss' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</strong></div>{% endif %}
+    <div class="row"><span>{{ _('Targets add up to') }}</span><strong data-target-sum class="{{ '' if (target_sum - 100)|abs < 0.05 else 'warn' }}">{{ '%g'|format(target_sum) }}%</strong></div>
+    <p class="hint" data-target-hint {% if (target_sum - 100)|abs < 0.05 %}hidden{% endif %}>{{ _('Targets should add up to 100%.') }}</p>
+    <button class="primary block">{{ _('Save') }}</button>
   </section>
 </form>
 <script src="/static/targets.js"></script>
 {% else %}
-<section class="card"><p class="muted">No funds here yet. <a href="/accounts/add?g={{ key }}">Add one</a>.</p></section>
+{% set add_link %}<a href="/accounts/add?g={{ key }}">{{ _('Add one') }}</a>{% endset %}<section class="card"><p class="muted">{{ _('No funds here yet. {add}.', add=add_link) }}</p></section>
 {% endif %}
 {% endblock %}

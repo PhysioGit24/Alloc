@@ -129,6 +129,71 @@ HE = {
     "Set your monthly living costs in Settings to see how many months this covers.":
         "הגדירו את הוצאות המחיה החודשיות בהגדרות כדי לראות לכמה חודשים זה מספיק.",
     "1 fund.": "קרן אחת.", "1 fund is outside the ±{band}% band.": "קרן אחת מחוץ לטווח של ±{band}%.",
+    # A bucket's funds, a fund's own page, a broker
+    "Saved.": "נשמר.", "Save": "שמירה", "Target %": "יעד %", "Name": "שם", "not set": "לא הוגדר", "Not set": "לא הוגדר",
+    "Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.":
+        "הזינו כמה יחידות יש לכם, והשווי יחושב לפי המחיר של היום. לשינוי כל דבר אחר, כמו יום הקנייה, הקישו על שם הקרן.",
+    "{pct}% of the bucket now": "{pct}% מהייעוד עכשיו",
+    "This fund has no market price, so its balance is typed on the Accounts page.": "לקרן הזו אין מחיר שוק, אז היתרה מוקלדת בעמוד החשבונות.",
+    "{units} units × {price} now = {value}": "{units} יחידות × {price} עכשיו = {value}",
+    "Add your units and the value will follow the price every day.": "הוסיפו את מספר היחידות, והשווי יתעדכן לפי המחיר בכל יום.",
+    "Part of a multi-fund account; its details can't be edited here.": "הקרן היא חלק מחשבון עם כמה קרנות, ולכן אי אפשר לערוך כאן את הפרטים.",
+    "Total of these funds": "סך הקרנות האלה", "Gain or loss {text}": "רווח או הפסד {text}",
+    " (funds held in units)": " (קרנות שמוחזקות ביחידות)", "Targets add up to": "סכום היעדים",
+    "Targets should add up to 100%.": "סכום היעדים צריך להיות 100%.",
+    "← All accounts": "→ כל החשבונות", "Invested {amount} ·": "הושקעו {amount} ·",
+    " on the funds held in units": " על הקרנות שמוחזקות ביחידות", "{institution} by fund": "{institution} לפי קרן",
+    "No funds yet.": "עדיין אין קרנות.", "Funds at {institution}": "הקרנות ב־{institution}", "Held at": "מוחזק ב־",
+    "e.g. your bank or broker": "למשל הבנק או בית ההשקעות", "Change its units, date or target": "שינוי יחידות, תאריך או יעד",
+    "New here? {link}": "קרן חדשה כאן? {link}", "Add a fund at {institution}": "הוספת קרן ב־{institution}",
+    "Balance today": "היתרה היום", "Balance today in shekels": "היתרה היום בשקלים", "e.g. 50,000": "למשל 50,000",
+    "Target": "יעד", "Target percent of the bucket": "יעד באחוזים מהייעוד", "% of the bucket": "% מהייעוד",
+    "The other funds in this bucket add up to {n}%": "שאר הקרנות בייעוד הזה מגיעות ל־{n}%",
+    ", so {n}% here completes it": ", אז {n}% כאן משלימים ל־100%",
+    "Part of the {account} account": "חלק מהחשבון {account}", "{share}% of this bucket": "{share}% מהייעוד",
+    "Price from {date}, updated daily": "מחיר מ־{date}, מתעדכן כל יום",
+    "Saved. There's no price for that day, so profit or loss counts from the day you entered the fund.":
+        "נשמר. אין מחיר ליום הזה, אז הרווח או ההפסד נספרים מהיום שבו הקרן נוספה.",
+    "Bought on": "תאריך קנייה",
+    "Profit or loss counts from this day's price. Empty counts from the day you entered the fund.":
+        "הרווח או ההפסד נספרים מהמחיר של היום הזה. בלי תאריך, הספירה מתחילה מהיום שבו הקרן נוספה.",
+    "Opened on": "תאריך פתיחה", "It can be withdrawn tax-free 6 years later.": "אפשר למשוך אותה בלי מס אחרי 6 שנים.",
+    "Bucket": "ייעוד", "Remove this fund": "הסרת הקרן", "Bring this fund back": "החזרת הקרן",
+    "It stops counting in your totals. Its history is kept, and you can bring it back.":
+        "היא לא תיכלל יותר בסכומים. ההיסטוריה נשמרת, ואפשר להחזיר אותה.",
+    "It counts in your totals again.": "היא תיכלל שוב בסכומים.", "Remove": "הסרה", "Bring back": "החזרה",
+    # Adding funds
+    "Add several": "הוספת כמה קרנות", "Add several funds": "הוספת כמה קרנות", "Just one": "רק אחת",
+    "Fund number or ticker": "מספר קרן או טיקר", "e.g. 1183441 or VOO": "למשל 1183441 או VOO",
+    "Leave it empty for a deposit or cash.": "השאירו ריק לפיקדון או למזומן.",
+    "No number? Add a deposit or cash instead": "אין מספר? אפשר להוסיף פיקדון או מזומן",
+    "e.g. Bank deposit": "למשל פיקדון בבנק", "e.g. 40": "למשל 40", "e.g. 30": "למשל 30", "Balance today ₪": "היתרה היום ₪",
+    "optional": "לא חובה",
+    "Profit or loss counts from this day's price. Leave it empty to count from today.":
+        "הרווח או ההפסד נספרים מהמחיר של היום הזה. בלי תאריך, הספירה מתחילה מהיום.",
+    "(it unlocks 6 years later)": "(נזילה אחרי 6 שנים)", "Add fund": "הוספת הקרן", "Price comes from": "המחיר מגיע מ",
+    "Currency": "מטבע", "Exposure currency": "מטבע החשיפה", "Same as the fund": "כמו הקרן", "Market it tracks": "השוק שהקרן עוקבת אחריו",
+    "Nothing (I type the balance)": "שום מקום (מקלידים את היתרה)", "TASE (Maya), daily price": "הבורסה (מאיה), מחיר יומי",
+    "Ticker, daily price": "טיקר, מחיר יומי", "Gemel-Net, monthly return": "גמל־נט, תשואה חודשית",
+    "Pensia-Net, monthly return": "פנסיה־נט, תשואה חודשית",
+    "One fund per row: its TASE number or ticker, how many units you hold, the day you bought them and its target. Each number is looked up as you type. Empty rows are skipped.":
+        "קרן אחת בכל שורה: מספר הקרן בבורסה או הטיקר, כמה יחידות יש לכם, יום הקנייה והיעד. כל מספר נבדק בזמן ההקלדה. שורות ריקות לא נכללות.",
+    "Number or ticker": "מספר או טיקר", "Add another row": "שורה נוספת",
+    "Targets should add up to 100% across the bucket's funds, including the ones you already have.":
+        "סכום היעדים של כל הקרנות בייעוד, כולל הקיימות, צריך להיות 100%.",
+    "Add these funds": "הוספת הקרנות",
+    # Mistakes on these forms
+    "Type something to save.": "צריך להקליד משהו כדי לשמור.", "Name and a valid bucket are required.": "צריך שם וייעוד תקין.",
+    "Units only apply to a fund with a market price (a ticker or TASE number).":
+        "יחידות מתאימות רק לקרן עם מחיר שוק (טיקר או מספר קרן בבורסה).",
+    "Target % is 0 to 100 and the unit price is a positive number.": "היעד הוא בין 0 ל־100, ומחיר היחידה הוא מספר חיובי.",
+    "The purchase date can't be in the future, and its cost must be a positive number.":
+        "תאריך הקנייה לא יכול להיות בעתיד, והעלות צריכה להיות מספר חיובי.",
+    "Check the opening date: it can't be in the future.": "כדאי לבדוק את תאריך הפתיחה: הוא לא יכול להיות בעתיד.",
+    "The balance can't be negative.": "היתרה לא יכולה להיות שלילית.", "Give the fund a name.": "צריך לתת לקרן שם.",
+    "The target is a number from 0 to 100.": "היעד הוא מספר בין 0 ל־100.",
+    "Page not found": "העמוד לא נמצא", "That didn't work": "זה לא הצליח",
+    "There is nothing at this address.": "אין כלום בכתובת הזו.",
     # Errors that reach these pages
     "That can't be changed": "אי אפשר לשנות את זה", "Back to the overview": "חזרה לסקירה",
     "save the split before approving": "צריך לשמור את החלוקה לפני האישור.",
@@ -137,6 +202,22 @@ HE = {
     "Type a number such as 1,250 or 12.50.": "הקלידו מספר כמו 1,250 או 12.50.",
     "That number is too large.": "המספר גדול מדי.",
     "An amount such as 1,250 or 12.50": "סכום כמו 1,250 או 12.50", "A number such as 12 or 12.5": "מספר כמו 12 או 12.5", "amounts cannot be negative": "סכום לא יכול להיות שלילי.",
+}
+
+# What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
+JS = {
+    "The TASE number from your broker's app, or a ticker like VOO.": "מספר הקרן בבורסה מהאפליקציה של בית ההשקעות, או טיקר כמו VOO.",
+    "A deposit or cash: type its name and how much is in it today.": "פיקדון או מזומן: הקלידו שם וכמה כסף יש בו היום.",
+    "Looking up {q}…": "מחפשים את {q}…",
+    "Couldn't find {q}. Check the number, or type a name and add it anyway.":
+        "לא מצאנו את {q}. כדאי לבדוק את המספר, או להקליד שם ולהוסיף בכל זאת.",
+    "{r}% last month": "{r}% בחודש שעבר",
+    "Couldn't look it up right now. Type a name and add it anyway.": "אי אפשר לחפש כרגע. אפשר להקליד שם ולהוסיף בכל זאת.",
+    "{n} units ≈ {amount} today": "{n} יחידות ≈ {amount} היום",
+    "Couldn't find {q}. It will be added under this number.": "לא מצאנו את {q}. היא תתווסף תחת המספר הזה.",
+    " · {price} a unit": " · {price} ליחידה",
+    " · no daily price, so leave units empty": " · אין מחיר יומי, אז השאירו את היחידות ריקות",
+    "Couldn't look it up right now. It will be looked up again when you save.": "אי אפשר לחפש כרגע. החיפוש יחזור בשמירה.",
 }
 
 # Sentences the app builds in Python, with {name} for each part that changes. Each part is
@@ -196,6 +277,11 @@ PATTERNS = [
     ("{now}% now", "{now}% עכשיו"), ("target {target}%", "יעד {target}%"),
     ("{share}% of this bucket", "{share}% מהייעוד"),
     ("{month} is approved and locked", "{month} אושר ונעול."),
+    ("Check the numbers for {name}: units and money are positive, target is 0 to 100.",
+     "כדאי לבדוק את המספרים של {name}: יחידות וסכומים חיוביים, והיעד בין 0 ל־100."),
+    ("Added {n}.", "נוספו {n}."),
+    ("{name} has no daily price, so units can't value it.", "ל־{name} אין מחיר יומי, אז אי אפשר לתמחר אותה לפי יחידות."),
+    ("Add it with Add a fund and type its balance instead.", "אפשר להוסיף אותה דרך הוספת קרן ולהקליד את היתרה."),
 ]
 # Most specific first, so "{share}% of this bucket" wins over "{funded} of {target}".
 PATTERNS = [(re.compile(re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+?)", re.escape(e))), h)
@@ -260,18 +346,18 @@ def lang_of(user) -> str:
     return (user or {}).get("language") or "en"
 
 
-def t(text: str, lang: str, **values) -> str:
-    text = HE.get(text, text) if lang == "he" else text
-    return text.format(**values) if values else text
+def t(message: str, lang: str, /, **values) -> str:
+    message = HE.get(message, message) if lang == "he" else message
+    return message.format(**values) if values else message
 
 
 @pass_context
-def gettext(ctx, text: str, **values) -> str:
+def gettext(ctx, message: str, /, **values) -> str:
     """`{{ _("Signed in as {name}", name=user.name) }}` in a template: the signed-in person's language.
     The text and each value are escaped, except a value that is already markup, such as a link."""
     lang = lang_of(ctx.get("user"))
-    text = Markup.escape(HE.get(text, text) if lang == "he" else text)
-    return text.format(**values) if values else text
+    message = Markup.escape(HE.get(message, message) if lang == "he" else message)
+    return message.format(**values) if values else message
 
 
 @pass_context
