@@ -191,7 +191,10 @@ async def register_verify(request: Request):
         _failed(request, invite["user_name"], "register_failed")
         raise HTTPException(400, "The passkey could not be verified. Open the invite link and try again.")
     with transaction(conn):
-        conn.execute("INSERT OR IGNORE INTO users (name, created_at) VALUES (?, ?)", (invite["user_name"], now()))
+        # A new person starts in their browser's language; someone adding a passkey keeps theirs.
+        language = "he" if request.headers.get("accept-language", "").lower().startswith(("he", "iw")) else "en"
+        conn.execute("INSERT OR IGNORE INTO users (name, created_at, language) VALUES (?, ?, ?)",
+                     (invite["user_name"], now(), language))
         user = conn.execute("SELECT * FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
         conn.execute(
             "INSERT INTO credentials (user_id, credential_id, public_key, sign_count, created_at) VALUES (?, ?, ?, ?, ?)",

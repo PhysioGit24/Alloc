@@ -98,3 +98,11 @@ def test_the_signed_in_person_gets_their_own_language(raw):
     raw.db.execute("UPDATE users SET language = 'he' WHERE name = 'Alex'")
     raw.db.commit()
     assert '<html lang="he" dir="rtl">' in raw.get("/").text
+
+
+def test_an_error_page_is_in_the_signed_in_persons_language(raw):
+    _sign_in(raw)
+    raw.db.execute("UPDATE users SET language = 'he' WHERE name = 'Alex'")
+    raw.db.commit()
+    page = raw.get("/nothing-here")
+    assert page.status_code == 404 and "העמוד לא נמצא" in page.text and "אין כלום בכתובת הזו." in page.text

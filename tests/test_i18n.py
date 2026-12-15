@@ -34,14 +34,20 @@ def test_each_person_picks_a_language_and_the_page_turns_right_to_left(client):
     client.users["Alex"]["language"] = "he"  # the test sign-in skips the database
     page = client.get("/settings").text
     assert '<html lang="he" dir="rtl">' in page and ">הגדרות</h1>" in page and "סקירה" in page
-    assert '<option value="he" lang="he" selected>' in page
+    assert 'value="he" lang="he" aria-pressed="true">עברית</button>' in page
     assert client.post("/settings/language", data={"language": "xx"}).status_code == 400
+
+
+# Index names are proper names, like the S&P 500: they stay as they are.
+INDEX_NAMES = {"S&amp;P 500", "S&P 500", "S&amp;P", "MSCI", "Nasdaq-100", "PHLX Semiconductor", "MidCap", "World", "Europe",
+               "Emerging Markets", "ACWI", "IMI", "Value", "Trinity"}
 
 
 def _english_left(html: str, allowed: set[str]) -> list[str]:
     """Latin words a Hebrew reader would still see: page text, button labels and placeholders,
     without fund names, tickers and the people's names."""
     html = re.sub(r"<(script|style|svg)\b.*?</\1>", " ", html, flags=re.S | re.I)
+    html = re.sub(r"<code>.*?</code>|<bdi dir=\"ltr\">.*?</bdi>", " ", html, flags=re.S)  # the activity log's raw records
     seen = " ".join(re.findall(r'(?:placeholder|aria-label|title)="([^"]*)"', html))
     text = re.sub(r"<[^>]+>", " ", html) + " " + seen + " " + re.search(r"<title>(.*?)</title>", html, re.S)[1]
     for name in sorted(allowed, key=len, reverse=True):
@@ -60,14 +66,17 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"
     allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
                                                  "UNION SELECT name FROM goals UNION SELECT name FROM users "
-                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR"}  # currency codes and the example ticker stay
+                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ"} | INDEX_NAMES  # currency codes and the example ticker stay
     pages = ["/", "/?view=goals", "/?view=exposure", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
              "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
             [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")] + \
             [f"/accounts/goal/{g}" for g in ("emergency", "long_term", "ira")] + \
             ["/accounts/add?g=long_term", "/accounts/add", "/accounts/add-several?g=long_term", "/accounts/goal/long_term?saved=1"] + \
             [f"/accounts/{a}/edit" for (a,) in client.db.execute("SELECT id FROM accounts")] + \
-            [f"/accounts/broker/{i}" for (i,) in client.db.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")]
+            [f"/accounts/broker/{i}" for (i,) in client.db.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")] + \
+            ["/calculator", "/calculator?portfolio=long_term&amount=10,000", "/goals", "/goals?income=15,000", "/returns", "/networth",
+             "/tracks", "/exposure", "/exposure?by=country&by=region&by=sector&by=asset&by=market&by=currency", "/retirement",
+             f"/year/{month[:4]}", "/log", "/audit", "/settings"]
     client.post(f"/session/{month}/approve")
     client.switch("Partner")
     client.post(f"/session/{month}/approve")
@@ -77,8 +86,6 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
         page = client.get(path)
         assert page.status_code == 200, path
         body = page.text
-        if path.startswith("/settings"):  # only the language form is translated so far
-            body = "<title>x</title>" + body.split("<main", 1)[1].split(">", 1)[1].split("</form>")[0]
         if words := _english_left(body, allowed):
             left[path] = words
     assert not left, "\n".join(f"{p}: {' '.join(w)}" for p, w in left.items())
@@ -107,6 +114,7 @@ def test_sentences_the_app_builds_come_out_in_hebrew(english):
 
 
 def test_dates_and_durations_in_hebrew():
+    assert i18n.tr("In 20 years", "he") == "בעוד 20 שנים" and i18n.tr("In 1 year", "he") == "בעוד שנה"
     assert i18n.tr("14 Dec 2026", "he") == "14 בדצמבר 2026" and i18n.tr("October 2026", "he") == "אוקטובר 2026"
     assert i18n.tr("1 month", "he") == "חודש" and i18n.tr("2 years, 3 months", "he") == "שנתיים ו־3 חודשים"
 
@@ -120,7 +128,7 @@ def test_names_people_typed_are_never_translated():
 
 def test_every_word_the_page_scripts_show_has_hebrew():
     static = TEMPLATES.parent / "static"
-    used = {a or b for f in ("fund-lookup.js", "add-several.js")
+    used = {a or b for f in ("fund-lookup.js", "add-several.js", "webauthn.js", "setup.js")
             for a, b in re.findall(r"""\bt\(\s*(?:"([^"]+)"|'([^']+)')""", (static / f).read_text())}
     assert used and not used - set(i18n.JS), used - set(i18n.JS)
 
@@ -129,3 +137,26 @@ def test_the_script_words_come_before_any_script_that_reads_them(client):
     client.users["Alex"]["language"] = "he"
     page = client.get("/accounts/add-several?g=long_term").text
     assert page.index('id="words"') < page.index("add-several.js") and page.index('id="words"') < page.index("fund-lookup.js")
+
+
+def test_signed_out_pages_follow_the_browser(client):
+    for path in ("/login", "/register?code=x"):
+        page = client.get(path, headers={"Accept-Language": "he-IL,he;q=0.9"}).text
+        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Family Finance", "Face ID"}), path
+        assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "en-US"}).text
+
+
+def test_setup_has_no_english_left_in_hebrew(client):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    client.users["Alex"]["language"] = "he"
+    for step in ("welcome", "goals", "comfort", "split", "accounts", "funds", "review"):
+        page = client.get(f"/setup?step={step}")
+        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Family Finance", "IRA"}), (step, _english_left(page.text, set()))
+
+
+def test_typed_goal_names_and_lists_in_setup():
+    assert i18n.tr("Buy a car (\u2066₪50,000\u2069 by 2030)", "he") == "Buy a car (\u2066₪50,000\u2069 עד 2030)"
+    assert i18n.tr("Car (by 2030)", "he") == "רכב (עד 2030)"
+    assert i18n.tr("Buy a car: the year should be 2026 or later.", "he") == "Buy a car: השנה צריכה להיות 2026 או מאוחר יותר."
+    assert i18n.tr("Stocks 60%", "he") == "מניות 60%" and i18n.tr("Cash 10%", "he") == "מזומן 10%"

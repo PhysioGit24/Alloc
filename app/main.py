@@ -131,6 +131,7 @@ def create_app() -> FastAPI:
     templates.env.globals["_"] = i18n.gettext
     templates.env.globals["LANGUAGES"] = i18n.LANGUAGES
     templates.env.globals["JS_WORDS"] = i18n.JS
+    templates.env.globals["current_lang"] = i18n.current_lang
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price

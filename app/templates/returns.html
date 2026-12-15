@@ -1,23 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Returns{% endblock %}
+{% block title %}{{ _('Returns') }}{% endblock %}
 {% block content %}
-<h1>Returns</h1>
-<p class="muted">Our actual money-weighted annual return per portfolio, compared with the S&amp;P 500 as if the
-  same deposits had bought it instead. An estimate from the deposits and balances on file.</p>
+<h1>{{ _('Returns') }}</h1>
+<p class="muted">{{ _('Our actual money-weighted annual return per portfolio, compared with the S&P 500 as if the same deposits had bought it instead. An estimate from the deposits and balances on file.') }}</p>
 
 {% for key, label in GROUPS.items() %}
 <section class="card">
-  <h2>{{ label }}</h2>
+  <h2>{{ label|tr }}</h2>
   {% set r = investable[key] %}
   {% if not r.enough_history %}
-  <p class="muted">Not enough history yet - needs at least one approved deposit and 3 months since it.</p>
+  <p class="muted">{{ _('Not enough history yet - needs at least one approved deposit and 3 months since it.') }}</p>
   {% else %}
-  {% if charts[key] %}{% with chart=charts[key], chart_class='compare', chart_title=label ~ ', ours and the S&P 500' %}{% include "_line_chart.html" %}{% endwith %}{% endif %}
+  {% if charts[key] %}{% with chart=charts[key], chart_class='compare', chart_title=_('{portfolio}, ours and the S&P 500', portfolio=label|tr) %}{% include "_line_chart.html" %}{% endwith %}{% endif %}
   <table>
-    <thead><tr><th>Period</th><th class="num">Us</th><th class="num">S&amp;P 500</th><th class="num">Difference</th></tr></thead>
+    <thead><tr><th>{{ _('Period') }}</th><th class="num">{{ _('Us') }}</th><th class="num">S&amp;P 500</th><th class="num">{{ _('Difference') }}</th></tr></thead>
     <tbody>
       {% for p_label, p in [("Since start", r.since_start), ("Last 12 months", r.last_12_months)] %}
-      <tr><td>{{ p_label }}</td>
+      <tr><td>{{ _(p_label) }}</td>
         <td class="num">{{ (p.ours * 100)|pct if p.ours is not none else '—' }}</td>
         <td class="num">{{ (p.benchmark * 100)|pct if p.benchmark is not none else '—' }}</td>
         <td class="num">{% if p.ours is not none and p.benchmark is not none %}{{ ((p.ours - p.benchmark) * 100)|pct }}{% else %}—{% endif %}</td>
@@ -37,16 +36,15 @@
 {% endfor %}
 
 <section class="card">
-  <h2>Pension &amp; Keren Hishtalmut</h2>
-  <p class="muted">Deposits are payroll-automatic with no logged amounts, so this is each fund's own published
-    return, not a money-weighted figure of ours.</p>
+  <h2>{{ _('Pension & Keren Hishtalmut') }}</h2>
+  <p class="muted">{{ _("Deposits are payroll-automatic with no logged amounts, so this is each fund's own published return, not a money-weighted figure of ours.") }}</p>
   <table>
-    <thead><tr><th>Fund</th><th class="num">Since start</th><th class="num">Last 12 months</th></tr></thead>
+    <thead><tr><th>{{ _('Fund') }}</th><th class="num">{{ _('Since start') }}</th><th class="num">{{ _('Last 12 months') }}</th></tr></thead>
     <tbody>
     {% for key in ('hishtalmut', 'pension') %}
-    <tr><td>{{ BUCKETS[key] }}</td>
+    <tr><td>{{ BUCKETS[key]|tr }}</td>
       {% set r = payroll[key] %}
-      {% if not r.enough_history %}<td class="num" colspan="2">Not enough history yet</td>
+      {% if not r.enough_history %}<td class="num" colspan="2">{{ _('Not enough history yet') }}</td>
       {% else %}
       <td class="num">{{ (r.since_start * 100)|pct if r.since_start is not none else '—' }}</td>
       <td class="num">{{ (r.last_12_months * 100)|pct if r.last_12_months is not none else '—' }}</td>
