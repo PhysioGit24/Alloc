@@ -209,7 +209,7 @@ HE = {
     "Dynamic investment calculator": "מחשבון השקעות",
     "The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.":
         "המחשבון מכניס כסף חדש לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות. בטווח הארוך ובטווח הקצר רק קונים, כך ששום דבר לא נמכר ואין אירוע מס. ב־IRA אפשר לאזן גם במכירה.",
-    "Try an amount": "ניסיון עם סכום", "Portfolio": "תיק", "Amount to invest (₪, 0 to only rebalance)": "סכום להשקעה (₪, 0 רק לאיזון)",
+    "Try an amount": "לנסות סכום", "Portfolio": "תיק", "Amount to invest (₪, 0 to only rebalance)": "סכום להשקעה (₪, 0 רק לאיזון)",
     "Calculate": "חישוב",
     "You already recorded a plan for this amount in the last day. This is a new plan on top of it.":
         "כבר רשמתם תוכנית לסכום הזה ביממה האחרונה. זו תוכנית חדשה נוספת.",
@@ -233,7 +233,7 @@ HE = {
         "היתרה של כל ייעוד נספרת לטובת היעדים שלו, מהתאריך המוקדם ביותר. „נדרש” הוא הסכום החודשי שמגיע ליעד בזמן.",
     "Goal": "יעד", "Saved": "נחסך", "Needed / month": "נדרש בחודש", "Status": "מצב", "no amount yet": "עדיין אין סכום",
     "by {date}": "עד {date}", "{pct}% saved": "{pct}% נחסך", "{n} months": "{n} חודשים",
-    "On track": "בקצב", "Behind": "מאחור", "No date": "בלי תאריך", "Starting": "בהתחלה", "No amount": "בלי סכום",
+    "On track": "בקצב", "Behind": "בפיגור", "No date": "בלי תאריך", "Starting": "בהתחלה", "No amount": "בלי סכום",
     "{bucket}: you put in {amount} a month on average over your last approved months.":
         "{bucket}: הפקדתם בממוצע {amount} בחודש בחודשים המאושרים האחרונים.",
     "Early retirement": "פרישה מוקדמת", "Monthly income you'll need (₪)": "ההכנסה החודשית שתצטרכו (₪)", "e.g. 15,000": "למשל 15,000",
@@ -347,13 +347,13 @@ HE = {
     "Pension balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.":
         "יתרת הפנסיה היום {balance}, הפקדות של {monthly} בחודש, {years} שנים עד הפרישה, מקדם המרה {factor}. בשקלים של היום, לפני מס. אפשר לשנות את זה ב{settings}.",
     "Expected starts from {rate}% a year after inflation and moves toward your pension fund's own record. The record is {years} years long, so it counts for that much out of {full}: a few good or bad years say little about the long run. Cautious and Strong are 2 points below and above.":
-        "התרחיש הצפוי מתחיל מ־{rate}% בשנה אחרי אינפלציה, ומתקרב לביצועים של קרן הפנסיה שלכם. יש לה היסטוריה של {years} שנים, אז היא נספרת במשקל הזה מתוך {full}: כמה שנים טובות או רעות לא אומרות הרבה על הטווח הארוך. התרחישים המזהיר והחזק נמוכים וגבוהים ב־2 נקודות.",
+        "התרחיש הצפוי מתחיל מ־{rate}% בשנה אחרי אינפלציה, ומתקרב לביצועים של קרן הפנסיה שלכם. יש לה היסטוריה של {years} שנים, אז היא נספרת במשקל הזה מתוך {full}: כמה שנים טובות או רעות לא אומרות הרבה על הטווח הארוך. התרחישים הזהיר והחזק נמוכים וגבוהים ב־2 נקודות.",
     "Your pension fund has no price history yet, so these are assumed rates, not based on its own track record.":
         "לקרן הפנסיה עדיין אין היסטוריית מחירים, אז אלה שיעורים משוערים ולא לפי הביצועים שלה.",
     "The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.":
         "הגרף יופיע כשתהיה יתרת פנסיה או הפקדות חודשיות, ומספר השנים עד הפרישה יוגדר.",
     "Scenario": "תרחיש", "Real return": "תשואה ריאלית", "Balance at retirement": "היתרה בפרישה", "Monthly pension": "קצבה חודשית",
-    "Cautious": "מזהיר", "Expected": "צפוי", "Strong": "חזק",
+    "Cautious": "זהיר", "Expected": "צפוי", "Strong": "חזק",
     "Adding ₪500 a month adds about {amount} to the monthly pension in the expected scenario.":
         "הוספה של 500 ₪ בחודש מוסיפה בערך {amount} לקצבה החודשית בתרחיש הצפוי.",
     "At a 4% withdrawal rate (the Trinity Study's long-run benchmark) the Expected scenario supports about {amount}/month - {pct}% of your current {expenses}/month expenses.":
@@ -400,7 +400,7 @@ HE = {
     "Most people save for several things at once, so pick as many as you like. Amounts and years are optional.":
         "רוב האנשים חוסכים לכמה דברים במקביל, אז אפשר לבחור כמה שרוצים. סכומים ושנים הם לא חובה.",
     "For surprises. A few months of expenses, easy to reach.": "להפתעות. כמה חודשי הוצאות, בהישג יד.",
-    "Save for emergencies": "חיסכון לחירום", "Your monthly expenses (₪)": "ההוצאות החודשיות שלכם (₪)", "Not sure yet": "עוד לא בטוח",
+    "Save for emergencies": "חיסכון לחירום", "Your monthly expenses (₪)": "ההוצאות החודשיות שלכם (₪)", "Not sure yet": "עוד לא בטוחים",
     "Short term": "טווח קצר", "Things you plan to pay for in the next few years.": "דברים שאתם מתכננים לשלם עליהם בשנים הקרובות.",
     "Car": "רכב", "Vacation": "חופשה", "Wedding": "חתונה", "Home down payment": "הון עצמי לדירה", "Something else": "משהו אחר",
     "Long term": "טווח ארוך", "Money you can leave alone for many years.": "כסף שאפשר לא לגעת בו הרבה שנים.",
@@ -433,7 +433,7 @@ HE = {
         "היעד של כל קרן מתחיל מהחלק של הסוג שלה בחלוקה, שמתחלק שווה בין הקרנות מאותו סוג. אפשר לשנות יעדים אחר כך בעריכת הקרנות.",
     "{n}% of your split": "{n}% מהחלוקה שלכם", "{n} units": "{n} יחידות", "target {n}%": "יעד {n}%",
     "not found yet, so it's kept under this number": "עדיין לא נמצאה, אז היא נשמרת תחת המספר הזה", "Remove {name}": "הסרת {name}",
-    "Held in": "מוחזק ב", "Skip for now": "לדלג בינתיים", "Check your setup": "בדיקת ההגדרה",
+    "Held in": "מוחזקת ב־", "Skip for now": "לדלג בינתיים", "Check your setup": "בדיקת ההגדרה",
     "Nothing is saved to your accounts until you finish. You can change it all later.": "שום דבר לא נשמר עד הסיום. אפשר לשנות הכול אחר כך.",
     "Finish setup": "סיום ההגדרה", "Short-term goals": "יעדים לטווח קצר", "Long-term goals": "יעדים לטווח ארוך",
     "Drop you could sit through": "ירידה שתוכלו לשאת", "Long-term split": "חלוקה לטווח ארוך", "None picked": "לא נבחר כלום",
@@ -556,6 +556,7 @@ PATTERNS = [
      "כדאי לבדוק את המספרים של {name}: יחידות וסכומים חיוביים, והיעד בין 0 ל־100."),
     ("Added {n}.", "נוספו {n}."),
     ("In {duration}", "בעוד {duration}"),
+    ("{label}: the year should be {year} or later.", "{label}: השנה צריכה להיות {year} או מאוחר יותר."),
     ("{goal} ({amount} by {year})", "{goal} ({amount} עד {year})"), ("{goal} (by {year})", "{goal} (עד {year})"),
     ("{goal} ({amount})", "{goal} ({amount})"),
     ("{account} (nothing to save until you add its funds)", "{account} (אין מה לשמור עד שמוסיפים קרנות)"),
@@ -578,6 +579,9 @@ PATTERNS = [(re.compile(re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+?)", re.escape(e))),
             for e, h in sorted(PATTERNS, key=lambda p: -len(re.sub(r"\{\w+\}", "", p[0])))]
 
 TYPED = {"name", "fund", "names", "source", "symbol"}
+# Parts that are usually one of the app's own words, but can be something typed (a goal "for something
+# else", a setup label): only an exact word from HE is translated, never a pattern inside them.
+WORDS = {"goal", "label", "account", "part"}
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
@@ -625,7 +629,7 @@ def tr(text, lang: str) -> str:
     for pattern, hebrew in PATTERNS:
         if m := pattern.fullmatch(text):
             # Names people typed (funds, goals, sources) stay exactly as typed; the app's own words are translated.
-            parts = {k: v if k in TYPED else tr(v, lang) for k, v in m.groupdict().items()}
+            parts = {k: v if k in TYPED else HE.get(v, v) if k in WORDS else tr(v, lang) for k, v in m.groupdict().items()}
             if "names" in parts:
                 parts["names"] = parts["names"].replace(" and ", " ו־")
             return hebrew.format(**parts)

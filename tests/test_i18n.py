@@ -153,3 +153,10 @@ def test_setup_has_no_english_left_in_hebrew(client):
     for step in ("welcome", "goals", "comfort", "split", "accounts", "funds", "review"):
         page = client.get(f"/setup?step={step}")
         assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Family Finance", "IRA"}), (step, _english_left(page.text, set()))
+
+
+def test_typed_goal_names_and_lists_in_setup():
+    assert i18n.tr("Buy a car (\u2066₪50,000\u2069 by 2030)", "he") == "Buy a car (\u2066₪50,000\u2069 עד 2030)"
+    assert i18n.tr("Car (by 2030)", "he") == "רכב (עד 2030)"
+    assert i18n.tr("Buy a car: the year should be 2026 or later.", "he") == "Buy a car: השנה צריכה להיות 2026 או מאוחר יותר."
+    assert i18n.tr("Stocks 60%", "he") == "מניות 60%" and i18n.tr("Cash 10%", "he") == "מזומן 10%"

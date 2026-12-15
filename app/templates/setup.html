@@ -142,7 +142,7 @@
 <p class="muted">{{ _('Nothing is saved to your accounts until you finish. You can change it all later.') }}</p>
 <section class="card lines-card">
   {% for name, value, edit in summary %}
-  <a class="line" href="/setup?step={{ edit }}&amp;from=review"><span><small class="muted">{{ name|tr }}</small><br><strong>{{ value|tr }}</strong></span></a>
+  <a class="line" href="/setup?step={{ edit }}&amp;from=review"><span><small class="muted">{{ name|tr }}</small><br><strong>{% for item in value.split(', ') %}{{ item|tr }}{{ ', ' if not loop.last }}{% endfor %}</strong></span></a>
   {% endfor %}
 </section>
 <form method="post" action="/setup/finish"><div class="step-nav"><a class="back" href="/setup?step=funds">{{ _('Back') }}</a><button class="primary block">{{ _('Finish setup') }}</button></div></form>

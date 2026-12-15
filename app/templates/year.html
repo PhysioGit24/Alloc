@@ -84,7 +84,7 @@
   {% if not s.decisions %}<p class="muted">{{ _('No approved months in {year}.', year=s.year) }}</p>{% endif %}
   {% for e in s.decisions %}
   <details class="sub">
-    <summary>{{ _('{month} - saved {amount}', month=e.session.month|month_label, amount=e.session.savings_amount|money) }}</summary>
+    <summary>{{ _('{month} - saved {amount}', month=e.session.month|month_label if user.language == 'he' else e.session.month, amount=e.session.savings_amount|money) }}</summary>
     <ul class="plain">{% for b, amt in e.allocations.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
     {% if e.session.notes %}<p><strong>{{ _('Notes:') }}</strong> {{ e.session.notes }}</p>{% endif %}
   </details>
