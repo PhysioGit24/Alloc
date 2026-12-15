@@ -1,5 +1,5 @@
 <!doctype html>
-{% set lang = user.language if user and user.language else "en" %}
+{% set lang = current_lang() %}
 <html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'he' else 'ltr' }}">
 <head>
 <meta charset="utf-8">

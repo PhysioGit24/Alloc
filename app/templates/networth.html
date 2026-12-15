@@ -1,42 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Net worth{% endblock %}
+{% block title %}{{ _('Net worth') }}{% endblock %}
 {% block content %}
-<h1>Net worth</h1>
-<p class="total">Net worth <strong>{{ nw.net|money }}</strong></p>
+<h1>{{ _('Net worth') }}</h1>
+<p class="total">{{ _('Net worth') }} <strong>{{ nw.net|money }}</strong></p>
 <section class="card">
-  {% with chart=chart, chart_class='trend', chart_title='Net worth over time' %}{% include "_line_chart.html" %}{% endwith %}
-  {% if not chart %}<p class="muted">The chart starts on the second day with data.</p>{% endif %}
+  {% with chart=chart, chart_class='trend', chart_title=_('Net worth over time') %}{% include "_line_chart.html" %}{% endwith %}
+  {% if not chart %}<p class="muted">{{ _('The chart starts on the second day with data.') }}</p>{% endif %}
   <table><tbody>
-    <tr><td>Savings, all five buckets</td><td class="num">{{ nw.savings|money }}</td></tr>
+    <tr><td>{{ _('Savings, all five buckets') }}</td><td class="num">{{ nw.savings|money }}</td></tr>
     {% for i in nw['items'] %}
-    <tr><td>{{ i.item.name }} <span class="muted">{{ 'owed' if i.item.kind == 'liability' else '' }}{% if i.date %} · {{ i.date }}{% endif %}</span></td>
+    <tr><td><bdi>{{ i.item.name }}</bdi> <span class="muted">{{ _('owed') if i.item.kind == 'liability' else '' }}{% if i.date %} · {{ i.date|date_label }}{% endif %}</span></td>
         <td class="num">{{ (-i.value if i.item.kind == 'liability' else i.value)|money }}</td></tr>
     {% endfor %}
-    <tr><th>Net worth</th><th class="num">{{ nw.net|money }}</th></tr>
-    <tr><td>After tax, without pension <span class="muted">(estimate, not tax advice)</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
+    <tr><th>{{ _('Net worth') }}</th><th class="num">{{ nw.net|money }}</th></tr>
+    <tr><td>{{ _('After tax, without pension') }} <span class="muted">{{ _('(estimate, not tax advice)') }}</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
   </tbody></table>
 </section>
 
 <section class="card">
-  <h2>After-tax net worth (estimate)</h2>
-  <p class="muted">Pension (<strong>{{ tax_summary.pension_value|money }}</strong>) is excluded above - it's paid as an
-    annuity and taxed differently, not as a lump sum. IRA is never taxed. Keren Hishtalmut is counted as tax-free
-    (see each fund's note below). Dividends aren't estimated here: accumulating funds pay none, and distributing
-    funds already have tax withheld at source.</p>
+  <h2>{{ _('After-tax net worth (estimate)') }}</h2>
+  {% set pension_value %}<strong>{{ tax_summary.pension_value|money }}</strong>{% endset %}<p class="muted">{{ _("Pension ({amount}) is excluded above - it's paid as an annuity and taxed differently, not as a lump sum. IRA is never taxed. Keren Hishtalmut is counted as tax-free (see each fund's note below). Dividends aren't estimated here: accumulating funds pay none, and distributing funds already have tax withheld at source.", amount=pension_value) }}</p>
   <div class="scroll"><table>
-    <thead><tr><th>Fund</th><th class="num">Value</th><th class="num">Cost</th><th>Method</th>
-      <th class="num">Gain/loss</th><th class="num">Taxable gain / loss</th><th class="num">After tax (alone)</th></tr></thead>
+    <thead><tr><th>{{ _('Fund') }}</th><th class="num">{{ _('Value') }}</th><th class="num">{{ _('Cost') }}</th><th>{{ _('Method') }}</th>
+      <th class="num">{{ _('Gain/loss') }}</th><th class="num">{{ _('Taxable gain / loss') }}</th><th class="num">{{ _('After tax (alone)') }}</th></tr></thead>
     <tbody>
     {% for r in tax_summary.rows %}
     <tr>
-      <td>{{ r.account.name }}{% if r.note %}<br><span class="muted">{{ r.note }}</span>{% endif %}</td>
+      <td><bdi>{{ r.account.name }}</bdi>{% if r.note %}<br><span class="muted">{{ r.note|tr }}</span>{% endif %}</td>
       <td class="num">{{ r.value|money }}</td>
       <td class="num">{{ r.cost|money if r.cost is not none else '—' }}</td>
-      <td>{{ {'ils_cpi': 'Shekel (CPI)', 'foreign_fx': 'Foreign currency', 'ira': 'IRA'}.get(r.method, '—') }}</td>
+      <td>{{ _({'ils_cpi': 'Shekel (CPI)', 'foreign_fx': 'Foreign currency', 'ira': 'IRA'}.get(r.method, '—')) }}</td>
       <td class="num">{{ r.nominal_gain|money if r.nominal_gain is defined else '—' }}</td>
       <td class="num">
         {% if r.taxable_gain %}<span class="state below">{{ r.taxable_gain|money }}</span>
-        {% elif r.deductible_loss %}<span class="state ok">−{{ r.deductible_loss|money }}</span>
+        {% elif r.deductible_loss %}<span class="state ok">{{ (-r.deductible_loss)|money }}</span>
         {% else %}—{% endif %}
       </td>
       <td class="num">{{ r.after_tax|money }}</td>
@@ -44,47 +41,38 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <p>Gains and losses offset each other across emergency, short-term and long-term funds (as if sold the same year):
-    total taxable gain <strong>{{ tax_summary.total_gain|money }}</strong>, total deductible loss
-    <strong>{{ tax_summary.total_loss|money }}</strong>{% if tax_summary.carry_forward %}, leaving
-    <strong>{{ tax_summary.carry_forward|money }}</strong> loss you could carry forward{% endif %}.
-    Tax at {{ (tax_summary.rate * 100)|round(0)|int }}%: <strong>{{ tax_summary.base_tax|money }}</strong>
-    {% if tax_summary.surtax %}+ {{ tax_summary.surtax|money }} מס יסף surtax{% endif %}
-    = <strong>{{ tax_summary.total_tax|money }}</strong> total.</p>
-  {% if tax_summary.surtax_hint %}<p class="muted">Your gain for the year is above the מס יסף threshold - selling
-    over more than one year would avoid some of the surtax.</p>{% endif %}
+  {% set gain %}<strong>{{ tax_summary.total_gain|money }}</strong>{% endset %}{% set loss %}<strong>{{ tax_summary.total_loss|money }}</strong>{% endset %}
+  {% set carry %}<strong>{{ tax_summary.carry_forward|money }}</strong>{% endset %}{% set base %}<strong>{{ tax_summary.base_tax|money }}</strong>{% endset %}
+  {% set total %}<strong>{{ tax_summary.total_tax|money }}</strong>{% endset %}
+  <p>{{ _('Gains and losses offset each other across emergency, short-term and long-term funds (as if sold the same year): total taxable gain {gain}, total deductible loss {loss}', gain=gain, loss=loss) }}{% if tax_summary.carry_forward %}{{ _(', leaving {amount} loss you could carry forward', amount=carry) }}{% endif %}.
+    {{ _('Tax at {rate}%: {amount}', rate=(tax_summary.rate * 100)|round(0)|int, amount=base) }}
+    {% if tax_summary.surtax %}{{ _('+ {amount} מס יסף surtax', amount=tax_summary.surtax|money) }}{% endif %}
+    {{ _('= {amount} total.', amount=total) }}</p>
+  {% if tax_summary.surtax_hint %}<p class="muted">{{ _('Your gain for the year is above the מס יסף threshold - selling over more than one year would avoid some of the surtax.') }}</p>{% endif %}
   {% if tax_summary.unknown_cost %}
-  <p class="muted">Cost unknown for: {{ tax_summary.unknown_cost|map(attribute='account')|map(attribute='name')|join(', ') }} -
-    not counted in the tax total above. Set the day you bought each one: tap it on <a href="/accounts">Accounts</a>.</p>
+  {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}
+  <p class="muted">{{ _('Cost unknown for: {names} - not counted in the tax total above. Set the day you bought each one: tap it on {accounts}.', names=tax_summary.unknown_cost|map(attribute='account')|map(attribute='name')|join(', '), accounts=accounts_link) }}</p>
   {% endif %}
   <details class="sub">
-    <summary>How this is calculated</summary>
-    <p class="muted">This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual
-      funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the
-      inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never
-      turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on
-      a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result -
-      and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital
-      gains tax is {{ (tax_summary.rate * 100)|round(0)|int }}% (Settings), due only if sold; this page shows what
-      you'd owe if everything taxable were sold today. מס יסף (an extra 5% on large gains) is optional and off by
-      default; when on, the threshold is per person per year, and a joint fund's gain is split in half.</p>
+    <summary>{{ _('How this is calculated') }}</summary>
+    <p class="muted">{{ _("This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 5% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.", rate=(tax_summary.rate * 100)|round(0)|int) }}</p>
   </details>
 </section>
 {% for i in nw['items'] %}
-<details class="card"><summary>Update {{ i.item.name }}</summary>
+<details class="card"><summary>{{ _('Update {name}', name=i.item.name) }}</summary>
   <form method="post" action="/networth" class="stack"><input type="hidden" name="id" value="{{ i.item.id }}">
-    <label>Value today (₪) <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
-    <button class="primary">Save</button></form>
+    <label>{{ _('Value today (₪)') }} <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
+    <button class="primary">{{ _('Save') }}</button></form>
 </details>
 {% endfor %}
 <section class="card">
-  <h2>Add an asset or debt</h2>
-  <p class="muted">For example the apartment's value, a car, or the mortgage balance. Old values are kept as history.</p>
+  <h2>{{ _('Add an asset or debt') }}</h2>
+  <p class="muted">{{ _("For example the apartment's value, a car, or the mortgage balance. Old values are kept as history.") }}</p>
   <form method="post" action="/networth" class="stack">
-    <label>Name <input name="name" required placeholder="Apartment"></label>
-    <label>Type <select name="kind"><option value="asset">Asset</option><option value="liability">Debt (mortgage, loan)</option></select></label>
-    <label>Value today (₪) <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
-    <button class="primary">Add</button>
+    <label>{{ _('Name') }} <input name="name" required placeholder="{{ _('Apartment') }}"></label>
+    <label>{{ _('Type') }} <select name="kind"><option value="asset">{{ _('Asset') }}</option><option value="liability">{{ _('Debt (mortgage, loan)') }}</option></select></label>
+    <label>{{ _('Value today (₪)') }} <input name="value" inputmode="decimal" {{ MONEY_RULE }} required></label>
+    <button class="primary">{{ _('Add') }}</button>
   </form>
 </section>
 {% endblock %}

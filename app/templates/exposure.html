@@ -1,67 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Exposure{% endblock %}
+{% block title %}{{ _('Exposure') }}{% endblock %}
 {% block content %}
-<h1>Exposure</h1>
-<p class="muted">What your money is invested in, not who manages it: an S&amp;P 500 fund from an Israeli company counts as US. Pick one or more ways to split it.</p>
+<h1>{{ _('Exposure') }}</h1>
+<p class="muted">{{ _('What your money is invested in, not who manages it: an S&P 500 fund from an Israeli company counts as US. Pick one or more ways to split it.') }}</p>
 
-<nav class="toggles" aria-label="Split by">
+<nav class="toggles" aria-label="{{ _('Split by') }}">
   {% for o in options %}
-  <a class="toggle" href="{{ o.href }}" aria-current="{{ 'true' if o.on else 'false' }}">{{ o.label }}</a>
+  <a class="toggle" href="{{ o.href }}" aria-current="{{ 'true' if o.on else 'false' }}">{{ o.label|tr }}</a>
   {% endfor %}
 </nav>
 {% if has_pension %}
-<div class="seg" role="group" aria-label="Include pension and Hishtalmut">
-  <a href="{{ with_pension }}" aria-current="{{ 'true' if include_pension else 'false' }}">With pension &amp; Hishtalmut</a>
-  <a href="{{ without_pension }}" aria-current="{{ 'true' if not include_pension else 'false' }}">Without</a>
+<div class="seg" role="group" aria-label="{{ _('Include pension and Hishtalmut') }}">
+  <a href="{{ with_pension }}" aria-current="{{ 'true' if include_pension else 'false' }}">{{ _('With pension & Hishtalmut') }}</a>
+  <a href="{{ without_pension }}" aria-current="{{ 'true' if not include_pension else 'false' }}">{{ _('Without') }}</a>
 </div>
 {% else %}
-<p class="muted">No pension or Keren Hishtalmut money is entered yet, so it isn't part of this. <a href="/accounts/add?g=hishtalmut">Add a fund</a></p>
+<p class="muted">{{ _("No pension or Keren Hishtalmut money is entered yet, so it isn't part of this.") }} <a href="/accounts/add?g=hishtalmut">{{ _('Add a fund') }}</a></p>
 {% endif %}
 
 <div class="breakdowns">
 {% for b in breakdowns %}
 <section class="card">
-  <h2>By {{ b.label|lower }}</h2>
+  <h2>{{ _('By {what}', what=b.label|tr|lower) }}</h2>
   {% if b.chart %}
   <div class="pie-wrap">
-    <svg class="pie" viewBox="0 0 {{ b.chart.size }} {{ b.chart.size }}" role="img" aria-label="Exposure by {{ b.label|lower }}">
-      {% for s in b.chart.slices %}<path class="s{{ s.color }}" d="{{ s.path }}"><title>{{ s.label }}: {{ s.value|money }} ({{ s.pct }}%)</title></path>{% endfor %}
+    <svg class="pie" viewBox="0 0 {{ b.chart.size }} {{ b.chart.size }}" role="img" aria-label="{{ _('Exposure by {what}', what=b.label|tr|lower) }}">
+      {% for s in b.chart.slices %}<path class="s{{ s.color }}" d="{{ s.path }}"><title>{{ s.label|tr }}: {{ s.value|money }} ({{ s.pct }}%)</title></path>{% endfor %}
     </svg>
     <ul class="pie-legend">
       {% for s in b.chart.slices %}
       <li><span class="swatch s{{ s.color }}"></span>
-        <span class="name">{{ s.label }}</span>
+        <span class="name">{{ s.label|tr }}</span>
         <span class="num">{{ s.value|money }} <span class="muted">({{ s.pct }}%)</span></span></li>
       {% endfor %}
     </ul>
   </div>
   {% if b.rows %}
-  <details class="sub"><summary>Show all {{ b.rows|length }}</summary>
+  <details class="sub"><summary>{{ _('Show all {n}', n=b.rows|length) }}</summary>
     <table><tbody>{% for label, v in b.rows %}
-      <tr><td>{{ label }}</td><td class="num">{{ v|money }}</td><td class="num">{{ '%.1f'|format(v * 100 / b.chart.total) }}%</td></tr>{% endfor %}
+      <tr><td>{{ label|tr }}</td><td class="num">{{ v|money }}</td><td class="num">{{ '%.1f'|format(v * 100 / b.chart.total) }}%</td></tr>{% endfor %}
     </tbody></table>
   </details>
   {% endif %}
-  {% else %}<p class="muted">Nothing to show yet.</p>{% endif %}
+  {% else %}<p class="muted">{{ _('Nothing to show yet.') }}</p>{% endif %}
 </section>
 {% endfor %}
 </div>
 
 {% if funds %}
 <section class="card">
-  <h2>What each fund is counted as</h2>
-  <p class="muted">The splits are estimates from the index a fund follows. Tap a fund if it's wrong or gray.</p>
+  <h2>{{ _('What each fund is counted as') }}</h2>
+  <p class="muted">{{ _("The splits are estimates from the index a fund follows. Tap a fund if it's wrong or gray.") }}</p>
   <div class="lines-card">
     {% for f in funds %}
     <details class="line" name="holds-line">
-      <summary><span><bdi>{{ f.acc.name }}</bdi><small>{% if f.profile %}{{ f.profile.label }}{% if f.profile.as_of %} · weights from {{ f.profile.as_of|date_label }} ({{ f.profile.source }}){% endif %}
-        {%- if f.leverage %} · moves {{ f.leverage }}× its index, counted here at face value{% endif %}{% else %}Not known yet, shown in gray{% endif %}</small></span><strong>{{ f.value|money }}</strong></summary>
+      <summary><span><bdi>{{ f.acc.name }}</bdi><small>{% if f.profile %}{{ f.profile.label|tr }}{% if f.profile.as_of %} · {{ _('weights from {date} ({source})', date=f.profile.as_of|date_label, source=f.profile.source|tr) }}{% endif %}
+        {%- if f.leverage %} · {{ _('moves {n}× its index, counted here at face value', n=f.leverage) }}{% endif %}{% else %}{{ _('Not known yet, shown in gray') }}{% endif %}</small></span><strong>{{ f.value|money }}</strong></summary>
       <form method="post" action="/accounts/{{ f.acc.id }}/set">
         <input type="hidden" name="field" value="holds">
-        <label>What it holds
-          <select name="value"><option value="">Recognise it from the name</option>
-          {% for k, p in MAKEUP_PROFILES.items() %}<option value="{{ k }}" {% if f.acc.exposure_index == k %}selected{% endif %}>{{ p.label }}</option>{% endfor %}</select></label>
-        <button class="primary">Save</button>
+        <label>{{ _('What it holds') }}
+          <select name="value"><option value="">{{ _('Recognise it from the name') }}</option>
+          {% for k, p in MAKEUP_PROFILES.items() %}<option value="{{ k }}" {% if f.acc.exposure_index == k %}selected{% endif %}>{{ p.label|tr }}</option>{% endfor %}</select></label>
+        <button class="primary">{{ _('Save') }}</button>
       </form>
     </details>
     {% endfor %}

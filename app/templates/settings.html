@@ -3,32 +3,34 @@
 {% block content %}
 <h1>{{ _('Settings') }}</h1>
 <form method="post" action="/settings/language" class="card">
-  <label>{{ _("Language") }} <select name="language">{% for code, name in LANGUAGES.items() %}<option value="{{ code }}" lang="{{ code }}"{% if code == (user.language or "en") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <h2>{{ _("Language") }}</h2>
+  <div class="seg" role="group" aria-label="{{ _('Language') }}">{% for code, name in LANGUAGES.items() %}
+    <button name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if code == (user.language or 'en') else 'false' }}">{{ name }}</button>{% endfor %}
+  </div>
   <p class="muted">{{ _("Each of you picks your own.") }}</p>
-  <button class="primary">{{ _("Save language") }}</button>
 </form>
 <form method="post" action="/settings" class="card stack">
-  <label>Monthly living expenses (₪)
+  <label>{{ _('Monthly living expenses (₪)') }}
     <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>
-  <label>Emergency fund: minimum months <input name="emergency_months_min" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.emergency_months_min }}"></label>
-  <label>Emergency fund: maximum months <input name="emergency_months_max" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.emergency_months_max }}"></label>
-  <label>Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)
+  <label>{{ _('Emergency fund: minimum months') }} <input name="emergency_months_min" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.emergency_months_min }}"></label>
+  <label>{{ _('Emergency fund: maximum months') }} <input name="emergency_months_max" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.emergency_months_max }}"></label>
+  <label>{{ _('Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)') }}
     <input name="hishtalmut_monthly" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.hishtalmut_monthly|int / 100) }}"></label>
-  <p class="muted">Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it only counts in the What if? projection.</p>
-  <h2>Retirement projection</h2>
-  <label>Years until retirement <input name="years_to_retirement" inputmode="numeric" value="{{ values.years_to_retirement }}"></label>
-  <label>Total monthly pension deposits, both of you (₪) <input name="pension_monthly_contribution" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.pension_monthly_contribution|int / 100) }}"></label>
-  <label>Conversion factor (balance ÷ factor = monthly pension; check your fund's report) <input name="pension_conversion_factor" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.pension_conversion_factor }}"></label>
-  <label>Assumed inflation (%, used to turn a fund's historical return into a "real returns" rate) <input name="assumed_inflation_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.assumed_inflation_pct }}"></label>
-  <h2>Alerts</h2>
-  <label>Alert when an estimate moves more than (%) in a day <input name="anomaly_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.anomaly_pct }}"></label>
-  <h2>After-tax net worth (estimate, not tax advice)</h2>
-  <label>Capital gains tax rate (%) <input name="capital_gains_rate" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.capital_gains_rate }}"></label>
-  <label class="inline">Include מס יסף (surtax) on large gains
+  <p class="muted">{{ _("Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it only counts in the What if? projection.") }}</p>
+  <h2>{{ _('Retirement projection') }}</h2>
+  <label>{{ _('Years until retirement') }} <input name="years_to_retirement" inputmode="numeric" value="{{ values.years_to_retirement }}"></label>
+  <label>{{ _('Total monthly pension deposits, both of you (₪)') }} <input name="pension_monthly_contribution" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.pension_monthly_contribution|int / 100) }}"></label>
+  <label>{{ _("Conversion factor (balance ÷ factor = monthly pension; check your fund's report)") }} <input name="pension_conversion_factor" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.pension_conversion_factor }}"></label>
+  <label>{{ _("Assumed inflation (%, used to turn a fund's historical return into a “real returns” rate)") }} <input name="assumed_inflation_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.assumed_inflation_pct }}"></label>
+  <h2>{{ _('Alerts') }}</h2>
+  <label>{{ _('Alert when an estimate moves more than (%) in a day') }} <input name="anomaly_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.anomaly_pct }}"></label>
+  <h2>{{ _('After-tax net worth (estimate, not tax advice)') }}</h2>
+  <label>{{ _('Capital gains tax rate (%)') }} <input name="capital_gains_rate" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.capital_gains_rate }}"></label>
+  <label class="inline">{{ _('Include מס יסף (surtax) on large gains') }}
     <input type="checkbox" name="include_surtax" value="1" {% if values.include_surtax == '1' %}checked{% endif %}></label>
-  <label>מס יסף threshold per person, per year (₪) <input name="surtax_threshold" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.surtax_threshold|int / 100) }}"></label>
-  <h2>Exposure</h2>
-  <label>Alert when one market is above (% of all your money) <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
-  <button class="primary">Save</button>
+  <label>{{ _('מס יסף threshold per person, per year (₪)') }} <input name="surtax_threshold" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.surtax_threshold|int / 100) }}"></label>
+  <h2>{{ _('Exposure') }}</h2>
+  <label>{{ _('Alert when one market is above (% of all your money)') }} <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
+  <button class="primary">{{ _('Save') }}</button>
 </form>
 {% endblock %}

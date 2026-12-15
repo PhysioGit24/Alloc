@@ -143,7 +143,7 @@ HE = {
     "Targets should add up to 100%.": "סכום היעדים צריך להיות 100%.",
     "← All accounts": "→ כל החשבונות", "Invested {amount} ·": "הושקעו {amount} ·",
     " on the funds held in units": " על הקרנות שמוחזקות ביחידות", "{institution} by fund": "{institution} לפי קרן",
-    "No funds yet.": "עדיין אין קרנות.", "Funds at {institution}": "הקרנות ב־{institution}", "Held at": "מוחזק ב־",
+    "No funds yet.": "עדיין אין קרנות.", "No funds yet. {add}.": "עדיין אין קרנות. {add}.", "Funds at {institution}": "הקרנות ב־{institution}", "Held at": "מוחזק ב־",
     "e.g. your bank or broker": "למשל הבנק או בית ההשקעות", "Change its units, date or target": "שינוי יחידות, תאריך או יעד",
     "New here? {link}": "קרן חדשה כאן? {link}", "Add a fund at {institution}": "הוספת קרן ב־{institution}",
     "Balance today": "היתרה היום", "Balance today in shekels": "היתרה היום בשקלים", "e.g. 50,000": "למשל 50,000",
@@ -182,6 +182,273 @@ HE = {
     "Targets should add up to 100% across the bucket's funds, including the ones you already have.":
         "סכום היעדים של כל הקרנות בייעוד, כולל הקיימות, צריך להיות 100%.",
     "Add these funds": "הוספת הקרנות",
+    # Settings
+    "Monthly living expenses (₪)": "הוצאות מחיה חודשיות (₪)", "Emergency fund: minimum months": "קרן חירום: מינימום חודשים",
+    "Emergency fund: maximum months": "קרן חירום: מקסימום חודשים",
+    "Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)": "הפקדה חודשית וולונטרית לקרן השתלמות (₪, 0 אם אין)",
+    "Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it only counts in the What if? projection.":
+        "כללי העדיפות לחלוקה המוצעת: קודם קרן החירום עד המינימום, אחר כך יעדים לטווח קצר, ואז חיסכון לטווח ארוך. ההפקדה להשתלמות לא חלק מהחלוקה, והיא נספרת רק בתחזית של „מה אם?”.",
+    "Retirement projection": "תחזית פרישה", "Years until retirement": "שנים עד הפרישה",
+    "Total monthly pension deposits, both of you (₪)": "סך ההפקדות החודשיות לפנסיה, של שניכם (₪)",
+    "Conversion factor (balance ÷ factor = monthly pension; check your fund's report)": "מקדם המרה (יתרה ÷ מקדם = קצבה חודשית; מופיע בדוח של הקרן)",
+    "Assumed inflation (%, used to turn a fund's historical return into a “real returns” rate)":
+        "אינפלציה משוערת (%, להמרת התשואה ההיסטורית של קרן לתשואה ריאלית)",
+    "Alerts": "התראות", "Alert when an estimate moves more than (%) in a day": "התראה כשהערכה זזה ביותר מ־(%) ביום",
+    "After-tax net worth (estimate, not tax advice)": "שווי נקי אחרי מס (הערכה, לא ייעוץ מס)",
+    "Capital gains tax rate (%)": "שיעור מס רווחי הון (%)", "Include מס יסף (surtax) on large gains": "לכלול מס יסף על רווחים גדולים",
+    "מס יסף threshold per person, per year (₪)": "סף מס יסף לאדם, לשנה (₪)",
+    "Alert when one market is above (% of all your money)": "התראה כששוק אחד עובר את (% מכל הכסף)",
+    "Monthly living expenses": "הוצאות מחיה חודשיות", "Emergency fund, minimum months": "קרן חירום, מינימום חודשים",
+    "Emergency fund, maximum months": "קרן חירום, מקסימום חודשים", "Keren Hishtalmut deposit": "הפקדה לקרן השתלמות",
+    "Monthly pension deposits": "הפקדות חודשיות לפנסיה", "Conversion factor": "מקדם המרה", "Assumed inflation": "אינפלציה משוערת",
+    "Alert when an estimate moves": "התראה על שינוי בהערכה", "Capital gains tax rate": "שיעור מס רווחי הון",
+    "Surtax threshold": "סף מס יסף", "Alert when one market is above": "התראה על שוק אחד",
+    "Nothing was saved.": "שום דבר לא נשמר.",
+    "Emergency fund: the minimum months can't be above the maximum.": "קרן חירום: המינימום לא יכול להיות גבוה מהמקסימום.",
+    # Calculator
+    "Dynamic investment calculator": "מחשבון השקעות",
+    "The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.":
+        "המחשבון מכניס כסף חדש לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות. בטווח הארוך ובטווח הקצר רק קונים, כך ששום דבר לא נמכר ואין אירוע מס. ב־IRA אפשר לאזן גם במכירה.",
+    "Try an amount": "ניסיון עם סכום", "Portfolio": "תיק", "Amount to invest (₪, 0 to only rebalance)": "סכום להשקעה (₪, 0 רק לאיזון)",
+    "Calculate": "חישוב",
+    "You already recorded a plan for this amount in the last day. This is a new plan on top of it.":
+        "כבר רשמתם תוכנית לסכום הזה ביממה האחרונה. זו תוכנית חדשה נוספת.",
+    "Record these purchases as done": "רישום הקניות האלה כבוצעו",
+    "Record these purchases again, as another purchase": "רישום הקניות האלה שוב, כקנייה נוספת",
+    "Record “{plan}” as done": "רישום „{plan}” כבוצע", "Record “{plan}” again, as another purchase": "רישום „{plan}” שוב, כקנייה נוספת",
+    "Value": "שווי", "Now vs target": "עכשיו מול היעד", "Unit price": "מחיר ליחידה",
+    "{now}% now, target {target}%": "{now}% עכשיו, יעד {target}%", "Targets add up to {n}%": "סכום היעדים {n}%",
+    "; they should add up to 100%": "; צריך להגיע ל־100%", "Edit targets": "עריכת יעדים", "Rules": "כללים",
+    "Balanced when within ± (% of the target)": "מאוזן בטווח של ± (% מהיעד)",
+    "With 10, a fund with a 30% target counts as balanced anywhere from 27% to 33%.": "עם 10, קרן עם יעד של 30% נחשבת מאוזנת בכל מקום בין 27% ל־33%.",
+    "Fee per trade (₪)": "עמלה לעסקה (₪)", "Skip trades smaller than (₪)": "לדלג על עסקאות קטנות מ־(₪)",
+    "Always leave in the account (₪)": "להשאיר תמיד בחשבון (₪)", "Save rules": "שמירת הכללים",
+    "Please enter an amount in shekels.": "נא להזין סכום בשקלים.", "Please enter numbers.": "נא להזין מספרים.",
+    "Unknown portfolio.": "תיק לא מוכר.", "That plan can't be recorded.": "אי אפשר לרשום את התוכנית הזו.",
+    # Goals
+    "The emergency fund target comes from Settings (months of living expenses), so it needs no goal here.":
+        "היעד של קרן החירום מגיע מההגדרות (חודשי הוצאות מחיה), אז אין צורך ביעד כאן.",
+    "Goal planner": "תכנון יעדים",
+    "Each bucket's balance counts toward its goals, earliest date first. “Needed” is the monthly amount that reaches the goal on time.":
+        "היתרה של כל ייעוד נספרת לטובת היעדים שלו, מהתאריך המוקדם ביותר. „נדרש” הוא הסכום החודשי שמגיע ליעד בזמן.",
+    "Goal": "יעד", "Saved": "נחסך", "Needed / month": "נדרש בחודש", "Status": "מצב", "no amount yet": "עדיין אין סכום",
+    "by {date}": "עד {date}", "{pct}% saved": "{pct}% נחסך", "{n} months": "{n} חודשים",
+    "On track": "בקצב", "Behind": "מאחור", "No date": "בלי תאריך", "Starting": "בהתחלה", "No amount": "בלי סכום",
+    "{bucket}: you put in {amount} a month on average over your last approved months.":
+        "{bucket}: הפקדתם בממוצע {amount} בחודש בחודשים המאושרים האחרונים.",
+    "Early retirement": "פרישה מוקדמת", "Monthly income you'll need (₪)": "ההכנסה החודשית שתצטרכו (₪)", "e.g. 15,000": "למשל 15,000",
+    "Set as my goal": "שמירה כיעד", "Only calculate": "רק לחשב", "You need": "צריך", "{amount} a month × 300": "{amount} בחודש × 300",
+    "You have now, with the IRA": "יש לכם עכשיו, כולל ה־IRA", "That would pay today": "זה ישלם היום", "{amount} a month": "{amount} בחודש",
+    "Still to go": "נשאר", "At {amount} a month": "בקצב של {amount} בחודש", "You're there": "הגעתם", "No pace yet": "אין עדיין קצב",
+    "Saved as your {name} goal.": "נשמר כיעד {name}.", "Your {name} goal is still {amount}.": "היעד {name} עדיין {amount}.",
+    "Your {name} goal has no amount yet.": "ליעד {name} עדיין אין סכום.", "Not saved as a goal yet.": "עדיין לא נשמר כיעד.",
+    "The rule of 300: save 300 months of income and take out 4% a year. In today's shekels and before tax; the time assumes 4% growth a year after inflation. Pension isn't counted.":
+        "כלל ה־300: חוסכים 300 חודשי הכנסה ומושכים 4% בשנה. בשקלים של היום ולפני מס; הזמן מניח צמיחה של 4% בשנה אחרי אינפלציה. הפנסיה לא נספרת.",
+    "archived": "בארכיון", "New car": "רכב חדש", "Target (₪)": "יעד (₪)", "Target date": "תאריך יעד", "Active": "פעיל",
+    "Archived": "בארכיון", "Add goal": "הוספת יעד",
+    "Type the monthly income in shekels, like 15,000.": "הקלידו את ההכנסה החודשית בשקלים, למשל 15,000.",
+    "Target: type an amount such as 80,000.": "יעד: הקלידו סכום כמו 80,000.",
+    # Logs
+    "No approved months yet.": "עדיין אין חודשים מאושרים.",
+    "Saved {amount} · approved by {names} on {date}": "נחסכו {amount} · אישרו {names} ב־{date}",
+    "Upcoming:": "צפוי:", "Expenses:": "הוצאות:", "Goals:": "יעדים:", "Notes:": "הערות:",
+    "{done} of {total} transfers done": "בוצעו {done} מתוך {total} העברות",
+    "Every sign-in and change, newest first. This log cannot be edited.": "כל כניסה וכל שינוי, מהחדש לישן. אי אפשר לערוך את היומן.",
+    "When (UTC)": "מתי (UTC)", "Who": "מי", "What": "מה", "Detail": "פרטים",
+    # Returns
+    "Our actual money-weighted annual return per portfolio, compared with the S&P 500 as if the same deposits had bought it instead. An estimate from the deposits and balances on file.":
+        "התשואה השנתית בפועל של כל תיק, משוקללת לפי ההפקדות, לעומת S&P 500 כאילו אותן הפקדות היו קונות אותו. הערכה לפי ההפקדות והיתרות שנרשמו.",
+    "Not enough history yet - needs at least one approved deposit and 3 months since it.":
+        "עדיין אין מספיק היסטוריה: צריך לפחות הפקדה מאושרת אחת ו־3 חודשים מאז.",
+    "{portfolio}, ours and the S&P 500": "{portfolio}, שלנו ו־S&P 500", "Period": "תקופה", "Us": "אנחנו", "Difference": "הפרש",
+    "Since start": "מההתחלה", "Last 12 months": "12 החודשים האחרונים", "Pension & Keren Hishtalmut": "פנסיה וקרן השתלמות",
+    "Deposits are payroll-automatic with no logged amounts, so this is each fund's own published return, not a money-weighted figure of ours.":
+        "ההפקדות יורדות אוטומטית מהמשכורת בלי סכומים רשומים, אז זו התשואה שכל קרן מפרסמת, ולא חישוב משוקלל שלנו.",
+    "Not enough history yet": "עדיין אין מספיק היסטוריה",
+    # Net worth
+    "Net worth over time": "השווי הנקי לאורך זמן", "The chart starts on the second day with data.": "הגרף מתחיל ביום השני שיש בו נתונים.",
+    "Savings, all five buckets": "חיסכון, כל חמשת הייעודים", "owed": "חוב", "After tax, without pension": "אחרי מס, בלי פנסיה",
+    "(estimate, not tax advice)": "(הערכה, לא ייעוץ מס)", "After-tax net worth (estimate)": "שווי נקי אחרי מס (הערכה)",
+    "Pension ({amount}) is excluded above - it's paid as an annuity and taxed differently, not as a lump sum. IRA is never taxed. Keren Hishtalmut is counted as tax-free (see each fund's note below). Dividends aren't estimated here: accumulating funds pay none, and distributing funds already have tax withheld at source.":
+        "הפנסיה ({amount}) לא נכללת למעלה: היא משולמת כקצבה וממוסה אחרת, לא כסכום חד־פעמי. IRA לא ממוסה אף פעם. קרן השתלמות נספרת כפטורה ממס (ראו את ההערה של כל קרן למטה). דיבידנדים לא מוערכים כאן: קרנות צוברות לא מחלקות, ובקרנות מחלקות המס כבר נוכה במקור.",
+    "Cost": "עלות", "Method": "שיטה", "Gain/loss": "רווח/הפסד", "Taxable gain / loss": "רווח / הפסד לצורכי מס",
+    "After tax (alone)": "אחרי מס (בנפרד)", "Shekel (CPI)": "שקל (מדד)", "Foreign currency": "מטבע חוץ",
+    "Gains and losses offset each other across emergency, short-term and long-term funds (as if sold the same year): total taxable gain {gain}, total deductible loss {loss}":
+        "רווחים והפסדים מתקזזים בין קרנות החירום, הטווח הקצר והטווח הארוך (כאילו נמכרו באותה שנה): סך הרווח החייב {gain}, סך ההפסד המותר בקיזוז {loss}",
+    ", leaving {amount} loss you could carry forward": ", ונשאר הפסד של {amount} להעברה לשנים הבאות",
+    "Tax at {rate}%: {amount}": "מס של {rate}%: {amount}", "+ {amount} מס יסף surtax": "+ {amount} מס יסף", "= {amount} total.": "= {amount} בסך הכול.",
+    "Your gain for the year is above the מס יסף threshold - selling over more than one year would avoid some of the surtax.":
+        "הרווח השנתי שלכם מעל סף מס יסף: מכירה על פני יותר משנה אחת תחסוך חלק ממנו.",
+    "Cost unknown for: {names} - not counted in the tax total above. Set the day you bought each one: tap it on {accounts}.":
+        "העלות לא ידועה עבור: {names}, ולכן הן לא נכללות בסך המס למעלה. אפשר להגדיר את יום הקנייה של כל אחת בעמוד {accounts}.",
+    "How this is calculated": "איך זה מחושב",
+    "This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 5% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.":
+        "זו הערכה לתכנון, לא ייעוץ מס. קרנות שקליות (קרנות נאמנות, קרנות כספיות, קרנות סל ישראליות) מחושבות בשיטת ההצמדה למדד: הרווח החייב הוא הרווח הנומינלי פחות החלק האינפלציוני של העלות, כך שאינפלציה לא ממוסה כאילו הייתה רווח אמיתי, והיא גם לא מקטינה הפסד ולא הופכת רווח להפסד. בניירות ערך במטבע חוץ (מניות וקרנות סל בבורסה בחו״ל) הרווח נמדד בשתי דרכים, במטבע עצמו ובתוצאה בשקלים, ותמיד לוקחים את הקטן מביניהם, כך ששינוי בשער לבדו לא ממוסה כרווח. מס רווחי הון הוא {rate}% (בהגדרות), ומשולם רק במכירה; העמוד הזה מראה כמה תשלמו אם כל מה שחייב במס יימכר היום. מס יסף (5% נוספים על רווחים גדולים) הוא אופציונלי וכבוי כברירת מחדל; כשהוא פעיל, הסף הוא לאדם לשנה, ורווח בקרן משותפת מתחלק לשניים.",
+    "Update {name}": "עדכון {name}", "Value today (₪)": "השווי היום (₪)", "Add an asset or debt": "הוספת נכס או חוב",
+    "For example the apartment's value, a car, or the mortgage balance. Old values are kept as history.":
+        "למשל שווי הדירה, רכב או יתרת המשכנתא. ערכים קודמים נשמרים בהיסטוריה.",
+    "Apartment": "דירה", "Type": "סוג", "Asset": "נכס", "Debt (mortgage, loan)": "חוב (משכנתא, הלוואה)", "Add": "הוספה",
+    "Cost unknown - set the day you bought this fund to include it in the tax total.": "העלות לא ידועה: הגדירו את יום הקנייה של הקרן כדי לכלול אותה בסך המס.",
+    "CPI unavailable - showing the nominal gain, not inflation-adjusted.": "אין נתוני מדד: מוצג הרווח הנומינלי, בלי התאמה לאינפלציה.",
+    "rate missing": "חסר שער", "IRA - never taxed.": "IRA: לא ממוסה אף פעם.", "Tax-free - 6 years have passed.": "פטור ממס: עברו 6 שנים.",
+    "Would owe nothing if withdrawn now.": "לא יהיה מס במשיכה עכשיו.",
+    "Value: type an amount such as 1,250,000.": "שווי: הקלידו סכום כמו 1,250,000.", "Name and type are required.": "צריך שם וסוג.",
+    # Tracks
+    "Investment tracks": "מסלולי השקעה",
+    "Every account side by side. A Hishtalmut S&P 500 track and an S&P 500 ETF can differ in fees, currency hedging, cash held and tax, so each uses its own published returns.":
+        "כל החשבונות זה לצד זה. מסלול S&P 500 בהשתלמות וקרן סל על S&P 500 יכולים להיות שונים בדמי ניהול, בגידור מטבע, במזומן ובמס, אז לכל אחד התשואות שהוא מפרסם.",
+    "Account": "חשבון", "Share": "חלק", "Last month": "החודש שעבר", "12 months": "12 חודשים", "Data sources": "מקורות מידע",
+    "The daily job has not run yet.": "העדכון היומי עוד לא רץ.", "failing": "נכשל", "OK": "תקין",
+    "last success {when}": "הצלחה אחרונה: {when}", "never": "אף פעם",
+    # Exposure
+    "What your money is invested in, not who manages it: an S&P 500 fund from an Israeli company counts as US. Pick one or more ways to split it.":
+        "במה הכסף מושקע, לא מי מנהל אותו: קרן S&P 500 של חברה ישראלית נספרת כארה״ב. בחרו דרך אחת או יותר לחלק אותו.",
+    "Split by": "חלוקה לפי", "Include pension and Hishtalmut": "לכלול פנסיה והשתלמות", "With pension & Hishtalmut": "כולל פנסיה והשתלמות",
+    "Without": "בלי", "No pension or Keren Hishtalmut money is entered yet, so it isn't part of this.": "עדיין לא הוזן כסף בפנסיה או בקרן השתלמות, אז הוא לא חלק מזה.",
+    "By {what}": "לפי {what}", "Exposure by {what}": "חשיפה לפי {what}", "Show all {n}": "להציג את כל {n}",
+    "What each fund is counted as": "איך כל קרן נספרת",
+    "The splits are estimates from the index a fund follows. Tap a fund if it's wrong or gray.": "החלוקות הן הערכה לפי המדד שהקרן עוקבת אחריו. אם משהו שגוי או אפור, הקישו על הקרן.",
+    "weights from {date} ({source})": "משקלות מ־{date} ({source})", "moves {n}× its index, counted here at face value": "זזה פי {n} מהמדד, ונספרת כאן לפי השווי",
+    "Not known yet, shown in gray": "עדיין לא ידוע, מוצג באפור", "What it holds": "מה היא מחזיקה", "Recognise it from the name": "לזהות לפי השם",
+    "Country": "מדינה", "Region": "אזור", "Sector": "ענף", "Asset type": "סוג נכס", "Market": "שוק",
+    "Communication": "תקשורת", "Consumer discretionary": "צריכה מחזורית", "Consumer staples": "צריכה בסיסית", "Energy": "אנרגיה",
+    "Financials": "פיננסים", "Health care": "בריאות", "Industrials": "תעשייה", "Materials": "חומרי גלם", "Not stocks": "לא מניות",
+    "Real estate": "נדל״ן", "Technology": "טכנולוגיה", "Utilities": "תשתיות", "Stocks": "מניות", "No country": "בלי מדינה",
+    "Gold and crypto": "זהב וקריפטו", "US dollar": "דולר אמריקאי", "Shekel": "שקל", "Euro": "אירו",
+    "Pound": "לירה שטרלינג", "Yen": "ין", "Swiss franc": "פרנק שווייצרי", "Canadian dollar": "דולר קנדי", "Taiwan dollar": "דולר טייוואני",
+    "Yuan": "יואן", "Won": "וון", "Rupee": "רופי", "Australian dollar": "דולר אוסטרלי", "Other currencies": "מטבעות אחרים",
+    "State Street factsheet": "דף הקרן של State Street",
+    "ChartRow and ETF Research Center, from QQQ's holdings": "ChartRow ו־ETF Research Center, לפי ההחזקות של QQQ",
+    "ETF Research Center, from SOXQ's holdings": "ETF Research Center, לפי ההחזקות של SOXQ",
+    "North America": "צפון אמריקה", "Asia-Pacific": "אסיה והפסיפיק", "Latin America": "אמריקה הלטינית", "Middle East and Africa": "המזרח התיכון ואפריקה",
+    "Australia": "אוסטרליה", "Austria": "אוסטריה", "Belgium": "בלגיה", "Brazil": "ברזיל", "Canada": "קנדה", "Chile": "צ׳ילה", "China": "סין",
+    "Colombia": "קולומביה", "Czechia": "צ׳כיה", "Denmark": "דנמרק", "Finland": "פינלנד", "France": "צרפת", "Germany": "גרמניה", "Greece": "יוון",
+    "Hong Kong": "הונג קונג", "Hungary": "הונגריה", "India": "הודו", "Indonesia": "אינדונזיה", "Ireland": "אירלנד", "Italy": "איטליה",
+    "Japan": "יפן", "Kuwait": "כווית", "Malaysia": "מלזיה", "Mexico": "מקסיקו", "Netherlands": "הולנד", "New Zealand": "ניו זילנד",
+    "Norway": "נורווגיה", "Peru": "פרו", "Philippines": "הפיליפינים", "Poland": "פולין", "Portugal": "פורטוגל", "Qatar": "קטאר",
+    "Saudi Arabia": "ערב הסעודית", "Singapore": "סינגפור", "South Africa": "דרום אפריקה", "South Korea": "דרום קוריאה", "Spain": "ספרד",
+    "Sweden": "שוודיה", "Switzerland": "שווייץ", "Taiwan": "טייוואן", "Thailand": "תאילנד", "Turkey": "טורקיה",
+    "United Arab Emirates": "איחוד האמירויות", "United Kingdom": "בריטניה", "United States": "ארה״ב",
+    "One US technology company": "חברת טכנולוגיה אמריקאית אחת", "One Taiwanese technology company": "חברת טכנולוגיה טייוואנית אחת",
+    "Israeli stocks": "מניות ישראליות", "Stocks, countries and sectors unknown": "מניות, מדינות וענפים לא ידועים",
+    "Israeli money market (Israeli deposits and short bonds)": "קרן כספית ישראלית (פיקדונות ואג״ח קצר בישראל)",
+    "Israeli bonds": "אג״ח ישראלי", "Bonds, country unknown": "אג״ח, מדינה לא ידועה",
+    "MSCI ACWI (world with emerging markets)": "MSCI ACWI (העולם כולל שווקים מתעוררים)",
+    "MSCI ACWI IMI (world, all company sizes)": "MSCI ACWI IMI (העולם, חברות בכל הגדלים)",
+    # Pension
+    "Pension and Hishtalmut": "פנסיה והשתלמות", "Pension and Keren Hishtalmut": "פנסיה וקרן השתלמות",
+    "Pension + Keren Hishtalmut": "פנסיה + קרן השתלמות", "Pension {pension} · Hishtalmut {hishtalmut}": "פנסיה {pension} · השתלמות {hishtalmut}",
+    "includes estimates": "כולל הערכות", "Expected at retirement: about {amount} a month.": "צפי בפרישה: בערך {amount} בחודש.",
+    "Funds": "קרנות", "Withdrawable": "נזילה", "Withdrawable tax-free from {date}, in {duration}": "נזילה בלי מס מ־{date}, בעוד {duration}",
+    "set the opening date": "הגדירו את תאריך הפתיחה", "{link} to see when it unlocks": "{link} כדי לראות מתי היא נזילה",
+    "Estimate": "הערכה", ", typed {date}": ", הוקלד ב־{date}", "Typed {date}": "הוקלד ב־{date}", "No balance yet": "אין עדיין יתרה",
+    "No pension or Keren Hishtalmut funds yet. {add} by its Gemel-Net or Pensia-Net number.":
+        "עדיין אין קרנות פנסיה או השתלמות. {add} לפי המספר שלה בגמל־נט או בפנסיה־נט.",
+    "Pension balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.":
+        "יתרת הפנסיה היום {balance}, הפקדות של {monthly} בחודש, {years} שנים עד הפרישה, מקדם המרה {factor}. בשקלים של היום, לפני מס. אפשר לשנות את זה ב{settings}.",
+    "Expected starts from {rate}% a year after inflation and moves toward your pension fund's own record. The record is {years} years long, so it counts for that much out of {full}: a few good or bad years say little about the long run. Cautious and Strong are 2 points below and above.":
+        "התרחיש הצפוי מתחיל מ־{rate}% בשנה אחרי אינפלציה, ומתקרב לביצועים של קרן הפנסיה שלכם. יש לה היסטוריה של {years} שנים, אז היא נספרת במשקל הזה מתוך {full}: כמה שנים טובות או רעות לא אומרות הרבה על הטווח הארוך. התרחישים המזהיר והחזק נמוכים וגבוהים ב־2 נקודות.",
+    "Your pension fund has no price history yet, so these are assumed rates, not based on its own track record.":
+        "לקרן הפנסיה עדיין אין היסטוריית מחירים, אז אלה שיעורים משוערים ולא לפי הביצועים שלה.",
+    "The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.":
+        "הגרף יופיע כשתהיה יתרת פנסיה או הפקדות חודשיות, ומספר השנים עד הפרישה יוגדר.",
+    "Scenario": "תרחיש", "Real return": "תשואה ריאלית", "Balance at retirement": "היתרה בפרישה", "Monthly pension": "קצבה חודשית",
+    "Cautious": "מזהיר", "Expected": "צפוי", "Strong": "חזק",
+    "Adding ₪500 a month adds about {amount} to the monthly pension in the expected scenario.":
+        "הוספה של 500 ₪ בחודש מוסיפה בערך {amount} לקצבה החודשית בתרחיש הצפוי.",
+    "At a 4% withdrawal rate (the Trinity Study's long-run benchmark) the Expected scenario supports about {amount}/month - {pct}% of your current {expenses}/month expenses.":
+        "במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי), התרחיש הצפוי מספיק לבערך {amount} בחודש, {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
+    "Try different assumptions - this never changes your saved Settings. Pension balance {pension}, long-term + IRA savings {savings}, today.":
+        "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
+    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings (₪):": "חיסכון חודשי לטווח ארוך ו־IRA (₪):",
+    "Monthly pension + Hishtalmut deposits (₪):": "הפקדות חודשיות לפנסיה והשתלמות (₪):", "Real annual return:": "תשואה שנתית ריאלית:",
+    "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
+    "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(annuity estimate, balance ÷ {factor})": "(הערכת קצבה, יתרה ÷ {factor})",
+    "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
+    # Year-end
+    "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",
+    "No activity recorded for {year} - nothing to summarize yet.": "לא נרשמה פעילות ב־{year}, אז עדיין אין מה לסכם.",
+    "Saved this year": "נחסך השנה", "Saved each month:": "נחסך בכל חודש:", "Savings rate": "שיעור החיסכון",
+    "Net income for {year} (₪, optional)": "הכנסה נטו ב־{year} (₪, לא חובה)", "Savings rate: {rate} of income.": "שיעור החיסכון: {rate} מההכנסה.",
+    "Set your net income above to see a savings rate.": "הזינו למעלה את ההכנסה נטו כדי לראות את שיעור החיסכון.",
+    "Start of {year}": "תחילת {year}", "End of {year}": "סוף {year}", "Before tax": "לפני מס", "(estimate)": "(הערכה)", "Change:": "שינוי:",
+    "After-tax figures apply today's overall effective tax rate to each date's savings - not a full historical reconstruction (that would need that date's own CPI/exchange rates and cost basis).":
+        "הסכומים אחרי מס מחילים את שיעור המס האפקטיבי של היום על החיסכון בכל תאריך. זה לא שחזור היסטורי מלא, שהיה דורש את המדד, שערי המטבע והעלות של אותו תאריך.",
+    "Returns in {year}": "תשואות ב־{year}", "Full breakdown on {page}.": "הפירוט המלא בעמוד {page}.",
+    "Exposure at year end": "החשיפה בסוף השנה",
+    "Today's tags and values (not reconstructed for {year} specifically - see {page}).": "הסיווגים והשווי של היום (לא משוחזרים ל־{year} עצמה; ראו {page}).",
+    "Today's state (no historical goal-progress log is kept).": "המצב של היום (לא נשמרת היסטוריה של התקדמות היעדים).",
+    "Decisions in {year}": "החלטות ב־{year}", "No approved months in {year}.": "אין חודשים מאושרים ב־{year}.",
+    "{month} - saved {amount}": "{month}: נחסכו {amount}", "Tax-filing checklist (Form 135)": "רשימה לדוח השנתי (טופס 135)",
+    "A reminder list, not tax advice.": "רשימת תזכורות, לא ייעוץ מס.",
+    "Self-deposits to pension (sections 45A/47)": "הפקדות עצמאיות לפנסיה (סעיפים 45א/47)",
+    "Donations (section 46) - keep the receipts": "תרומות (סעיף 46); לשמור את הקבלות", "Life insurance premiums": "פרמיות לביטוח חיים",
+    "Keren Hishtalmut deposits above the employer's": "הפקדות לקרן השתלמות מעבר לחלק המעסיק", "Children's credit points": "נקודות זיכוי לילדים",
+    "Academic degree credit points": "נקודות זיכוי לתואר אקדמי",
+    "Capital gains/losses to offset from foreign brokers (Form 867 from Israeli brokers)": "רווחים והפסדי הון לקיזוז מברוקרים בחו״ל (טופס 867 מברוקרים בישראל)",
+    "Download the annual reports from your pension and savings funds": "להוריד את הדוחות השנתיים מקרנות הפנסיה והחיסכון",
+    "Income: type an amount such as 250,000.": "הכנסה: הקלידו סכום כמו 250,000.",
+    # First-time setup
+    "Set up": "הגדרה ראשונית", "Step {n} of {total}": "שלב {n} מתוך {total}", "Ups and downs": "עליות וירידות", "Your split": "החלוקה שלכם",
+    "Let's set up your savings": "בואו נגדיר את החיסכון",
+    "Five short steps: your goals, how you feel about ups and downs, your split, your accounts and your funds.":
+        "חמישה שלבים קצרים: היעדים, היחס שלכם לעליות וירידות, החלוקה, החשבונות והקרנות.",
+    "You can skip any step and change every answer later. Setup never moves any money.":
+        "אפשר לדלג על כל שלב ולשנות כל תשובה אחר כך. ההגדרה אף פעם לא מזיזה כסף.",
+    "Continue setup": "להמשיך בהגדרה", "Start": "להתחיל", "Skip setup, I'll add things myself": "לדלג על ההגדרה ולהוסיף לבד",
+    "What are you saving for?": "בשביל מה אתם חוסכים?",
+    "Most people save for several things at once, so pick as many as you like. Amounts and years are optional.":
+        "רוב האנשים חוסכים לכמה דברים במקביל, אז אפשר לבחור כמה שרוצים. סכומים ושנים הם לא חובה.",
+    "For surprises. A few months of expenses, easy to reach.": "להפתעות. כמה חודשי הוצאות, בהישג יד.",
+    "Save for emergencies": "חיסכון לחירום", "Your monthly expenses (₪)": "ההוצאות החודשיות שלכם (₪)", "Not sure yet": "עוד לא בטוח",
+    "Short term": "טווח קצר", "Things you plan to pay for in the next few years.": "דברים שאתם מתכננים לשלם עליהם בשנים הקרובות.",
+    "Car": "רכב", "Vacation": "חופשה", "Wedding": "חתונה", "Home down payment": "הון עצמי לדירה", "Something else": "משהו אחר",
+    "Long term": "טווח ארוך", "Money you can leave alone for many years.": "כסף שאפשר לא לגעת בו הרבה שנים.",
+    "Children's education": "לימודים לילדים", "Financial independence": "עצמאות כלכלית",
+    "What is it for?": "בשביל מה?", "Amount (₪)": "סכום (₪)", "By year": "עד שנה",
+    "In a bad year, how big a drop could you sit through?": "בשנה רעה, איזו ירידה תוכלו לשאת בלי למכור?",
+    "Think of ₪100,000 in long-term savings. Your answer is shown next to your split. It doesn't choose a split for you. Leave it empty to skip.":
+        "חשבו על 100,000 ₪ בחיסכון לטווח ארוך. התשובה תוצג ליד החלוקה שלכם, אבל היא לא בוחרת חלוקה בשבילכם. אפשר להשאיר ריק ולדלג.",
+    "Up to {n}%": "עד {n}%", "₪100,000 becomes {amount}": "100,000 ₪ הופכים ל־{amount}",
+    "How do you want to split your long-term savings?": "איך לחלק את החיסכון לטווח ארוך?",
+    "Your own target for stocks, bonds and cash, adding up to 100%. Your emergency fund and short-term goals stay separate. Leave it empty to skip.":
+        "יעד משלכם למניות, אג״ח ומזומן, שמסתכם ב־100%. קרן החירום והיעדים לטווח קצר נשארים בנפרד. אפשר להשאיר ריק ולדלג.",
+    "Less {what}": "פחות {what}", "More {what}": "יותר {what}", "Adds up to 100%": "מסתכם ב־100%",
+    "In an example bad year, about {pct}% down": "בשנה רעה לדוגמה, ירידה של בערך {pct}%",
+    "You said you could sit through a drop of up to {n}%.": "אמרתם שתוכלו לשאת ירידה של עד {n}%.",
+    "The example has stocks down {stocks}%, bonds down {bonds}% and cash unchanged. It is not a forecast, and real years can be worse.":
+        "בדוגמה המניות יורדות ב־{stocks}%, האג״ח ב־{bonds}% והמזומן לא משתנה. זו לא תחזית, ושנים אמיתיות יכולות להיות גרועות יותר.",
+    "Which accounts do you have?": "אילו חשבונות יש לכם?",
+    "We never ask for a bank or broker password. Balances are optional; you can type them in your first monthly session.":
+        "אנחנו אף פעם לא מבקשים סיסמה לבנק או לבית השקעות. יתרות הן לא חובה, ואפשר להקליד אותן בפגישה החודשית הראשונה.",
+    "Bank savings": "חיסכון בבנק", "Deposits and savings accounts": "פיקדונות וחשבונות חיסכון", "Investment account": "חשבון השקעות",
+    "At a bank or a broker. You add its funds in the next step.": "בבנק או בבית השקעות. את הקרנות מוסיפים בשלב הבא.",
+    "Self-managed IRA": "IRA בניהול עצמי", "You choose the funds yourself. You add them in the next step.": "אתם בוחרים את הקרנות. מוסיפים אותן בשלב הבא.",
+    "Study fund, usually through work": "בדרך כלל דרך העבודה", "Your pension fund": "קרן הפנסיה שלכם",
+    "Balance today (₪)": "היתרה היום (₪)", "Later": "אחר כך", "Counts toward": "נספר לטובת",
+    "Add the funds you already hold": "הוסיפו את הקרנות שכבר יש לכם",
+    "Type each fund's TASE number or ticker and how many units you have. You can also do this later.":
+        "הקלידו את מספר הקרן בבורסה או את הטיקר, וכמה יחידות יש לכם. אפשר גם אחר כך.",
+    "Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.":
+        "היעד של כל קרן מתחיל מהחלק של הסוג שלה בחלוקה, שמתחלק שווה בין הקרנות מאותו סוג. אפשר לשנות יעדים אחר כך בעריכת הקרנות.",
+    "{n}% of your split": "{n}% מהחלוקה שלכם", "{n} units": "{n} יחידות", "target {n}%": "יעד {n}%",
+    "not found yet, so it's kept under this number": "עדיין לא נמצאה, אז היא נשמרת תחת המספר הזה", "Remove {name}": "הסרת {name}",
+    "Held in": "מוחזק ב", "Skip for now": "לדלג בינתיים", "Check your setup": "בדיקת ההגדרה",
+    "Nothing is saved to your accounts until you finish. You can change it all later.": "שום דבר לא נשמר עד הסיום. אפשר לשנות הכול אחר כך.",
+    "Finish setup": "סיום ההגדרה", "Short-term goals": "יעדים לטווח קצר", "Long-term goals": "יעדים לטווח ארוך",
+    "Drop you could sit through": "ירידה שתוכלו לשאת", "Long-term split": "חלוקה לטווח ארוך", "None picked": "לא נבחר כלום",
+    "Not now": "לא עכשיו", "Yes": "כן", "Skipped": "דולג", "None yet": "עדיין אין",
+    "Use whole percentages, such as 60.": "השתמשו באחוזים שלמים, כמו 60.",
+    "It needs to be 100%, or leave it empty to skip.": "צריך להגיע ל־100%, או להשאיר ריק ולדלג.",
+    "Choose what kind of fund it is and where it's held.": "בחרו את סוג הקרן ואיפה היא מוחזקת.",
+    "Type the fund's number or ticker.": "הקלידו את המספר או הטיקר של הקרן.",
+    "That's the most setup can take. Add the rest from Accounts.": "זה המקסימום להגדרה הראשונית. את השאר אפשר להוסיף בעמוד החשבונות.",
+    "If it's right, add it once more and we'll keep it.": "אם הוא נכון, הוסיפו אותו שוב והוא יישמר.",
+    # Sign-in
+    "Sign in": "כניסה", "Use the passkey on your phone or laptop.": "השתמשו במפתח הגישה בטלפון או במחשב.",
+    "Sign in with passkey": "כניסה עם מפתח גישה", "Create passkey": "יצירת מפתח גישה", "Create your passkey": "יצירת מפתח גישה",
+    "This links your device to the app. You will use Face ID, a fingerprint or your device PIN to sign in.":
+        "זה מקשר את המכשיר לאפליקציה. בכניסה תשתמשו ב־Face ID, בטביעת אצבע או בקוד של המכשיר.",
     # Mistakes on these forms
     "Type something to save.": "צריך להקליד משהו כדי לשמור.", "Name and a valid bucket are required.": "צריך שם וייעוד תקין.",
     "Units only apply to a fund with a market price (a ticker or TASE number).":
@@ -218,6 +485,14 @@ JS = {
     " · {price} a unit": " · {price} ליחידה",
     " · no daily price, so leave units empty": " · אין מחיר יומי, אז השאירו את היחידות ריקות",
     "Couldn't look it up right now. It will be looked up again when you save.": "אי אפשר לחפש כרגע. החיפוש יחזור בשמירה.",
+    "Something went wrong.": "משהו השתבש.", "Cancelled or timed out. Try again.": "בוטל או שהזמן עבר. נסו שוב.",
+    "Too many failed attempts. Try again in 15 minutes.": "יותר מדי ניסיונות שנכשלו. נסו שוב בעוד 15 דקות.",
+    "This invite code is invalid or has expired.": "קוד ההזמנה לא תקין או שפג תוקפו.",
+    "Registration expired. Open the invite link again.": "תוקף ההרשמה פג. פתחו שוב את קישור ההזמנה.",
+    "The passkey could not be verified. Open the invite link and try again.": "לא הצלחנו לאמת את מפתח הגישה. פתחו את קישור ההזמנה ונסו שוב.",
+    "Malformed sign-in response.": "תגובת הכניסה לא תקינה.", "Sign-in failed.": "הכניסה נכשלה.",
+    "Adds up to 100%": "מסתכם ב־100%", "{sum}% so far, {left}% left to place": "{sum}% עד עכשיו, נשארו {left}% לחלק",
+    "{sum}%, which is {over}% too much": "{sum}%, כלומר {over}% יותר מדי",
 }
 
 # Sentences the app builds in Python, with {name} for each part that changes. Each part is
@@ -280,6 +555,21 @@ PATTERNS = [
     ("Check the numbers for {name}: units and money are positive, target is 0 to 100.",
      "כדאי לבדוק את המספרים של {name}: יחידות וסכומים חיוביים, והיעד בין 0 ל־100."),
     ("Added {n}.", "נוספו {n}."),
+    ("In {duration}", "בעוד {duration}"),
+    ("{goal} ({amount} by {year})", "{goal} ({amount} עד {year})"), ("{goal} (by {year})", "{goal} (עד {year})"),
+    ("{goal} ({amount})", "{goal} ({amount})"),
+    ("{account} (nothing to save until you add its funds)", "{account} (אין מה לשמור עד שמוסיפים קרנות)"),
+    ("Yes, expenses of {amount} a month", "כן, הוצאות של {amount} בחודש"), ("Up to {n}%", "עד {n}%"), ("{n} added", "נוספו {n}"),
+    ("{part} {n}%", "{part} {n}%"),
+    ("The split adds up to {n}%.", "החלוקה מסתכמת ב־{n}%."),
+    ("We couldn't find {symbol}.", "לא מצאנו את {symbol}."),
+    ("{label}: please type an amount in shekels.", "{label}: הקלידו סכום בשקלים."),
+    ("Would owe about {amount} if withdrawn now; counted as tax-free since no early withdrawal is planned.",
+     "במשיכה עכשיו יהיה מס של בערך {amount}; נספר כפטור כי לא מתוכננת משיכה מוקדמת."),
+    ("{label}: type a whole number from {low} to {high}.", "{label}: הקלידו מספר שלם בין {low} ל־{high}."),
+    ("{label}: type a number from {low} to {high}.", "{label}: הקלידו מספר בין {low} ל־{high}."),
+    ("{label}: type an amount such as 12,000.", "{label}: הקלידו סכום כמו 12,000."),
+    ("{name} wasn't saved: check the target date, including the year.", "{name} לא נשמר: כדאי לבדוק את תאריך היעד, כולל השנה."),
     ("{name} has no daily price, so units can't value it.", "ל־{name} אין מחיר יומי, אז אי אפשר לתמחר אותה לפי יחידות."),
     ("Add it with Add a fund and type its balance instead.", "אפשר להוסיף אותה דרך הוספת קרן ולהקליד את היתרה."),
 ]
@@ -287,7 +577,7 @@ PATTERNS = [
 PATTERNS = [(re.compile(re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+?)", re.escape(e))), h)
             for e, h in sorted(PATTERNS, key=lambda p: -len(re.sub(r"\{\w+\}", "", p[0])))]
 
-TYPED = {"name", "fund", "names", "source"}
+TYPED = {"name", "fund", "names", "source", "symbol"}
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
@@ -339,11 +629,27 @@ def tr(text, lang: str) -> str:
             if "names" in parts:
                 parts["names"] = parts["names"].replace(" and ", " ו־")
             return hebrew.format(**parts)
+    if len(pieces := text.split(", ")) > 1 and all(len(p) < 60 for p in pieces):  # a short list, one item at a time
+        return ", ".join(tr(p, lang) for p in pieces)
     return _dates(text)
 
 
 def lang_of(user) -> str:
     return (user or {}).get("language") or "en"
+
+
+def page_lang(ctx) -> str:
+    """The signed-in person's language; before sign-in, the browser's own if it prefers Hebrew."""
+    if ctx.get("user"):
+        return lang_of(ctx["user"])
+    request = ctx.get("request")
+    wanted = (request.headers.get("accept-language", "") if request else "").lower()
+    return "he" if wanted.startswith(("he", "iw")) else "en"
+
+
+@pass_context
+def current_lang(ctx) -> str:
+    return page_lang(ctx)
 
 
 def t(message: str, lang: str, /, **values) -> str:
@@ -355,14 +661,14 @@ def t(message: str, lang: str, /, **values) -> str:
 def gettext(ctx, message: str, /, **values) -> str:
     """`{{ _("Signed in as {name}", name=user.name) }}` in a template: the signed-in person's language.
     The text and each value are escaped, except a value that is already markup, such as a link."""
-    lang = lang_of(ctx.get("user"))
+    lang = page_lang(ctx)
     message = Markup.escape(HE.get(message, message) if lang == "he" else message)
     return message.format(**values) if values else message
 
 
 @pass_context
 def tr_filter(ctx, text) -> str:
-    return tr(text, lang_of(ctx.get("user")))
+    return tr(text, page_lang(ctx))
 
 
 @pass_context

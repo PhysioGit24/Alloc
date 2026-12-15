@@ -1,108 +1,107 @@
 {% extends "base.html" %}
-{% block title %}{{ s.year }} year-end{% endblock %}
+{% block title %}{{ _('{year} year-end', year=s.year) }}{% endblock %}
 {% block content %}
-<h1>{{ s.year }} year-end summary</h1>
+<h1>{{ _('{year} year-end summary', year=s.year) }}</h1>
 <p class="muted">
-  <a href="/year/{{ s.year - 1 }}">&larr; {{ s.year - 1 }}</a> ·
-  <a href="/year/{{ s.year + 1 }}">{{ s.year + 1 }} &rarr;</a>
+  <a href="/year/{{ s.year - 1 }}">{{ _('← {year}', year=s.year - 1) }}</a> ·
+  <a href="/year/{{ s.year + 1 }}">{{ _('{year} →', year=s.year + 1) }}</a>
 </p>
 
 {% if not s.has_data %}
-<section class="card"><p class="muted">No activity recorded for {{ s.year }} - nothing to summarize yet.</p></section>
+<section class="card"><p class="muted">{{ _('No activity recorded for {year} - nothing to summarize yet.', year=s.year) }}</p></section>
 {% else %}
 
 <section class="card">
-  <h2>Saved this year</h2>
+  <h2>{{ _('Saved this year') }}</h2>
   <p class="amount">{{ s.alloc.total|money }}</p>
-  <ul class="plain">{% for b, amt in s.alloc.by_bucket.items() %}<li>{{ BUCKETS[b] }}: {{ amt|money }}</li>{% endfor %}</ul>
+  <ul class="plain">{% for b, amt in s.alloc.by_bucket.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
   {% set chart = year_bars(s.year, s.alloc.by_month) %}
   {% if chart %}
   <svg class="chart bars" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
-       aria-label="Saved each month:{% for b in chart.bars if b.value %} {{ b.label }} {{ b.value|money }}{{ ',' if not loop.last }}{% endfor %}">
-    {% for b in chart.bars %}<g><title>{{ b.label }}: {{ b.value|money }}</title>
+       aria-label="{{ _('Saved each month:') }}{% for b in chart.bars if b.value %} {{ b.label|tr }} {{ b.value|money }}{{ ',' if not loop.last }}{% endfor %}">
+    {% for b in chart.bars %}<g><title>{{ b.label|tr }}: {{ b.value|money }}</title>
       <rect class="bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"></rect>
-      <text class="label middle" x="{{ b.center }}" y="{{ chart.height - 8 }}">{{ b.letter }}</text></g>{% endfor %}
+      <text class="label middle" x="{{ b.center }}" y="{{ chart.height - 8 }}">{{ loop.index if user.language == 'he' else b.letter }}</text></g>{% endfor %}
     <line x1="0" y1="{{ chart.baseline }}" x2="{{ chart.width }}" y2="{{ chart.baseline }}" class="axis"></line>
     <text class="label strong {{ chart.best.anchor }}" x="{{ chart.best.at }}" y="{{ chart.best.y - 8 }}">{{ chart.best.text }}</text>
   </svg>
   {% endif %}
   <details class="sub">
-    <summary>Savings rate</summary>
+    <summary>{{ _('Savings rate') }}</summary>
     <form method="post" action="/year/{{ s.year }}/income" class="stack">
-      <label>Net income for {{ s.year }} (₪, optional) <input name="income" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(s.income / 100) if s.income else '' }}"></label>
-      <button class="primary">Save</button>
+      <label>{{ _('Net income for {year} (₪, optional)', year=s.year) }} <input name="income" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(s.income / 100) if s.income else '' }}"></label>
+      <button class="primary">{{ _('Save') }}</button>
     </form>
-    {% if s.savings_rate is not none %}<p>Savings rate: <strong>{{ s.savings_rate|round(1) }}%</strong> of income.</p>
-    {% else %}<p class="muted">Set your net income above to see a savings rate.</p>{% endif %}
+    {% if s.savings_rate is not none %}{% set rate %}<strong>{{ s.savings_rate|round(1) }}%</strong>{% endset %}<p>{{ _('Savings rate: {rate} of income.', rate=rate) }}</p>
+    {% else %}<p class="muted">{{ _('Set your net income above to see a savings rate.') }}</p>{% endif %}
   </details>
 </section>
 
 <section class="card">
-  <h2>Net worth</h2>
+  <h2>{{ _('Net worth') }}</h2>
   <table>
-    <thead><tr><th></th><th class="num">Start of {{ s.year }}</th><th class="num">End of {{ s.year }}</th></tr></thead>
+    <thead><tr><th></th><th class="num">{{ _('Start of {year}', year=s.year) }}</th><th class="num">{{ _('End of {year}', year=s.year) }}</th></tr></thead>
     <tbody>
-      <tr><td>Before tax</td><td class="num">{{ s.nw_start.net|money }}</td><td class="num">{{ s.nw_end.net|money }}</td></tr>
-      <tr><td>After tax, without pension <span class="muted">(estimate)</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
+      <tr><td>{{ _('Before tax') }}</td><td class="num">{{ s.nw_start.net|money }}</td><td class="num">{{ s.nw_end.net|money }}</td></tr>
+      <tr><td>{{ _('After tax, without pension') }} <span class="muted">{{ _('(estimate)') }}</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
     </tbody>
   </table>
-  <p>Change: <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ s.nw_change|money(sign=True) }}</strong></p>
-  <p class="muted">After-tax figures apply today's overall effective tax rate to each date's savings - not a full
-    historical reconstruction (that would need that date's own CPI/exchange rates and cost basis).</p>
+  <p>{{ _('Change:') }} <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ s.nw_change|money(sign=True) }}</strong></p>
+  <p class="muted">{{ _("After-tax figures apply today's overall effective tax rate to each date's savings - not a full historical reconstruction (that would need that date's own CPI/exchange rates and cost basis).") }}</p>
 </section>
 
 <section class="card">
-  <h2>Returns in {{ s.year }}</h2>
+  <h2>{{ _('Returns in {year}', year=s.year) }}</h2>
   <table>
-    <thead><tr><th>Portfolio</th><th class="num">Us</th><th class="num">S&amp;P 500</th></tr></thead>
+    <thead><tr><th>{{ _('Portfolio') }}</th><th class="num">{{ _('Us') }}</th><th class="num">S&amp;P 500</th></tr></thead>
     <tbody>
     {% for key, label in GROUPS.items() %}
     {% set p = s.portfolio_returns[key] %}
-    <tr><td>{{ label }}</td>
+    <tr><td>{{ _(label) }}</td>
       <td class="num">{{ (p.ours * 100)|pct if p and p.ours is not none else '—' }}</td>
       <td class="num">{{ (p.benchmark * 100)|pct if p and p.benchmark is not none else '—' }}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="muted">Full breakdown on <a href="/returns">Returns</a>.</p>
+  {% set returns_link %}<a href="/returns">{{ _('Returns') }}</a>{% endset %}<p class="muted">{{ _('Full breakdown on {page}.', page=returns_link) }}</p>
 </section>
 
 <section class="card">
-  <h2>Exposure at year end</h2>
-  <p class="muted">Today's tags and values (not reconstructed for {{ s.year }} specifically - see <a href="/exposure">Exposure</a>).</p>
-  <ul class="plain">{% for k, v in s.exposure_market.items() %}<li>{{ k }}: {{ v|money }}</li>{% endfor %}</ul>
+  <h2>{{ _('Exposure at year end') }}</h2>
+  {% set exposure_link %}<a href="/exposure">{{ _('Exposure') }}</a>{% endset %}<p class="muted">{{ _("Today's tags and values (not reconstructed for {year} specifically - see {page}).", year=s.year, page=exposure_link) }}</p>
+  <ul class="plain">{% for k, v in s.exposure_market.items() %}<li>{{ k|tr }}: {{ v|money }}</li>{% endfor %}</ul>
 </section>
 
 <section class="card">
-  <h2>Goals</h2>
-  <p class="muted">Today's state (no historical goal-progress log is kept).</p>
-  <ul class="plain">{% for p in s.goals %}<li>{{ p.goal.name }}: {{ p.percent }}% <span class="status {{ p.status }}">{{ p.status|replace("_", " ") }}</span></li>{% endfor %}</ul>
+  <h2>{{ _('Goals') }}</h2>
+  <p class="muted">{{ _("Today's state (no historical goal-progress log is kept).") }}</p>
+  <ul class="plain">{% for p in s.goals %}<li><bdi>{{ p.goal.name }}</bdi>: {{ p.percent }}% <span class="status {{ p.status }}">{{ _({'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'}.get(p.status, p.status)) }}</span></li>{% endfor %}</ul>
 </section>
 
 <section class="card">
-  <h2>Decisions in {{ s.year }}</h2>
-  {% if not s.decisions %}<p class="muted">No approved months in {{ s.year }}.</p>{% endif %}
+  <h2>{{ _('Decisions in {year}', year=s.year) }}</h2>
+  {% if not s.decisions %}<p class="muted">{{ _('No approved months in {year}.', year=s.year) }}</p>{% endif %}
   {% for e in s.decisions %}
   <details class="sub">
-    <summary>{{ e.session.month }} - saved {{ e.session.savings_amount|money }}</summary>
-    <ul class="plain">{% for b, amt in e.allocations.items() %}<li>{{ BUCKETS[b] }}: {{ amt|money }}</li>{% endfor %}</ul>
-    {% if e.session.notes %}<p><strong>Notes:</strong> {{ e.session.notes }}</p>{% endif %}
+    <summary>{{ _('{month} - saved {amount}', month=e.session.month|month_label, amount=e.session.savings_amount|money) }}</summary>
+    <ul class="plain">{% for b, amt in e.allocations.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
+    {% if e.session.notes %}<p><strong>{{ _('Notes:') }}</strong> {{ e.session.notes }}</p>{% endif %}
   </details>
   {% endfor %}
 </section>
 {% endif %}
 
 <section class="card">
-  <h2>Tax-filing checklist (Form 135)</h2>
-  <p class="muted">A reminder list, not tax advice.</p>
+  <h2>{{ _('Tax-filing checklist (Form 135)') }}</h2>
+  <p class="muted">{{ _('A reminder list, not tax advice.') }}</p>
   <form method="post" action="/year/{{ s.year }}/checklist" class="stack">
     <ul class="checklist">
     {% for key, label in CHECKLIST_ITEMS %}
-    <li><label class="inline">{{ label }} <input type="checkbox" name="item_{{ key }}" value="1" {% if key in s.checklist %}checked{% endif %}></label></li>
+    <li><label class="inline">{{ _(label) }} <input type="checkbox" name="item_{{ key }}" value="1" {% if key in s.checklist %}checked{% endif %}></label></li>
     {% endfor %}
     </ul>
-    <button class="primary">Save</button>
+    <button class="primary">{{ _('Save') }}</button>
   </form>
 </section>
 {% endblock %}

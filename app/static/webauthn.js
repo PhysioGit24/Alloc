@@ -1,4 +1,7 @@
 // Minimal WebAuthn helpers (no external libraries, so the strict CSP can stay 'self' only).
+// A Hebrew page carries its words as JSON (base.html); anything missing stays English.
+const words = JSON.parse((document.getElementById('words') || {}).textContent || '{}');
+const t = (text, values) => (words[text] || text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? values[k] : m));
 const b64urlToBuf = (s) => {
   s = s.replace(/-/g, '+').replace(/_/g, '/');
   while (s.length % 4) s += '=';
@@ -15,9 +18,9 @@ async function postJSON(url, body) {
     credentials: 'same-origin',
   });
   if (!res.ok) {
-    let detail = 'Something went wrong.';
+    let detail = t('Something went wrong.');
     try { detail = (await res.json()).detail || detail; } catch (e) {}
-    throw new Error(detail);
+    throw new Error(t(detail));
   }
   return res.json();
 }
@@ -45,5 +48,5 @@ function credentialToJSON(cred) {
 
 function showError(err) {
   const el = document.getElementById('msg');
-  if (el) el.textContent = err.name === 'NotAllowedError' ? 'Cancelled or timed out. Try again.' : err.message;
+  if (el) el.textContent = err.name === 'NotAllowedError' ? t('Cancelled or timed out. Try again.') : err.message;
 }

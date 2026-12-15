@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Hebrew, step 4b: every page
+
+- Settings, calculator, goals, returns, net worth, tracks, exposure (with every country, sector and currency), pension, year-end, both logs, setup and sign-in are in Hebrew
+- Settings starts with two one-tap language buttons, English and עברית
+- Before sign-in, the sign-in and passkey pages follow the browser's language
+
 ### Hebrew, step 4a: the fund pages
 
 - Edit funds, a fund's own page, the broker view, add a fund and add several are in Hebrew, including what the number lookup says while you type

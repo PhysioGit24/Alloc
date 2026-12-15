@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Investment tracks{% endblock %}
+{% block title %}{{ _('Investment tracks') }}{% endblock %}
 {% block content %}
-<h1>Investment tracks</h1>
-<p class="muted">Every account side by side. A Hishtalmut S&amp;P 500 track and an S&amp;P 500 ETF can differ in fees, currency hedging, cash held and tax, so each uses its own published returns.</p>
+<h1>{{ _('Investment tracks') }}</h1>
+<p class="muted">{{ _('Every account side by side. A Hishtalmut S&P 500 track and an S&P 500 ETF can differ in fees, currency hedging, cash held and tax, so each uses its own published returns.') }}</p>
 <section class="card scroll">
 <table class="tracks">
-  <thead><tr><th>Account</th><th class="num">Value</th><th class="num">Share</th><th class="num">Last month</th><th class="num">12 months</th></tr></thead>
+  <thead><tr><th>{{ _('Account') }}</th><th class="num">{{ _('Value') }}</th><th class="num">{{ _('Share') }}</th><th class="num">{{ _('Last month') }}</th><th class="num">{{ _('12 months') }}</th></tr></thead>
   <tbody>
   {% for a in accounts %}
     {% set v = values.get(a.id) %}{% set r = returns.get(a.id) %}
     <tr>
-      <td><bdi>{{ a.name }}</bdi><br><span class="muted">{{ a.track or '—' }}{% if a.symbol %} · {{ a.symbol }}{% endif %}{% if a.currency and a.currency != 'ILS' %} · {{ a.currency }}{% endif %}</span></td>
-      <td class="num">{{ (v[0] if v else none)|money }}{% if v and v[1] %}<br><span class="muted">estimate</span>{% endif %}</td>
+      <td><bdi>{{ a.name }}</bdi><br><span class="muted"><bdi>{{ a.track or '—' }}</bdi>{% if a.symbol %} · <bdi>{{ a.symbol }}</bdi>{% endif %}{% if a.currency and a.currency != 'ILS' %} · {{ a.currency }}{% endif %}</span></td>
+      <td class="num">{{ (v[0] if v else none)|money }}{% if v and v[1] %}<br><span class="muted">{{ _('estimate') }}</span>{% endif %}</td>
       <td class="num">{{ ((v[0] / total * 100)|round(1) ~ '%') if v else '—' }}</td>
       <td class="num">{{ ((r.last)|pct) if r else '—' }}</td>
       <td class="num">{{ ((r.twelve)|pct) if r and r.twelve is not none else '—' }}</td>
@@ -21,10 +21,10 @@
 </table>
 </section>
 <section class="card">
-  <h2>Data sources</h2>
-  {% if not status %}<p class="muted">The daily job has not run yet.</p>{% endif %}
+  <h2>{{ _('Data sources') }}</h2>
+  {% if not status %}<p class="muted">{{ _('The daily job has not run yet.') }}</p>{% endif %}
   <ul class="plain">{% for s in status %}
-    <li>{{ s.source }}: {% if s.last_error %}<span class="status behind">failing</span> <span class="muted">{{ s.last_error }}</span>{% else %}<span class="status on_track">OK</span>{% endif %} <span class="muted">last success {{ (s.last_ok or 'never')[:16]|replace('T', ' ') }}</span></li>
+    <li><bdi>{{ s.source }}</bdi>: {% if s.last_error %}<span class="status behind">{{ _('failing') }}</span> <span class="muted"><bdi>{{ s.last_error }}</bdi></span>{% else %}<span class="status on_track">{{ _('OK') }}</span>{% endif %} <span class="muted">{{ _('last success {when}', when=(s.last_ok[:16]|replace('T', ' ')) if s.last_ok else _('never')) }}</span></li>
   {% endfor %}</ul>
 </section>
 {% endblock %}
