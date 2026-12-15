@@ -1,11 +1,11 @@
 {# One line chart from charts.band_chart(). Set `chart`, `chart_class` and `chart_title`. #}
 {% if chart %}
-<figure class="chart-box" data-points='{{ chart.points|tojson }}'>
+<figure class="chart-box" data-points='{{ chart.points|tr_points|tojson }}'>
   {% if chart.series|length == 2 %}
-  <ul class="chart-legend">{% for s in chart.series %}<li><span class="key c{{ s.color }}"></span>{{ s.name }}</li>{% endfor %}</ul>
+  <ul class="chart-legend">{% for s in chart.series %}<li><span class="key c{{ s.color }}"></span>{{ s.name|tr }}</li>{% endfor %}</ul>
   {% endif %}
   <svg class="chart {{ chart_class }}" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
-       aria-label="{{ chart_title }}. {{ chart.points[0].label }}: {% for v in chart.points[0]['values'] %}{{ v.name }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}. {{ chart.points[-1].label }}: {% for v in chart.points[-1]['values'] %}{{ v.name }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}.">
+       aria-label="{{ chart_title }}. {{ chart.points[0].label|tr }}: {% for v in chart.points[0]['values'] %}{{ v.name|tr }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}. {{ chart.points[-1].label|tr }}: {% for v in chart.points[-1]['values'] %}{{ v.name|tr }} {{ v.text }}{{ ', ' if not loop.last }}{% endfor %}.">
     {% for t in chart.y_ticks %}
     <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.width }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
     {% endfor %}
@@ -19,12 +19,12 @@
     </g>
     {% endfor %}
     {% for t in chart.y_ticks %}<text class="label end amount" x="{{ chart.left - 12 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
-    {% for t in chart.x_ticks %}<text class="label {{ t.anchor }}" x="{{ t.x }}" y="{{ chart.height - 8 }}">{{ t.label }}</text>{% endfor %}
+    {% for t in chart.x_ticks %}<text class="label {{ t.anchor }}" x="{{ t.x }}" y="{{ chart.height - 8 }}">{{ t.label|tr }}</text>{% endfor %}
     <line class="cursor" y1="{{ chart.top }}" y2="{{ chart.baseline }}" x1="0" x2="0"></line>
   </svg>
   <figcaption class="chart-readout">
-    {%- if chart.band %}Line: expected. Shaded: cautious to strong.
-    {%- elif chart.has_gap %}Dashed: no balances or prices were recorded then.
+    {%- if chart.band %}{{ _('Line: expected. Shaded: cautious to strong.') }}
+    {%- elif chart.has_gap %}{{ _('Dashed: no balances or prices were recorded then.') }}
     {%- endif %}</figcaption>
 </figure>
 {% endif %}

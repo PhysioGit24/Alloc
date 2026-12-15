@@ -2,6 +2,8 @@
 import pathlib
 import re
 
+import pytest
+
 from app import i18n
 
 TEMPLATES = pathlib.Path(__file__).parent.parent / "app" / "templates"
@@ -34,3 +36,79 @@ def test_each_person_picks_a_language_and_the_page_turns_right_to_left(client):
     assert '<html lang="he" dir="rtl">' in page and ">הגדרות</h1>" in page and "סקירה" in page
     assert '<option value="he" lang="he" selected>' in page
     assert client.post("/settings/language", data={"language": "xx"}).status_code == 400
+
+
+def _english_left(html: str, allowed: set[str]) -> list[str]:
+    """Latin words a Hebrew reader would still see: page text, button labels and placeholders,
+    without fund names, tickers and the people's names."""
+    html = re.sub(r"<(script|style|svg)\b.*?</\1>", " ", html, flags=re.S | re.I)
+    seen = " ".join(re.findall(r'(?:placeholder|aria-label|title)="([^"]*)"', html))
+    text = re.sub(r"<[^>]+>", " ", html) + " " + seen + " " + re.search(r"<title>(.*?)</title>", html, re.S)[1]
+    for name in sorted(allowed, key=len, reverse=True):
+        text = text.replace(name, " ")
+    return sorted(set(re.findall(r"[A-Za-z][A-Za-z'’-]+", text)))
+
+
+def test_the_monthly_pages_have_no_english_left_in_hebrew(client):
+    from scripts import seed_demo
+    from app import logic
+    client.db.execute("DELETE FROM users")
+    client.db.commit()
+    seed_demo.seed(client.db)
+    month = logic.current_month()
+    client.post(f"/session/{month}/plan", data={"savings_amount": "10,000", "alloc_long_term": "", "next": "buy"})
+    client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"
+    allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
+                                                 "UNION SELECT name FROM goals UNION SELECT name FROM users "
+                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English"}
+    pages = ["/", "/?view=goals", "/?view=exposure", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
+             "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
+            [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")]
+    client.post(f"/session/{month}/approve")
+    client.switch("Partner")
+    client.post(f"/session/{month}/approve")
+    pages.append(f"/session/{month}")
+    left = {}
+    for path in pages:
+        page = client.get(path)
+        assert page.status_code == 200, path
+        body = page.text
+        if path.startswith("/settings"):  # only the language form is translated so far
+            body = "<title>x</title>" + body.split("<main", 1)[1].split(">", 1)[1].split("</form>")[0]
+        if words := _english_left(body, allowed):
+            left[path] = words
+    assert not left, "\n".join(f"{p}: {' '.join(w)}" for p, w in left.items())
+
+
+@pytest.mark.parametrize("english", [
+    "Yahoo VOO hasn't updated since 3 Dec 2026, so estimates use the last good data.",
+    "No price found for X. Check its number or ticker.",
+    "X's latest price is from 1 Nov 2026, so its value may be out of date.",
+    "X has no balance yet.", "X was last updated on 1 Oct 2026.", "November's session isn't approved yet.",
+    "X moved ⁦+5.2%⁩ since 14 Dec 2026 (estimate).", "US tech is 80% of your money, above your 70% setting.",
+    "3 balances need updating: X, Y and Z.", "Buy 4 units of X", "Sell 2.5 units of X", "Buy X", "Invest in Long-term savings",
+    "Move to Emergency fund", "Left as cash from Long-term portfolio",
+    "The emergency fund covers 1.5 months, below your 3-month minimum. ⁦₪22,500⁩ would bring it to 3 months.",
+    "Brings the emergency fund toward 3 months of living expenses.", "Keeps on schedule: X, Y.",
+    "20.0% → 19.7% (target 20%)", "The targets add up to 90%, not 100%. Shares are compared against them as they are.",
+    "No unit price yet for X, so those show an amount instead of units.",
+    "Left out, because no price was ever found for X. Check the number or ticker.",
+    "At this rate, reached in 2 years, 3 months", "100% of ⁦₪60,000⁩ target · updated 14 Dec 2026",
+    "2 funds are outside the ±10% band.", "Not taxed; rebalancing by selling is allowed. 3 funds.",
+    "the split adds up to ⁦₪5⁩, but this month's savings are ⁦₪6⁩",
+])
+def test_sentences_the_app_builds_come_out_in_hebrew(english):
+    hebrew = i18n.tr(english, "he")
+    assert not re.search(r"[A-Za-z]{2,}", hebrew.replace("VOO", "").replace("Yahoo", "").replace("US", "")), hebrew
+
+
+def test_dates_and_durations_in_hebrew():
+    assert i18n.tr("14 Dec 2026", "he") == "14 בדצמבר 2026" and i18n.tr("October 2026", "he") == "אוקטובר 2026"
+    assert i18n.tr("1 month", "he") == "חודש" and i18n.tr("2 years, 3 months", "he") == "שנתיים ו־3 חודשים"
+
+
+def test_names_people_typed_are_never_translated():
+    assert i18n.tr("Bonds has no balance yet.", "he") == "עדיין אין יתרה עבור Bonds."
+    assert i18n.tr("Buy 3 units of Buy Apple", "he") == "קנייה של 3 יחידות של Buy Apple"
+    assert i18n.tr("May holiday", "he") == "May holiday" and i18n.tr("May 2027", "he") == "מאי 2027"
+    assert i18n.tr("0 months", "he") == "0 months"  # never shown, but never blank either

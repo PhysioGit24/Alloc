@@ -63,6 +63,9 @@ class NotSignedIn(Exception):
 _RULE = 'pattern="[\\s\\u2066]*₪?\\s*(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d{%s})?[\\s\\u2069]*" title="%s"'
 MONEY_RULE = Markup(_RULE % ("1,2", "An amount such as 1,250 or 12.50"))
 NUMBER_RULE = Markup(_RULE % ("1,", "A number such as 12 or 12.5"))
+# The same checks, with their message in Hebrew; render() hands a Hebrew page these instead.
+HE_RULES = {"MONEY_RULE": Markup(_RULE % ("1,2", i18n.HE["An amount such as 1,250 or 12.50"])),
+            "NUMBER_RULE": Markup(_RULE % ("1,", i18n.HE["A number such as 12 or 12.5"]))}
 
 
 def _clamp(value: float, lo: float, hi: float) -> float:
@@ -130,9 +133,12 @@ def create_app() -> FastAPI:
     templates.env.filters["units"] = logic.fmt_units
     templates.env.filters["money_input"] = logic.fmt_money_input
     templates.env.filters["unit_price"] = logic.fmt_unit_price
-    templates.env.filters["months"] = logic.fmt_months
-    templates.env.filters["month_label"] = logic.fmt_month_label
-    templates.env.filters["date_label"] = logic.fmt_date_label
+    templates.env.filters["months"] = i18n.translated(logic.fmt_months)
+    templates.env.filters["month_label"] = i18n.translated(logic.fmt_month_label)
+    templates.env.filters["date_label"] = i18n.translated(logic.fmt_date_label)
+    templates.env.filters["tr"] = i18n.tr_filter
+    templates.env.filters["and_list"] = i18n.and_list
+    templates.env.filters["tr_points"] = i18n.tr_points
     templates.env.globals["BUCKETS"] = BUCKETS
     templates.env.globals["MONEY_RULE"] = MONEY_RULE
     templates.env.globals["NUMBER_RULE"] = NUMBER_RULE
@@ -240,7 +246,8 @@ def create_app() -> FastAPI:
     app.state.current_user = current_user
 
     def render(request, name, user, **ctx):
-        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **ctx})
+        rules = HE_RULES if i18n.lang_of(user) == "he" else {}
+        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **rules, **ctx})
 
     app.include_router(auth.router)
 
