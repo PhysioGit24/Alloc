@@ -586,7 +586,7 @@ svg.treemap { display: block; width: 100%; height: auto; font-size: 12px; }
 .treemap rect.up1 { fill: var(--up-1); } .treemap rect.up2 { fill: var(--up-2); } .treemap rect.up3 { fill: var(--up-3); }
 .treemap rect.down1 { fill: var(--down-1); } .treemap rect.down2 { fill: var(--down-2); } .treemap rect.down3 { fill: var(--down-3); }
 .treemap text { fill: var(--tile); pointer-events: none; }
-.treemap text.name { font-size: 13px; font-weight: 600; }
+.treemap text.name { font-size: 13px; font-weight: 600; } .treemap text.name.small { font-size: 12px; }
 .treemap a:focus-visible { outline: none; } .treemap a:focus-visible rect { stroke: var(--focus-ring); stroke-width: 2; }
 [dir="rtl"] svg.treemap { direction: ltr; }
 

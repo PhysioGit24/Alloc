@@ -177,6 +177,31 @@ def profile_key(acc) -> str | None:
     return MARKET_PROFILES.get(acc["exposure_market"])
 
 
+# What a fund invests in, in a word or two, for today's map on the overview.
+SHORT = {
+    "sp500": "S&P 500", "nasdaq100": "Nasdaq 100", "sp400": "S&P 400", "sp400_value": "S&P 400 Value",
+    "semis": "Semiconductors", "world": "MSCI World", "acwi": "ACWI", "acwi_imi": "ACWI IMI", "europe": "Europe",
+    "emerging": "Emerging markets", "israel_stocks": "Israeli stocks", "il_cash": "Money market", "cash": "Cash",
+    "il_bonds": "Israeli bonds", "bonds": "Bonds", "gold": "Gold", "crypto": "Crypto",
+}
+
+
+def short_label(acc) -> tuple[str, str]:
+    """(label, manager) for today's map: ("S&P 500", ""), ("Nasdaq 100 ×3", ""), or a money market
+    fund with the first word of its name, its manager: ("Money market", "קסם"). Single
+    companies and unknown funds show their ticker, or their name when the symbol is a number."""
+    key = profile_key(acc)
+    name, symbol = (acc["name"] or "").strip(), (acc["symbol"] or "").strip()
+    if key not in SHORT:
+        return (symbol if symbol and not symbol.isdigit() else name), ""
+    label = "Bitcoin" if key == "crypto" and "bitcoin" in name.lower() else SHORT[key]
+    if n := leverage(acc):
+        label += f" ×{n}"
+    first = name.split()[0] if name.split() else ""
+    manager = first if key == "il_cash" and first.lower() not in ("money", "כספית", "קרן") else ""
+    return label, manager
+
+
 def leverage(acc) -> int | None:
     return next((LEVERAGE[t] for t in ((acc["symbol"] or "").upper(), (acc["name"] or "").upper()) if t in LEVERAGE), None)
 

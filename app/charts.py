@@ -246,3 +246,22 @@ def sparkline(prices: list[float], width: int = 56, height: int = 14) -> str | N
     span = (hi - lo) or 1
     return " ".join(f"{i * width / (len(prices) - 1):.1f},{height - 1 - (p - lo) / span * (height - 2):.1f}"
                     for i, p in enumerate(prices))
+
+
+def tile_label(text: str, w: float, h: float) -> tuple[int, list[str]] | None:
+    """The font size and lines (wrapped at spaces) that fit a w×h tile, or None: a word is
+    never cut short. Width is estimated at 0.55 em a character, enough for Latin and Hebrew."""
+    for size in (13, 12):
+        per_line = int((w - 10) / (size * 0.55))
+        lines: list[str] = []
+        for word in text.split():
+            if len(word) > per_line:
+                lines = []
+                break
+            if lines and len(lines[-1]) + 1 + len(word) <= per_line:
+                lines[-1] += " " + word
+            else:
+                lines.append(word)
+        if lines and len(lines) * (size + 3) + 9 <= h:
+            return size, lines
+    return None
