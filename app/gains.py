@@ -54,7 +54,7 @@ def unit_price_on(conn, acc, day: str) -> float | None:
         return None
     try:
         currency, price = sources.fetch_price_on(acc["price_source"], acc["symbol"], day)
-        currency, price = estimates.in_major_units((currency or acc["currency"] or "ILS").upper(), price)
+        currency, price = estimates.in_major_units(currency or acc["currency"] or "ILS", price)
         return price * (1.0 if currency == "ILS" else sources.fetch_fx_on(currency, day)) * 100
     except (sources.SourceError, ValueError):
         return _price_around(conn, acc, day)
@@ -62,7 +62,7 @@ def unit_price_on(conn, acc, day: str) -> float | None:
 
 def rate_on(conn, acc, day: str) -> float | None:
     """Shekels per unit of the fund's currency that day, for the tax on a foreign fund."""
-    currency = (acc["currency"] or "ILS").upper()
+    currency = estimates.in_major_units(acc["currency"] or "ILS", 0)[0]
     if currency == "ILS":
         return None
     try:
@@ -207,6 +207,6 @@ def _price_around(conn, acc, day: str) -> float | None:
         return None
     # The last close by then; only without one, the first after it.
     row = max((r for r in rows if r["date"] <= day), key=lambda r: r["date"], default=None) or min(rows, key=lambda r: r["date"])
-    currency, value = estimates.in_major_units((row["currency"] or acc["currency"] or "ILS").upper(), row["value"])
+    currency, value = estimates.in_major_units(row["currency"] or acc["currency"] or "ILS", row["value"])
     rate = estimates.fx_rate(conn, currency, row["date"])
     return value * rate * 100 if rate else None

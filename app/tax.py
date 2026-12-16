@@ -103,7 +103,7 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
         return out
 
     # foreign_fx
-    currency = (account["currency"] or "USD").upper()
+    currency = estimates.in_major_units(account["currency"] or "USD", 0)[0]
     rate_now = estimates.fx_rate(conn, currency, today)
     rate_then = (account["tracked_fx"] if from_date else None) or estimates.fx_rate(conn, currency, invested_date)
     if rate_now is None or rate_then is None:
