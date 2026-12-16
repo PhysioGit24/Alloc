@@ -1184,7 +1184,7 @@ def create_app() -> FastAPI:
             raise HTTPException(400, "Unknown tax method.")
         if exposure_market and exposure_market not in exposure.EXPOSURE_MARKETS:
             raise HTTPException(400, "Unknown exposure market.")
-        if exposure_currency and exposure_currency not in ("USD", "ILS", "EUR", "other"):
+        if exposure_currency and exposure_currency not in ("USD", "ILS", "EUR", "GBP", "other"):
             raise HTTPException(400, "Unknown exposure currency.")
         if exposure_index and exposure_index not in makeup.PROFILES:
             raise HTTPException(400, "Unknown index.")
@@ -1203,7 +1203,7 @@ def create_app() -> FastAPI:
         except ValueError:
             raise HTTPException(400, "Check the opening date: it can't be in the future.")
         fields = (name.strip(), bucket, institution.strip(), owner.strip(), track.strip(),
-                  price_source, symbol.strip().upper(), (currency.strip() or "ILS").upper(), opened,
+                  price_source, symbol.strip().upper(), estimates.in_major_units(currency.strip() or "ILS", 0)[0], opened,
                   portfolio, target, price, shares_val, invested_val, tax_method, invested_date_val, invested_fx_val,
                   exposure_market, exposure_currency)
         with transaction(conn):

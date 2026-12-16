@@ -26,10 +26,14 @@ def gain_loss(current_value: int | None, invested: int | None) -> dict | None:
     return {"gain": gain, "pct": gain / invested * 100}
 
 
+_MINOR = {"GBp": "GBP", "GBX": "GBP", "ILA": "ILS", "ILa": "ILS", "USc": "USD", "EUc": "EUR"}
+
+
 def in_major_units(currency: str, value: float) -> tuple[str, float]:
-    """Agorot and pence quotes as shekels and pounds; anything else unchanged."""
-    major = {"ILA": "ILS", "GBX": "GBP"}.get(currency)
-    return (major, value / 100) if major else (currency, value)
+    """Pence, agorot and cents quotes as full currency (case matters: GBp is pence, GBP is pounds);
+    anything else comes back upper-cased and unchanged."""
+    major = _MINOR.get(currency)
+    return (major, value / 100) if major else (currency.upper(), value)
 
 
 def compound(rows) -> float:
@@ -38,7 +42,8 @@ def compound(rows) -> float:
 
 
 def fx_rate(conn, currency: str, on_or_before: str) -> float | None:
-    if currency in ("ILS", "ILA", ""):
+    currency = in_major_units(currency, 0)[0]
+    if currency in ("ILS", ""):
         return 1.0
     row = conn.execute(
         "SELECT rate FROM fx WHERE currency = ? AND date <= ? ORDER BY date DESC LIMIT 1",
@@ -81,7 +86,7 @@ def estimate(conn, account, snapshot) -> Estimate | None:
         now = _price(conn, source, account["symbol"])
         if not then or not now or then["value"] <= 0:
             return None
-        currency = (now["currency"] or account["currency"] or "ILS").upper()
+        currency = now["currency"] or account["currency"] or "ILS"
         fx_cur, _ = in_major_units(currency, 0)  # pence move like pounds
         fx_then, fx_now = fx_rate(conn, fx_cur, then["date"]), fx_rate(conn, fx_cur, now["date"])
         if fx_then is None or fx_now is None:

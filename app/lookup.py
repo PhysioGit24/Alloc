@@ -86,7 +86,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
         else:
             symbol = q.upper()
             info = sources.fetch_price_info(symbol)
-            currency = (info["currency"] or "USD").upper()
+            currency = info["currency"] or "USD"
             cache_rows(conn, "yahoo", symbol, "price", currency, info["rows"])
             major, price = estimates.in_major_units(currency, info["rows"][-1][1])
             out = {"price_source": "yahoo", "symbol": symbol, "name": info["name"],
@@ -102,7 +102,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
     market = guess_market(out["name"])
     out["exposure_market"] = market
     out["exposure_currency"] = "USD" if market in USD_MARKETS else ("ILS" if market in ("israel", "cash") else
-                                                                    out["currency"] if out["currency"] in ("USD", "ILS", "EUR") else "")
+                                                                    out["currency"] if out["currency"] in ("USD", "ILS", "EUR", "GBP") else "")
     out["found"] = True
     return out
 

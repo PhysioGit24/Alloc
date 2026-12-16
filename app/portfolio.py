@@ -34,7 +34,7 @@ def market_price(conn, account) -> int | None:
     if source in sources.PRICE_FETCHERS and account["symbol"]:
         row = estimates._price(conn, source, account["symbol"])
         if row and row["value"] > 0:
-            currency, value = estimates.in_major_units((row["currency"] or account["currency"] or "ILS").upper(), row["value"])
+            currency, value = estimates.in_major_units(row["currency"] or account["currency"] or "ILS", row["value"])
             rate = estimates.fx_rate(conn, currency, row["date"])
             if rate:
                 return round(value * rate * 100)
@@ -48,7 +48,7 @@ def price_line(conn, account, since: str | None = None) -> list[tuple[str, int]]
     out = []
     for row in conn.execute("SELECT date, value, currency FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price' "
                             "AND value > 0 AND date >= ? ORDER BY date", (account["price_source"], account["symbol"], since or "")):
-        currency, value = estimates.in_major_units((row["currency"] or account["currency"] or "ILS").upper(), row["value"])
+        currency, value = estimates.in_major_units(row["currency"] or account["currency"] or "ILS", row["value"])
         rate = estimates.fx_rate(conn, currency, row["date"])
         if rate:
             out.append((row["date"], round(value * rate * 100)))

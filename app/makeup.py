@@ -147,7 +147,7 @@ CURRENCY_OF = {
     **dict.fromkeys(("France", "Germany", "Netherlands", "Spain", "Italy", "Belgium", "Finland", "Ireland", "Austria",
                      "Portugal", "Greece"), "Euro"),
 }
-CURRENCY_NAMES = {"USD": "US dollar", "ILS": "Shekel", "EUR": "Euro"}
+CURRENCY_NAMES = {"USD": "US dollar", "ILS": "Shekel", "EUR": "Euro", "GBP": "Pound"}
 NO_CURRENCY = "Gold and crypto"
 
 REGIONS = {

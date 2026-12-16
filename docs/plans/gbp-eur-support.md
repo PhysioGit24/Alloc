@@ -11,10 +11,10 @@ Goal: funds priced in GBP or EUR convert to ILS correctly everywhere (totals, un
 - IMID.L in the live app: memory says it was set as USD. After deploy its currency must be changed to GBP (re-lookup or edit); can't be checked without reading live data.
 
 ## Steps
-1. `estimates.in_major_units`: treat exact `GBp`/`GBX` as pence, `ILA` as agorot, case-insensitive for the rest. Remove the `.upper()` before it at the three callers. Test: GBp, GBX, GBP, EUR, ILA, USD.
-2. Add GBP to the exposure-currency choices (form, `main.py` validation, `lookup`, `makeup.CURRENCY_NAMES`). Test: lookup of a GBp fund gives currency GBP, price in pounds, `exposure_currency` GBP.
-3. Tests for `parse_boi` with GBP and EUR rows, and for ILS conversion of unit price, `price_line` and a holdings total for a GBP-pence fund and a EUR fund.
-4. CHANGELOG entry; full test run once.
+- [x] 1. `estimates.in_major_units`: treat exact `GBp`/`GBX` as pence, `ILA` as agorot, case-insensitive for the rest. Remove the `.upper()` before it at the three callers. Test: GBp, GBX, GBP, EUR, ILA, USD.
+- [x] 2. Add GBP to the exposure-currency choices (form, `main.py` validation, `lookup`, `makeup.CURRENCY_NAMES`). Test: lookup of a GBp fund gives currency GBP, price in pounds, `exposure_currency` GBP.
+- [x] 3. Tests for `parse_boi` with GBP and EUR rows, and for ILS conversion of unit price, `price_line` and a holdings total for a GBP-pence fund and a EUR fund.
+- [x] 4. CHANGELOG entry; full test run once.
 
 ## Preview note
 `docker-compose.yml` binds `127.0.0.1:${FD_PORT:-8080}`, so a LAN link needs a port/bind override; the live app may also hold 8080.

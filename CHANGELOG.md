@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Pounds and euros
+
+- Funds priced in pounds or euros convert to shekels correctly. London funds quoted in pence (GBp) are turned into pounds, and agorot and cents into shekels and dollars or euros, before any conversion, so prices are no longer 100 times too high
+- Pound is a choice for a fund's exposure currency, and a currency typed as pence on an account is saved as pounds
+
 ### Easier to read and get around
 
 - Funds and today's map show each fund's name; its TASE number or ticker is the grey line under it. Long names wrap to two lines

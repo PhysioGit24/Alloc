@@ -52,7 +52,7 @@
       <label>{{ _('Exposure currency') }}
         <select name="exposure_currency">
           <option value="" {% if not (acc and acc.exposure_currency) %}selected{% endif %}>{{ _('Same as the fund') }}</option>
-          {% for k in ('USD', 'ILS', 'EUR', 'other') %}
+          {% for k in ('USD', 'ILS', 'EUR', 'GBP', 'other') %}
           <option value="{{ k }}" {% if acc and acc.exposure_currency == k %}selected{% endif %}>{{ k if k != 'other' else _('Other') }}</option>
           {% endfor %}
         </select></label>
