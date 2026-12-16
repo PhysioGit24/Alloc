@@ -111,3 +111,59 @@ def test_confirm_is_a_sheet_over_the_buy_step(client):
         assert f'class="{cls}" href="/session/{month}?step=buy"' in page
     assert "<div inert>" not in client.get(f"/session/{month}?step=buy").text
     assert client.get("/static/sheet.js").status_code == 200
+
+
+def test_map_labels_say_what_a_fund_invests_in():
+    from app.makeup import short_label
+    funds = {
+        "5137740": "קסם אקטיב כספית שקלית", "5140918": "אלטשולר שחם כספית ניהול נזילות", "5117700": "איילון (00) כספית",
+        "1183441": "Invesco S&P 500 UCITS ETF", "1186063": "Invesco NASDAQ-100 Swap UCITS ETF Acc",
+        "1185164": "Invesco MSCI World", "1159235": "iShares MSCI ACWI UCITS ETF", "1159094": "iShares Core MSCI Europe UCITS ETF EUR",
+        "IVOV": "Vanguard S&P Mid-Cap 400 Value Index Fund ETF Shares", "TQQQ": "ProShares UltraPro QQQ",
+        "1146166": "תלגוב-שקלי 2-ETF קסם", "SGOL": "abrdn Physical Gold Shares ETF", "IBIT": "iShares Bitcoin Trust ETF",
+        "MSFT": "Microsoft Corporation", "SOXQ": "Invesco PHLX Semiconductor ETF",
+        "TSM": "Taiwan Semiconductor Manufacturing Company Limited", "": "Free cash", "1234567": "Some fund nobody knows",
+    }
+    got = {s: short_label({"symbol": s, "name": n, "exposure_index": "", "track": "", "exposure_market": ""}) for s, n in funds.items()}
+    assert got == {
+        "5137740": ("Money market", "קסם"), "5140918": ("Money market", "אלטשולר"), "5117700": ("Money market", "איילון"),
+        "1183441": ("S&P 500", ""), "1186063": ("Nasdaq 100", ""), "1185164": ("MSCI World", ""), "1159235": ("ACWI", ""),
+        "1159094": ("Europe", ""), "IVOV": ("S&P 400 Value", ""), "TQQQ": ("Nasdaq 100 ×3", ""), "1146166": ("Israeli bonds", ""),
+        "SGOL": ("Gold", ""), "IBIT": ("Bitcoin", ""), "MSFT": ("MSFT", ""), "SOXQ": ("Semiconductors", ""), "TSM": ("TSM", ""),
+        "": ("Cash", ""), "1234567": ("Some fund nobody knows", ""),  # a number says nothing, so the name
+    }
+
+
+def test_a_tile_label_fits_or_is_left_out_never_cut():
+    from app.charts import tile_label
+    assert tile_label("S&P 500", 200, 100) == (13, ["S&P 500"])
+    assert tile_label("S&P 400 Value", 70, 60) == (13, ["S&P 400", "Value"])  # wrapped when one line is too wide
+    assert tile_label("Money market אלטשולר", 100, 100) == (13, ["Money market", "אלטשולר"])
+    assert tile_label("Semiconductors", 40, 60) is None  # one long word: nothing rather than "Sem…"
+    assert tile_label("Gold", 60, 18) is None  # too short for a line of text
+
+
+def test_tiny_tiles_become_one_more_tile_and_labels_are_short(client):
+    db = client.db
+    _account(db, "Invesco S&P 500 UCITS ETF", "long_term", balance=9_000_00)
+    for i in range(3):
+        _account(db, f"Tiny {i}", "long_term", balance=5_00)
+    db.commit()
+    tree = client.get("/").text.split('id="map"')[1]
+    assert ">S&amp;P 500</text>" in tree and ">Invesco" not in tree  # the full name is only the screen reader's
+    assert tree.split("<svg")[1].split("</svg>")[0].count("<a href=") == 2 and 'href="/funds?g=all" aria-label="+3 more' in tree
+
+
+def test_the_chart_and_big_amount_follow_the_chosen_bucket(client):
+    db = client.db
+    _account(db, "Long fund", "long_term", balance=700_00)
+    _account(db, "Short fund", "short_term", balance=300_00)
+    db.commit()
+    page = plain(client.get("/?map=short_term").text)
+    hero = page.split('class="hero"')[1].split("</section>")[0]
+    assert "Short-term savings" in hero and "₪300" in hero and "After tax" not in hero
+    assert "\\u20aa300" in page.split('data-points=')[1].split("'")[1].rsplit("},", 1)[-1]  # the chart ends on that bucket today
+    everything = plain(client.get("/?map=all").text).split('class="hero"')[1].split("</section>")[0]
+    assert "Savings, without pension" in everything and "₪1,000" in everything
+    assert 'aria-current="true">1Y</a>' in client.get("/?map=short_term&range=retire").text  # the projection is pension's alone
+    assert "Nothing to show yet." in client.get("/?map=emergency").text

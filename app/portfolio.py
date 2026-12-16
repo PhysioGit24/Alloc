@@ -1,6 +1,6 @@
 """Glue between the database and the calculator: which funds are in each portfolio,
 what they are worth today, and what one unit costs."""
-from . import calculator, estimates, logic, sources
+from . import calculator, estimates, logic, makeup, sources
 from .db import BUCKETS, get_setting
 
 # The four "goal" tiles on the Accounts page (Emergency/Short-term/Long-term/IRA).
@@ -196,6 +196,7 @@ def map_funds(conn, key: str = "all") -> list[dict]:
             href = f"/accounts/{f.real_id}/edit"
         week = _prices(conn, row, 7)
         out.append({"fund": f, "group": group_of(acc) or acc["bucket"], "href": href, "spark": week, "currency": row["currency"] or "ILS",
+                    "short": makeup.short_label({"exposure_index": "", "track": "", "exposure_market": "", **dict(row)}),
                     "change": (week[-1] / week[-2] - 1) * 100 if len(week) > 1 else None})
     # Share of its own bucket, which is what its target is a share of.
     totals: dict = {}

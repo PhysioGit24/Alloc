@@ -7,6 +7,7 @@ import secrets
 from urllib.parse import quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -285,15 +286,42 @@ def create_app() -> FastAPI:
 
     OVERVIEW_RANGES = {"1w": ("1W", 7), "1m": ("1M", 30), "1y": ("1Y", 365), "all": ("All", None), "retire": ("Retirement", None)}
 
-    def map_tiles(funds: list[dict]) -> list[dict]:
-        """Today's map: one tile per fund, sized by value and shaded by today's price change."""
+    def map_tiles(funds: list[dict], lang: str, more_href: str) -> list[dict]:
+        """Today's map: one tile per fund, sized by value and shaded by today's price change,
+        labelled with what it invests in. Tiles too small to read are one "+N more" tile."""
         funds = [m for m in funds if m["fund"].value > 0]
         total = sum(m["fund"].value for m in funds)
+
+        def layout(items):
+            return list(zip(items, charts.treemap([m["fund"].value for m in items], 358, 240))) if items else []
+
+        def texts(m):
+            """What a tile can say, best first: what it invests in, else its ticker (never a fund number)."""
+            if m.get("other"):
+                return [m["fund"].name]
+            label, manager = m["short"]
+            symbol = m["fund"].symbol
+            return [" ".join(filter(None, (i18n.t(label, lang), manager)))] + ([symbol] if symbol and not symbol.isdigit() else [])
+
+        def fit(m, w, h):
+            return next((f for f in (charts.tile_label(t, w, h) for t in texts(m)) if f), None)
+
+        placed = layout(funds)
+        tiny = [m for m, (x, y, w, h) in placed if not fit(m, w, h) and w * h < 2000]
+        if len(tiny) > 1:
+            rest = [m for m in funds if m not in tiny]
+            other = {"fund": SimpleNamespace(name=i18n.t("+{n} more", lang, n=len(tiny)), symbol="", value=sum(m["fund"].value for m in tiny)),
+                     "href": more_href, "change": None, "other": True}
+            placed = layout(sorted(rest + [other], key=lambda m: -m["fund"].value))
         tiles = []
-        for m, (x, y, w, h) in zip(funds, charts.treemap([m["fund"].value for m in funds], 358, 240) if funds else []):
+        for m, (x, y, w, h) in placed:
             c = m["change"] or 0
             shade = "flat" if abs(c) < 0.005 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
-            tiles.append({**m, "x": x, "y": y, "w": w, "h": h, "shade": shade, "of_total": round(m["fund"].value * 100 / total)})
+            size, lines = fit(m, w, h) or (12, [])
+            tiles.append({**m, "x": x, "y": y, "w": w, "h": h, "shade": shade, "of_total": round(m["fund"].value * 100 / total),
+                          "size": size, "lines": lines,
+                          # "−0.21% · 14%" under the label, when there's room for it too
+                          "show_detail": bool(lines) and not m.get("other") and 12 * 12 * 0.55 <= w - 10 and h >= (size + 3) * len(lines) + 32})
         return tiles
 
     @app.get("/", response_class=HTMLResponse)
@@ -303,6 +331,11 @@ def create_app() -> FastAPI:
         q = request.query_params
         chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
         chosen_map = q.get("map") if q.get("map") in pm.MAP_FILTERS else "all"
+        if chosen_map != "all" and chosen_range == "retire":  # the projection is the pension's alone
+            chosen_range = "1y"
+        # The chart and the big amount follow the bucket picked under today's map; None = all but pension.
+        only = None if chosen_map == "all" else {
+            a["id"] for a in conn.execute("SELECT * FROM accounts WHERE active = 1") if pm.map_key(a) == chosen_map}
 
         values = estimates.current_values(conn)
         nw = projection.net_worth(conn, values=values)
@@ -319,12 +352,19 @@ def create_app() -> FastAPI:
             proj = projection.retirement(conn, values=values)
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
-            points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values, exclude=("pension",))
+            points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values,
+                                              exclude=("pension",) if only is None else (), only=only)
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), nw_no_pension["savings"], date.today())
+        if only is None:
+            hero_label, hero_total, hero_base = "Savings, without pension", nw_no_pension["net"], nw_no_pension["savings"]
+        else:
+            hero_label = BUCKETS.get(chosen_map, pm.MAP_FILTERS[chosen_map])
+            hero_total = hero_base = sum(v for i, (v, _) in values.items() if i in only)
+        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",) if only is None else (), only=only),
+                                  hero_base, date.today())
         any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
         as_of = pm.prices_as_of(conn)
 
@@ -333,7 +373,8 @@ def create_app() -> FastAPI:
             nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax, alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range, maps=pm.MAP_FILTERS, chosen_map=chosen_map,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
-            tiles=map_tiles(pm.map_funds(conn, chosen_map)), plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
+            hero_label=hero_label, hero_total=hero_total, hero_base=hero_base,
+            tiles=map_tiles(pm.map_funds(conn, chosen_map), i18n.lang_of(user), f"/funds?g={chosen_map}"), plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),
         )
