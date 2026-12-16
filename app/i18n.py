@@ -477,7 +477,7 @@ HE = {
     "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}", "New goal": "יעד חדש", "Per month": "בחודש",
     "Months left": "חודשים שנותרו", "From": "מקור",
-    "Price": "מחיר", "Chg %": "שינוי %", "Chg ₪": "שינוי ₪", "Port": "בתיק",
+    "Price": "מחיר", "Chg %": "שינוי %", "Chg ₪": "שינוי ₪",
     "Outside the ±{band}% band": "מחוץ לטווח ±{band}%",
     "mark a fund more than {band}% away from its target share.": "מסמנים קרן שרחוקה יותר מ־{band}% מהחלק שנקבע לה.",
     "Green rings are your purchases.": "העיגולים הירוקים הם הקניות שלכם.", "History": "היסטוריה",

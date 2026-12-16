@@ -92,6 +92,17 @@ def test_edit_resets_approvals(conn):
     assert logic.approvers(conn, session["id"]) == []
 
 
+def test_saving_the_same_plan_keeps_approvals(conn):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x'), ('B', 'x')")
+    session = logic.get_or_create_session(conn, "2026-10")
+    logic.save_plan(conn, session, 100, {"long_term": 100}, {}, "note", "A")
+    logic.approve(conn, session, 1, "A")
+    logic.save_plan(conn, session, 100, {"long_term": 100, "short_term": 0}, {}, "note", "B")
+    assert logic.approvers(conn, session["id"]) == ["A"]
+    logic.save_plan(conn, session, 100, {"long_term": 60, "short_term": 40}, {}, "note", "B")
+    assert logic.approvers(conn, session["id"]) == []
+
+
 def test_bucket_summary_uses_latest_snapshot(conn):
     acc = add_account(conn, "Hishtalmut", "hishtalmut")
     s1 = logic.get_or_create_session(conn, "2026-09")

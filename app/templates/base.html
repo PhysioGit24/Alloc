@@ -42,10 +42,11 @@
 {# The monthly session is one task from start to end, so it hides the tabs. #}
 {% if not path.startswith('/session') %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">
-  <a href="/" aria-current="{{ is_here(path, '/') }}">{{ _("Overview") }}</a>
-  <a href="/goals" aria-current="{{ is_here(path, '/goals') }}">{{ _("Goals") }}</a>
-  <a href="/funds" aria-current="{{ 'page' if path.startswith(('/funds', '/accounts')) else 'false' }}">{{ _("Funds") }}</a>
-  <a href="/session" aria-current="false">{{ _("Month") }}</a>
+  <a href="/" aria-current="{{ is_here(path, '/') }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8 3 3"/></svg>{{ _("Overview") }}</a>
+  <a href="/goals" aria-current="{{ is_here(path, '/goals') }}"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>{{ _("Goals") }}</a>
+  <a href="/funds" aria-current="{{ 'page' if path.startswith(('/funds', '/accounts')) else 'false' }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>{{ _("Funds") }}</a>
+  <a href="/session" aria-current="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{{ _("Month") }}</a>
+  <a href="/more" aria-current="{{ is_here(path, '/more') }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>{{ _("More") }}</a>
 </nav>
 {% endif %}
 <script src="/static/logout.js"></script>

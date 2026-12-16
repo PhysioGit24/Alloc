@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Easier to read and get around
+
+- Funds and today's map show each fund's name; its TASE number or ticker is the grey line under it. Long names wrap to two lines
+- The daily job fills in the real name of a fund that was saved under its number or ticker ("1183441", "TASE 1183441", "IVOV") because the lookup failed when it was added. A name someone typed is never changed
+- A fifth tab, More, with icons on all five tabs; the More page no longer repeats the tabs
+- Saving the same split again keeps the approvals; only a real change asks both of you to approve again. Once one of you has approved, the month opens on the approve step for the other
+- Funds table columns are Share and Target (were Port and Goal)
+- No text smaller than 12px (13px for the tabs and the line under each fund), and labels, buttons and tabs are in sentence case instead of spaced-out capitals
+
 ### Motion
 
 - A fund page slides in when you open it (not when it reloads after a save), and on a phone you can drag from the screen edge to go back

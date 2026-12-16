@@ -334,6 +334,8 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
             f"the split adds up to {fmt_money(sum(allocation.values()))}, "
             f"but this month's savings are {fmt_money(savings)}"
         )
+    row = conn.execute("SELECT savings_amount, notes FROM sessions WHERE id = ?", (session["id"],)).fetchone()
+    before = (row["savings_amount"], row["notes"] or "", allocations(conn, session["id"]))
     with transaction(conn):
         conn.execute(
             "UPDATE sessions SET savings_amount = ?, answers = ?, notes = ? WHERE id = ?",
@@ -346,7 +348,9 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
                     "INSERT INTO allocations (session_id, bucket, amount) VALUES (?, ?, ?)",
                     (session["id"], bucket, amount),
                 )
-        conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
+        # Only a real change needs both partners to approve again; saving the same plan keeps them.
+        if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before:
+            conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
         audit(conn, user, "plan_saved", {"month": session["month"], "savings": savings})
 
 

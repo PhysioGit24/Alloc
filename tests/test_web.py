@@ -73,3 +73,12 @@ def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
     other = TestClient(main.create_app())
     assert other.get("/manifest.json").json()["name"] == "Our <Savings>"
     assert "Our &lt;Savings&gt;" in other.get("/login").text and "Family Finance" not in other.get("/login").text
+
+
+def test_after_one_approval_the_other_partner_lands_on_approve(client):
+    client.post("/session/2026-10/plan", data={"savings_amount": "8000"})
+    assert 'action="/session/2026-10/approve"' not in client.get("/session/2026-10").text  # nobody approved: the split
+    client.post("/session/2026-10/approve")
+    client.switch("Partner")
+    r = client.get("/session/2026-10")
+    assert 'action="/session/2026-10/approve"' in r.text and "Waiting for the other partner" in r.text
