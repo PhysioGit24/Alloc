@@ -54,3 +54,21 @@ def test_accounts_page_says_how_fresh_prices_are_and_what_has_none(client):
     assert "+₪20 (+2.0%)" in page and "Updated daily. Latest prices:" in page and "No daily price: <bdi>Single stocks</bdi>" in page
     assert "updated daily" in plain(client.get(f"/accounts/{a}/edit").text)
     assert "updated daily" not in plain(client.get(f"/accounts/{b}/edit").text)
+
+
+def test_funds_named_after_their_number_get_their_real_name(conn, monkeypatch):
+    placeholder = fund(conn, name="5137740")
+    tase = fund(conn, name="TASE 1183441", symbol="1183441")
+    ticker = fund(conn, name="IVOV", symbol="IVOV", price_source="yahoo")
+    typed_name = fund(conn, name="Our bond fund", symbol="1159094")
+    nothing = fund(conn, name="SGOL", symbol="SGOL", price_source="yahoo")
+    names = {"5137740": "Kaspit Active", "1183441": "Invesco S&P 500", "IVOV": "Vanguard S&P Mid-Cap 400 Value"}
+    asked = []
+    monkeypatch.setattr(jobs.lookup, "lookup", lambda c, q, b="": asked.append(q) or (
+        {"found": True, "name": names[q]} if q in names else {"found": False}))
+    assert jobs.fill_missing_names(conn) == 3
+    got = dict(conn.execute("SELECT id, name FROM accounts").fetchall())
+    assert got == {placeholder: "Kaspit Active", tase: "Invesco S&P 500", ticker: "Vanguard S&P Mid-Cap 400 Value",
+                   typed_name: "Our bond fund", nothing: "SGOL"}
+    assert "1159094" not in asked  # a typed name is never looked up, let alone replaced
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'fund_name_filled'").fetchone()[0] == 3

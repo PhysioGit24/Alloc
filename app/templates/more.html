@@ -4,7 +4,7 @@
 {% block content %}
 {% from "_nav.html" import nav_groups, theme_toggle with context %}
 <h1>{{ _('More') }}</h1>
-<section class="card">{{ nav_groups(request.url.path) }}</section>
+<section class="card">{# The phone tabs already hold these four. #}{{ nav_groups(request.url.path, skip=('/', '/session', '/funds', '/goals')) }}</section>
 <section class="card">
   <h2>{{ _('Color theme') }}</h2>
   {{ theme_toggle() }}

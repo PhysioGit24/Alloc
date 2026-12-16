@@ -6,12 +6,12 @@
   (_("Long view"), [(_("Pension"), "/retirement"), (_("Year-end"), "/year"), (_("Settings"), "/settings")]),
 ] %}
 {% macro is_here(path, href) %}{{ 'page' if (path == '/' if href == '/' else path.startswith(href)) else 'false' }}{% endmacro %}
-{% macro nav_groups(path) %}
+{% macro nav_groups(path, skip=()) %}
   <nav class="nav-groups" aria-label="{{ _('Main') }}">
   {% for group, items in NAV %}
     <div class="nav-group">
       <div class="nav-group-title">{{ group }}</div>
-      {% for label, href in items %}<a href="{{ href }}" aria-current="{{ is_here(path, href) }}">{{ label }}</a>{% endfor %}
+      {% for label, href in items if href not in skip %}<a href="{{ href }}" aria-current="{{ is_here(path, href) }}">{{ label }}</a>{% endfor %}
     </div>
   {% endfor %}
   </nav>

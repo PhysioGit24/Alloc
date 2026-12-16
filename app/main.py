@@ -384,15 +384,17 @@ def create_app() -> FastAPI:
         # the amount until one is saved, then the split.
         step = request.query_params.get("step")
         typed = conn.execute("SELECT 1 FROM snapshots WHERE session_id = ? LIMIT 1", (session["id"],)).fetchone()
+        approvers = logic.approvers(conn, session["id"])
         funds_to_update = manual_funds(estimates.current_values(conn))
         if step not in SESSION_STEPS:
-            step = "split" if session["savings_amount"] else ("amount" if typed or not funds_to_update else "balances")
+            # Once one partner has approved, the other only has to approve.
+            step = ("approve" if approvers else "split") if session["savings_amount"] else ("amount" if typed or not funds_to_update else "balances")
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
             session=session, alloc=alloc, hints=hints,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
-            approvers=logic.approvers(conn, session["id"]),
+            approvers=approvers,
             transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
                        for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "

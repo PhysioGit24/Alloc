@@ -8,7 +8,7 @@ import sys
 from datetime import date, timedelta
 
 from . import alerts, db, estimates, logic, lookup, returns, sources
-from .db import now, transaction
+from .db import audit, now, transaction
 
 
 def _status(conn, source: str, error: str | None) -> None:
@@ -87,6 +87,24 @@ def fill_start_prices(conn) -> None:
         lookup.cache_rows(conn, acc["price_source"], acc["symbol"], "price", currency, [(day, price)])
 
 
+def fill_missing_names(conn) -> int:
+    """A fund added while its lookup failed is named after its number or ticker ("1183441",
+    "TASE 1183441"). Look those up again; a name someone typed is never touched."""
+    n = 0
+    for table in ("accounts", "holdings"):
+        for r in conn.execute(f"SELECT id, name, symbol FROM {table} WHERE active = 1 AND symbol != ''").fetchall():
+            if r["name"].strip().upper() not in ("", r["symbol"].upper(), f"TASE {r['symbol']}".upper()):
+                continue
+            found = lookup.lookup(conn, r["symbol"])  # finds Hishtalmut and pension numbers too
+            name = (found.get("name") or "").strip() if found["found"] else ""
+            if name and name.upper() != r["symbol"].upper():
+                with transaction(conn):
+                    conn.execute(f"UPDATE {table} SET name = ? WHERE id = ?", (name, r["id"]))
+                    audit(conn, "daily job", "fund_name_filled", {"symbol": r["symbol"], "name": name})
+                n += 1
+    return n
+
+
 def record_estimates(conn, today: date | None = None) -> int:
     today = (today or date.today()).isoformat()
     n = 0
@@ -112,6 +130,7 @@ def daily(conn) -> None:
     update_cpi(conn)
     update_accounts(conn)
     fill_start_prices(conn)
+    fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
     recorded = record_estimates(conn)
     try:
