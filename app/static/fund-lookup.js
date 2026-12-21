@@ -160,6 +160,8 @@
     let active = -1;
 
     function close() {
+      clearTimeout(searchTimer);
+      if (searching) searching.abort();
       matches.hidden = true;
       matches.textContent = '';
       active = -1;
@@ -224,7 +226,10 @@
       clearTimeout(timer);
       if (LOOKUP_LIKE.test(symbol.value.trim())) timer = setTimeout(run, 600);
     });
-    symbol.addEventListener('change', () => { clearTimeout(timer); run(); });
+    symbol.addEventListener('change', () => {
+      clearTimeout(timer);
+      if (!symbol.value.trim() || LOOKUP_LIKE.test(symbol.value.trim())) run(); // a name was only searched
+    });
     symbol.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); }
     });

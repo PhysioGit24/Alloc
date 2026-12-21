@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import sys
+import time
 from urllib.parse import quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -1068,12 +1069,17 @@ def create_app() -> FastAPI:
     def fund_lookup(q: str = "", bucket: str = "", user=Depends(current_user)):
         return JSONResponse(lookup.lookup(conn, q[:40], bucket))
 
+    fund_list_failed = [-1e9]  # when the last first-time fetch failed (time.monotonic)
+
     @app.get("/funds/search")
     def fund_search(q: str = "", user=Depends(current_user)):
         if not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
+            if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
+                return JSONResponse([])
             try:
                 funds_list.refresh(conn)
-            except sources.SourceError as exc:  # the form still works by hand
+            except Exception as exc:  # the form still works by hand
+                fund_list_failed[0] = time.monotonic()
                 print(f"fund list: {exc}", file=sys.stderr)
                 return JSONResponse([])
         return JSONResponse(funds_list.search(conn, q))

@@ -130,9 +130,10 @@ def daily(conn) -> None:
     update_cpi(conn)
     update_accounts(conn)
     try:
-        funds_list.refresh(conn)
+        if not funds_list.refresh(conn):
+            raise sources.SourceError("TASE fund list: empty")
         _status(conn, "TASE fund list", None)
-    except sources.SourceError as exc:  # the dropdown keeps the old list
+    except Exception as exc:  # the dropdown keeps the old list
         print(f"TASE fund list failed: {exc}", file=sys.stderr)
         _status(conn, "TASE fund list", str(exc))
     fill_start_prices(conn)

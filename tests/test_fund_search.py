@@ -117,3 +117,33 @@ def test_daily_survives_a_failing_tase_list(conn, monkeypatch):
     jobs.daily(conn)
     err = conn.execute("SELECT last_error FROM source_status WHERE source = 'TASE fund list'").fetchone()
     assert err["last_error"] == "down"
+
+
+def test_parse_is_forgiving_about_shapes():
+    rows = sources.parse_tase_list(
+        [{"Id": 1, "Name": "a", "Type": "4"}, {"Name": "no id", "Type": 4}, {"Id": 2, "Type": 4},
+         {"Id": 3, "Name": "b", "Type": "x"}], [{"Name": "no id"}])
+    assert [r["number"] for r in rows] == ["1"]
+    with pytest.raises(sources.SourceError):
+        sources.parse_tase_list({"error": 1}, [])
+
+
+def test_search_does_not_refetch_every_keystroke(client, monkeypatch):
+    calls = []
+    def odd():
+        calls.append(1)
+        raise TypeError("unexpected shape")
+    monkeypatch.setattr(sources, "fetch_tase_list", odd)
+    for q in ("ab", "abc", "abcd"):
+        r = client.get("/funds/search", params={"q": q})
+        assert r.status_code == 200 and r.json() == []
+    assert len(calls) == 1
+
+
+def test_daily_survives_any_error_and_flags_an_empty_list(conn, monkeypatch):
+    from app import jobs
+    monkeypatch.setattr(sources, "fetch_fx", lambda: [])
+    for fetch, text in ((lambda: 1 / 0, "division"), (lambda: [], "empty")):
+        monkeypatch.setattr(sources, "fetch_tase_list", fetch)
+        jobs.daily(conn)
+        assert text in conn.execute("SELECT last_error FROM source_status WHERE source = 'TASE fund list'").fetchone()[0]
