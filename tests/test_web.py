@@ -213,3 +213,9 @@ def test_saving_a_goal_that_sets_another_back_asks_first(client):
     assert 'value="45000.50"' in page.text and count() == 1
     client.post("/goals", data={**car, "confirm": "1"})
     assert count() == 2
+
+
+def test_goal_rows_say_what_to_do(client):
+    client.post("/goals", data={"name": "Old", "bucket": "short_term", "target_amount": "500",
+                                "target_date": "2020-01-01"})
+    assert "Date passed. Mark it done or pick a new date." in client.get("/goals").text

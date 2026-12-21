@@ -36,6 +36,14 @@
     <div class="r"><strong><bdi>{{ p.goal.name }}</bdi></strong><span><span class="lbl status {{ p.status }}">{{ _(STATUS[p.status]) }}</span> <strong>{{ p.percent if p.goal.target_amount else '—' }}{{ '%' if p.goal.target_amount }}</strong></span></div>
     {{ meter(p.percent if p.goal.target_amount else 0, p.goal.name) }}
     <div class="r cap"><span>{{ p.funded|money }}</span><span>{{ _('goal {amount}', amount=p.goal.target_amount|money) if p.goal.target_amount else _('no amount yet') }}{% if p.goal.target_date %} {{ _('by {date}', date=p.goal.target_date) }}{% endif %}</span></div>
+    {% if p.status == 'past_due' %}<p class="cap">{{ _('Date passed. Mark it done or pick a new date.') }}</p>
+    {% elif p.status == 'behind' %}<p class="cap">{{ _('Needs {amount} more a month.', amount=p.short|money) }}</p>
+    {% elif p.status == 'unreachable' %}<p class="cap">
+      {%- if p.suggest_date and p.suggest_amount %}{{ _('Not reachable by this date. Move it to {date} or lower it to {amount}.', date=p.suggest_date|date_label, amount=p.suggest_amount|money) }}
+      {%- elif p.suggest_date %}{{ _('Not reachable by this date. Move it to {date}.', date=p.suggest_date|date_label) }}
+      {%- elif p.suggest_amount %}{{ _('Not reachable by this date. Lower it to {amount}.', amount=p.suggest_amount|money) }}
+      {%- else %}{{ _('Not reachable by this date.') }}{% endif -%}
+    </p>{% endif %}
   </summary>
   <div class="stats small">
     <div><div class="lbl">{{ _('Needed / month') }}</div><div class="n">{{ p.monthly_needed|money if p.months_left else '—' }}</div></div>
@@ -45,7 +53,7 @@
   {% with goal=p.goal %}{% include "_goal_form.html" %}{% endwith %}
 </details>
 {% endfor %}
-<p class="cap">{{ _("Each bucket's balance counts toward its goals, earliest date first. “Needed” is the monthly amount that reaches the goal on time.") }}</p>
+<p class="cap">{{ _("Each bucket's balance counts toward its goals, earliest date first and past dates last. “Needed” is the monthly amount that reaches the goal on time.") }}</p>
 {% for b, amt in pace.items() %}<p class="cap">{{ _('{bucket}: you put in {amount} a month on average over your last approved months.', bucket=BUCKETS[b]|tr, amount=amt|money) }}</p>{% endfor %}
 {% endif %}
 <p class="cap">{{ _('The emergency fund target comes from Settings (months of living expenses), so it needs no goal here.') }}</p>

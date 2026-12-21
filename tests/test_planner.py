@@ -102,6 +102,8 @@ def test_status_is_per_goal(conn, monkeypatch):
     # Trip needs ~833 a month and fits; Car needs ~2,000 a month on top of that and does not.
     plans = _goals(conn, [("Trip", 20000_00, "2027-10-01"), ("Car", 25000_00, "2027-10-01")], 0)
     assert plans["Trip"].status == "on_track" and plans["Car"].status == "behind"
+    car = plans["Car"]
+    assert 0 < car.short < car.monthly_needed
 
 
 def test_past_due_and_unreachable(conn, monkeypatch):

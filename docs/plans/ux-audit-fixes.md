@@ -33,7 +33,7 @@ Files: `app/planner.py`, `app/main.py` (goal routes), `app/templates/goals.html`
   `confirm=1`). Past-dated goals are funded last, so one never drains a current goal. Compare `goal_plans` before and after inside a transaction that is rolled
   back. Test: adding a past-dated goal in the holiday's bucket asks to confirm, and
   `confirm=1` saves.
-- [ ] 5. Copy for each status in `goals.html`: "Date passed. Mark it done or pick a new
+- [x] 5. Copy for each status in `goals.html`: "Date passed. Mark it done or pick a new
   date.", "Not reachable by this date. Move it to {date} or lower it to {amount}.",
   "Needs {amount} more a month." Hebrew strings too.
 
@@ -76,7 +76,7 @@ Files: `app/planner.py`, `app/main.py`, `app/templates/goals.html`,
   Test: `/goals?extra=500` shows "months sooner" on a dated goal.
 - [ ] 12. Overview: replace the treemap's spot with the goals list (moved up) and a one-line
   link "What if we saved more? ›" to `/goals#whatif`. The treemap moves to the Funds page
-  below the table. Default chart range 1Y and drop 1W. Test: the overview has no
+  below the table. (Treemap move done in PR 27; the rest is open.) Default chart range 1Y and drop 1W. Test: the overview has no
   treemap, and `/funds` does.
 
 ## Phase 4: Monthly session amount with context (blocker 3)

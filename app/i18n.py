@@ -228,8 +228,8 @@ HE = {
     "The emergency fund target comes from Settings (months of living expenses), so it needs no goal here.":
         "היעד של קרן החירום מגיע מההגדרות (חודשי הוצאות מחיה), אז אין צורך ביעד כאן.",
     "Goal planner": "תכנון יעדים",
-    "Each bucket's balance counts toward its goals, earliest date first. “Needed” is the monthly amount that reaches the goal on time.":
-        "היתרה של כל ייעוד נספרת לטובת היעדים שלו, מהתאריך המוקדם ביותר. „נדרש” הוא הסכום החודשי שמגיע ליעד בזמן.",
+    "Each bucket's balance counts toward its goals, earliest date first and past dates last. “Needed” is the monthly amount that reaches the goal on time.":
+        "היתרה של כל ייעוד נספרת לטובת היעדים שלו, מהתאריך המוקדם ביותר, ותאריכים שעברו בסוף. „נדרש” הוא הסכום החודשי שמגיע ליעד בזמן.",
     "Goal": "יעד", "Saved": "נחסך", "Needed / month": "נדרש בחודש", "Status": "מצב", "no amount yet": "עדיין אין סכום",
     "by {date}": "עד {date}", "{pct}% saved": "{pct}% נחסך", "{n} months": "{n} חודשים",
     "On track": "בקצב", "Behind": "בפיגור", "No date": "בלי תאריך", "Starting": "בהתחלה", "No amount": "בלי סכום",
@@ -476,6 +476,14 @@ HE = {
     "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}",
     "Save anyway": "לשמור בכל זאת",
+    "Date passed": "התאריך עבר", "Not reachable": "לא בר השגה", 
+    "Date passed. Mark it done or pick a new date.": "התאריך עבר. אפשר לסמן כבוצע או לבחור תאריך חדש.",
+    "Needs {amount} more a month.": "חסרים עוד {amount} בחודש.",
+    "Not reachable by this date. Move it to {date} or lower it to {amount}.":
+        "אי אפשר להגיע עד התאריך הזה. אפשר לדחות ל־{date} או להקטין ל־{amount}.",
+    "Not reachable by this date. Move it to {date}.": "אי אפשר להגיע עד התאריך הזה. אפשר לדחות ל־{date}.",
+    "Not reachable by this date. Lower it to {amount}.": "אי אפשר להגיע עד התאריך הזה. אפשר להקטין ל־{amount}.",
+    "Not reachable by this date.": "אי אפשר להגיע עד התאריך הזה.",
     "This moves {amount} away from {name}, which would fall behind.": "זה מעביר {amount} מהיעד {name}, שייכנס לפיגור.",
     "This moves {amount} away from {name}, which could no longer be reached by its date.":
         "זה מעביר {amount} מהיעד {name}, ואי אפשר יהיה להגיע אליו עד התאריך שלו.",

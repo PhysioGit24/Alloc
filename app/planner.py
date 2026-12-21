@@ -26,6 +26,8 @@ class GoalPlan:
     suggest_date: str | None = None  # unreachable only: earliest month the current pace gets there
     suggest_amount: int | None = None  # unreachable only: what the current pace reaches by the date
 
+    short: int = 0  # behind only: how much more a month it needs
+
     @property
     def remaining(self) -> int:
         return max(0, self.goal["target_amount"] - self.funded)
@@ -118,6 +120,7 @@ def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
             _suggest(conn, p, full_pace[bucket], today)
         else:
             p.status = "on_track" if pace >= p.monthly_needed else "behind"
+            p.short = max(0, p.monthly_needed - pace)
             pace_left[bucket] = max(0, pace - p.monthly_needed)
     return plans
 
