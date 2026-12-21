@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from . import logic
 from .db import audit, get_setting, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
@@ -130,10 +131,11 @@ def _table(rows, cols: dict, kind: str):
 
 
 def parse_transactions(rows, broker: str):
-    """Trades, skipped count per action label, earliest date in the file."""
+    """Trades, skipped count per action label, earliest date in the file, and the free cash
+    (agorot) the file adds up to: buys and sells with fees, every other ILS row by its own sign."""
     b = BROKERS[broker]
     idx, body = _table(rows, b["transactions"], "transactions")
-    trades, skipped = [], {}
+    trades, skipped, cash = [], {}, 0
     for row in body:
         row = row + [""] * (max(idx.values()) + 1 - len(row))
         g = {f: row[i].strip() for f, i in idx.items()}
@@ -145,6 +147,11 @@ def parse_transactions(rows, broker: str):
         kind = "buy" if action in b["buy"] else "sell" if action in b["sell"] else None
         if kind is None:
             skipped[action] = skipped.get(action, 0) + 1
+            try:
+                if not g["rate"] or _num(g["rate"]) == 1:
+                    cash += _agorot(g["amount"])
+            except ValueError:
+                raise BrokerFileError("A row in the transactions file could not be read.") from None
             continue
         try:
             if _num(g["rate"]) != 1:
@@ -153,9 +160,11 @@ def parse_transactions(rows, broker: str):
             day = datetime.strptime(g["date"], "%d/%m/%Y").date().isoformat()
             trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])),
                                 abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
+            t = trades[-1]
+            cash += -(t.amount + t.fee) if kind == "buy" else t.amount - t.fee
         except ValueError:
             raise BrokerFileError("A row in the transactions file could not be read.") from None
-    return trades, skipped, min((t.date for t in trades), default=None)
+    return trades, skipped, min((t.date for t in trades), default=None), cash
 
 
 def parse_holdings(rows, broker: str) -> dict[str, Held]:
@@ -253,7 +262,16 @@ def match_account(conn, symbol: str, name: str):
     return conn.execute("SELECT * FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
 
 
-def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: dict, on: str) -> dict:
+def _balance(conn, account_id: int, on: str, balance: int) -> None:
+    """One entered snapshot, unless the account already has that balance on that day."""
+    if not conn.execute("SELECT 1 FROM snapshots WHERE account_id = ? AND date = ? AND balance = ? AND kind = 'entered' "
+                        "AND holding_id IS NULL", (account_id, on, balance)).fetchone():
+        conn.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', ?)",
+                     (account_id, on, balance, now()))
+
+
+def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: dict, on: str,
+                cash: int | None = None, cash_bucket: str = "emergency", owner: str = "joint") -> dict:
     """Save the ticked funds (those in `choices`) with their trades, units, cost and one balance."""
     label = BROKERS[broker]["name"]
     done = {"funds": 0, "trades": 0, "created": 0}
@@ -301,11 +319,18 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                 conn.execute("UPDATE accounts SET shares = ?, invested = ?, invested_date = ?, tracked_since = ?, "
                              "tracked_units = ?, tracked_basis = ? WHERE id = ?",
                              (f.units, f.cost, since, since, f.units, f.cost, acc["id"]))
-            if f.value is not None and not conn.execute(
-                    "SELECT 1 FROM snapshots WHERE account_id = ? AND date = ? AND balance = ? AND kind = 'entered' "
-                    "AND holding_id IS NULL", (acc["id"], on, f.value)).fetchone():
-                conn.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) "
-                             "VALUES (?, ?, ?, 'entered', ?)", (acc["id"], on, f.value, now()))
+            if f.value is not None:
+                _balance(conn, acc["id"], on, f.value)
+        if cash is not None:  # one cash account per broker, found again on the next import
+            acc = conn.execute("SELECT id FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1",
+                               (f"{label} cash",)).fetchone()
+            if acc is None:
+                ira = cash_bucket == "ira"
+                conn.execute("INSERT INTO accounts (name, bucket, portfolio, owner, institution, exposure_market, "
+                             "exposure_currency) VALUES (?, ?, ?, ?, ?, 'cash', 'ILS')",
+                             (f"{label} cash", "long_term" if ira else cash_bucket, "ira" if ira else "", owner, label))
+                acc = conn.execute("SELECT id FROM accounts WHERE id = last_insert_rowid()").fetchone()
+            _balance(conn, acc["id"], on, cash)
         audit(conn, user, "broker_imported", {"broker": broker, "funds": done["funds"], "trades": done["trades"]})
     return done
 
@@ -358,7 +383,7 @@ def add_routes(app, conn, current_user, render) -> None:
             if tx is None:
                 return back("Attach the transactions file.")
             hold = await read_file(form, "holdings")
-            trades, skipped, first = parse_transactions(tx, broker)
+            trades, skipped, first, cash = parse_transactions(tx, broker)
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))
@@ -367,7 +392,7 @@ def add_routes(app, conn, current_user, render) -> None:
         if not plans:
             return back("No purchases or holdings were found in the files.")
         draft = {"broker": broker, "on": date.today().isoformat(), "saved_at": datetime.now().isoformat(),
-                 "skipped": skipped, "has_holdings": hold is not None, "funds": [asdict(p) for p in plans]}
+                 "skipped": skipped, "cash": cash, "has_holdings": hold is not None, "funds": [asdict(p) for p in plans]}
         with transaction(conn):
             set_setting(conn, key(user), json.dumps(draft, ensure_ascii=False))
         return RedirectResponse("/accounts/import/preview", status_code=303)
@@ -383,6 +408,7 @@ def add_routes(app, conn, current_user, render) -> None:
             funds.append({**f, "acc": acc})
         owners = ["joint", *[r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id")]]
         return render(request, "import_preview.html", user, d=d, funds=funds, owners=owners,
+                      error=request.query_params.get("_err", "")[:300],
                       broker=BROKERS[d["broker"]]["name"])
 
     @app.post("/accounts/import/confirm")
@@ -401,7 +427,16 @@ def add_routes(app, conn, current_user, render) -> None:
             if form.get(f"take_{f['symbol']}"):
                 bucket = str(form.get(f"bucket_{f['symbol']}", ""))
                 choices[f["symbol"]] = {"bucket": bucket if bucket in BUCKET_CHOICES else "long_term", "owner": owner}
-        done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat())
+        cash = None
+        if form.get("cash_take"):
+            try:
+                cash = logic.parse_money(str(form.get("cash_amount", "")))
+            except ValueError:
+                return RedirectResponse(f"/accounts/import/preview?{urlencode({'_err': 'Type the free cash as an amount in shekels.'})}",
+                                        status_code=303)
+        cash_bucket = str(form.get("cash_bucket", ""))
+        done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
+                           cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
         return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
 

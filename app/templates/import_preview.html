@@ -5,13 +5,24 @@
 <h1>{{ _('Check before saving') }}</h1>
 <p class="muted">{{ _('Nothing is saved until you confirm. Untick a fund to leave it out.') }}</p>
 {% if not d.has_holdings %}<p class="banner" role="status">{{ _('No holdings file, so units are what the transactions add up to, and sells are not checked.') }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if d.skipped %}
-<p class="muted">{{ _('Skipped rows (not purchases or sales):') }}
+<p class="muted">{{ _('Skipped rows (not purchases or sales, but they count toward free cash):') }}
   {% for label, n in d.skipped.items() %}<bdi>{{ label|tr }}</bdi> {{ n }}{{ ', ' if not loop.last }}{% endfor %}</p>
 {% endif %}
 <form method="post" action="/accounts/import/confirm">
   <label>{{ _('Owner of these funds') }}
     <select name="owner">{% for o in owners %}<option value="{{ o }}">{{ _('Joint') if o == 'joint' else o }}</option>{% endfor %}</select></label>
+  <section class="card">
+    <label class="inline"><span><input type="checkbox" name="cash_take" checked> <strong>{{ _('Free cash') }}</strong></span></label>
+    <label>{{ _('Amount ₪') }} <input name="cash_amount" value="{{ d.cash|money_input }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
+    <label>{{ _('Goal') }}
+      <select name="cash_bucket">
+        <option value="emergency">{{ _('Emergency') }}</option><option value="short_term">{{ _('Short term') }}</option>
+        <option value="long_term">{{ _('Long term') }}</option><option value="ira">{{ _('IRA') }}</option>
+      </select></label>
+    <p class="muted">{{ _('Worked out from the file. Right only if the file starts on the day the account opened.') }}</p>
+  </section>
   {% for f in funds %}
   <section class="card">
     <label class="inline"><span><input type="checkbox" name="take_{{ f.symbol }}" checked> <strong><bdi>{{ f.name }}</bdi></strong> <span class="muted"><bdi>{{ f.symbol }}</bdi></span></span></label>

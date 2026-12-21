@@ -73,7 +73,7 @@ def tx_rows(*rows):
 
 
 def test_parse_transactions_buys():
-    trades, skipped, first = brokers.parse_transactions(tx_rows(BUY), "excellence")
+    trades, skipped, first, _ = brokers.parse_transactions(tx_rows(BUY), "excellence")
     assert trades == [brokers.Trade("1159094", "איישרס.חMSCIEUR", "2026-10-12", "buy", 30.0, 1_065_000, 746)]
     assert skipped == {} and first == "2026-10-12"
 
@@ -83,20 +83,20 @@ def test_parse_transactions_skips_cash_rows():
         return ["Y", symbol, action] + BUY[3:]
     rows = tx_rows(BUY, row("הפקדה"), row("ד.טפול"), row("ריבית"), row("העברה"),
                    row("ק/רצף", "9993983"), row("משהו חדש"))
-    trades, skipped, _ = brokers.parse_transactions(rows, "excellence")
+    trades, skipped, _, _ = brokers.parse_transactions(rows, "excellence")
     assert len(trades) == 1
     assert sum(skipped.values()) == 6 and skipped["משהו חדש"] == 1
 
 
 def test_parse_transactions_sell():
     sell = ["X", "1159094", "מ/רצף"] + BUY[3:]
-    trades, _, _ = brokers.parse_transactions(tx_rows(sell), "excellence")
+    trades, _, _, _ = brokers.parse_transactions(tx_rows(sell), "excellence")
     assert trades[0].action == "sell" and trades[0].units == 30.0
 
 
 def test_parse_transactions_foreign_rate_skipped():
     row = BUY[:7] + ["3.7"] + BUY[8:]
-    trades, skipped, _ = brokers.parse_transactions(tx_rows(row), "excellence")
+    trades, skipped, _, _ = brokers.parse_transactions(tx_rows(row), "excellence")
     assert trades == [] and skipped == {"foreign currency": 1}
 
 
@@ -263,3 +263,37 @@ def test_reimport_with_other_first_date_keeps_one_estimated_lot(conn):
     _save(conn, plan("2020-01-01"))
     rows = conn.execute("SELECT date FROM trades WHERE estimated = 1").fetchall()
     assert [r["date"] for r in rows] == ["2020-01-01"]
+
+
+def _cash_row(action, amount, symbol="1"):
+    return ["Y", symbol, action, "01/10/2026", "01/10/2026", "", "", "", "", "", "", amount, amount, ""]
+
+
+def _buy(amount, fee, units="1"):
+    return ["F", "1159094", "ק/רצף", "12/10/2026", "12/10/2026", units, "1", "1", "0", "0", "0", amount, amount, fee]
+
+
+def test_cash_from_transactions():
+    rows = tx_rows(_cash_row("העברה", "20,000"), _buy("10,650", "7.46"), _buy("2,993.98", "3"), _buy("6,617.10", "4.63"),
+                   _cash_row("ד.טפול", "-15"), _cash_row("ריבית", "0.44"), _cash_row("ק/רצף", "3.75", "9993983"))
+    cash = brokers.parse_transactions(rows, "excellence")[3]
+    assert cash == 2_000_000 - (1_065_000 + 746) - (299_398 + 300) - (661_710 + 463) - 1_500 + 44 + 375
+
+
+def test_cash_sell_adds_back():
+    sell = _buy("1,000", "2")
+    sell[2] = "מ/רצף"
+    assert brokers.parse_transactions(tx_rows(sell), "excellence")[3] == 100_000 - 200
+
+
+def test_save_cash_account_once(conn):
+    def save(cash):
+        return brokers.save_import(conn, "Alex", "excellence", [], {}, "2026-12-21", cash=cash, cash_bucket="emergency",
+                                   owner="Alex")
+    save(50_000)
+    save(50_000)
+    save(60_000)
+    (a,) = conn.execute("SELECT * FROM accounts").fetchall()
+    assert (a["name"], a["institution"], a["bucket"], a["owner"], a["price_source"], a["exposure_market"],
+            a["exposure_currency"]) == ("Excellence cash", "Excellence", "emergency", "Alex", "", "cash", "ILS")
+    assert [r["balance"] for r in conn.execute("SELECT balance FROM snapshots ORDER BY id")] == [50_000, 60_000]

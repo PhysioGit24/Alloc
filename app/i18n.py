@@ -502,8 +502,11 @@ HE = {
     "Nothing is saved until you confirm. Untick a fund to leave it out.": "שום דבר לא נשמר עד שמאשרים. הסירו סימון מקרן כדי להשאיר אותה בחוץ.",
     "No holdings file, so units are what the transactions add up to, and sells are not checked.":
         "אין קובץ יתרות, ולכן היחידות הן מה שהתנועות מסתכמות בו, ומכירות לא נבדקות.",
-    "Skipped rows (not purchases or sales):": "שורות שדולגו (לא קניות או מכירות):",
     "foreign currency": "מטבע חוץ", "Owner of these funds": "הבעלים של הקרנות",
+    "Skipped rows (not purchases or sales, but they count toward free cash):": "שורות שדולגו (לא קניות או מכירות, אבל הן נספרות במזומן הפנוי):",
+    "Free cash": "מזומן פנוי", "Amount ₪": "סכום ₪",
+    "Worked out from the file. Right only if the file starts on the day the account opened.": "חושב מהקובץ. נכון רק אם הקובץ מתחיל ביום פתיחת החשבון.",
+    "Type the free cash as an amount in shekels.": "הקלידו את המזומן הפנוי כסכום בשקלים.",
     "Sold: units will be 0.": "נמכרה: מספר היחידות יהיה 0.", "Joint": "משותף", "Matches your fund": "תואם לקרן שלכם", "Invested": "הושקע",
     "New fund. Goal": "קרן חדשה. ייעוד", "Emergency": "חירום", "Save these funds": "שמירת הקרנות",
     "Estimated: older than the file, at the broker's average cost": "הערכה: ישן יותר מהקובץ, לפי עלות ממוצעת של הברוקר",

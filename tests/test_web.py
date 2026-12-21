@@ -165,3 +165,17 @@ def test_saving_a_plan_stores_no_amount_in_the_audit_log(client):
     client.post("/session/2026-10/plan", data={"savings_amount": "8123", "alloc_short_term": "6000"})
     rows = client.db.execute("SELECT detail FROM audit_log WHERE action = 'plan_saved'").fetchall()
     assert rows and not any("8123" in r["detail"] or "812300" in r["detail"] or "savings" in r["detail"] for r in rows)
+
+
+def test_import_cash_is_shown_editable_and_saved(client):
+    from test_brokers import TX_HEAD, make_xlsx
+    deposit = ["Y", "1", "העברה", "01/10/2025", "01/10/2025", "", "", "", "", "", "", "1,000", "1,000", ""]
+    buy = ["A", "1159094", "ק/רצף", "12/10/2025", "12/10/2025", "3", "1", "1", "0", "0", "0", "300", "300", "0"]
+    _import_upload(client, {"transactions": ("t.xlsx", make_xlsx([TX_HEAD, deposit, buy]))})
+    page = client.get("/accounts/import/preview").text
+    assert "Free cash" in page and 'name="cash_amount" value="700"' in page
+    client.post("/accounts/import/confirm", data={"take_1159094": "on", "cash_take": "on", "cash_amount": "650.50",
+                "cash_bucket": "short_term", "owner": "Alex"}, follow_redirects=False)
+    row = client.db.execute("SELECT a.bucket, s.balance FROM accounts a JOIN snapshots s ON s.account_id = a.id "
+                            "WHERE a.name = 'Excellence cash'").fetchone()
+    assert tuple(row) == ("short_term", 65_050)
