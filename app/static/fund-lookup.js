@@ -151,11 +151,85 @@
       }
     }
 
-    symbol.addEventListener('input', () => {
+    // Names are searched on the server (/funds/search) and offered in a listbox under the
+    // box. (A native <datalist> hides options whose number doesn't contain the typed words.)
+    const matches = el('[role=listbox]');
+    const hebrew = document.documentElement.lang === 'he';
+    let searching = null;
+    let searchTimer = null;
+    let active = -1;
+
+    function close() {
+      clearTimeout(searchTimer);
+      if (searching) searching.abort();
+      matches.hidden = true;
+      matches.textContent = '';
+      active = -1;
+      symbol.setAttribute('aria-expanded', 'false');
+      symbol.removeAttribute('aria-activedescendant');
+    }
+    function highlight(i) {
+      const opts = matches.children;
+      if (!opts.length) return;
+      active = (i + opts.length) % opts.length;
+      Array.from(opts).forEach((o, n) => o.setAttribute('aria-selected', String(n === active)));
+      symbol.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    }
+    function pick(number) {
+      symbol.value = number;
+      close();
       clearTimeout(timer);
-      timer = setTimeout(run, 600);
+      run();
+    }
+    async function search() {
+      const q = symbol.value.trim();
+      if (searching) searching.abort();
+      if (q.length < 2 || ['hishtalmut', 'pension'].includes(bucket ? bucket.value : '')) { close(); return; }
+      searching = new AbortController();
+      try {
+        const resp = await fetch('/funds/search?' + new URLSearchParams({ q: q }), { credentials: 'same-origin', signal: searching.signal });
+        const found = await resp.json();
+        close();
+        found.forEach((f, n) => {
+          const o = document.createElement('li');
+          o.id = 'fund-match-' + n;
+          o.setAttribute('role', 'option');
+          o.setAttribute('aria-selected', 'false');
+          const name = document.createElement('bdi');
+          name.textContent = hebrew ? f.name_he || f.name_en : f.name_en || f.name_he;
+          const kind = document.createElement('small');
+          kind.textContent = f.number + ' · ' + t(f.kind === 'etf' ? 'ETF' : f.kind);
+          o.append(name, kind);
+          o.dataset.number = f.number;
+          o.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the box
+          o.addEventListener('click', () => pick(f.number));
+          matches.append(o);
+        });
+        matches.hidden = !found.length;
+        symbol.setAttribute('aria-expanded', String(found.length > 0));
+      } catch (err) { /* the box still works by hand */ }
+    }
+    symbol.addEventListener('blur', close);
+    symbol.addEventListener('keydown', (e) => {
+      if (matches.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlight(active + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(matches.children[active].dataset.number); }
+    }, true);
+
+    // A number or a ticker is looked up as it's typed; a name only searches the list.
+    const LOOKUP_LIKE = /^[0-9]{3,10}$|^[A-Za-z][A-Za-z0-9.\-]{0,11}$/;
+    symbol.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(search, 200);
+      clearTimeout(timer);
+      if (LOOKUP_LIKE.test(symbol.value.trim())) timer = setTimeout(run, 600);
     });
-    symbol.addEventListener('change', () => { clearTimeout(timer); run(); });
+    symbol.addEventListener('change', () => {
+      clearTimeout(timer);
+      if (!symbol.value.trim() || LOOKUP_LIKE.test(symbol.value.trim())) run(); // a name was only searched
+    });
     symbol.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); }
     });

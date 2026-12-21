@@ -6,6 +6,8 @@ import math
 import os
 import re
 import secrets
+import sys
+import time
 from urllib.parse import quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -21,10 +23,11 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, calculator, charts, db, estimates, exposure, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
+from . import alerts, auth, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars
 from .db import BUCKETS, audit, transaction
+from . import sources
 from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
 
 HERE = Path(__file__).parent
@@ -221,7 +224,7 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(request, "error.html", {"user": signed_in(request), "message": str(exc)}, status_code=409)
 
     def error_page(request: Request, status: int, message: str):
-        if request.url.path.startswith(("/auth/", "/funds/lookup")):  # read by a script
+        if request.url.path.startswith(("/auth/", "/funds/lookup", "/funds/search")):  # read by a script
             return JSONResponse({"detail": message}, status_code=status)
         title = "Page not found" if status == 404 else "That didn't work"
         return templates.TemplateResponse(request, "error.html", {"user": signed_in(request), "title": title, "message": message},
@@ -1072,6 +1075,21 @@ def create_app() -> FastAPI:
     @app.get("/funds/lookup")
     def fund_lookup(q: str = "", bucket: str = "", user=Depends(current_user)):
         return JSONResponse(lookup.lookup(conn, q[:40], bucket))
+
+    fund_list_failed = [-1e9]  # when the last first-time fetch failed (time.monotonic)
+
+    @app.get("/funds/search")
+    def fund_search(q: str = "", user=Depends(current_user)):
+        if not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
+            if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
+                return JSONResponse([])
+            try:
+                funds_list.refresh(conn)
+            except Exception as exc:  # the form still works by hand
+                fund_list_failed[0] = time.monotonic()
+                print(f"fund list: {exc}", file=sys.stderr)
+                return JSONResponse([])
+        return JSONResponse(funds_list.search(conn, q))
 
     @app.get("/accounts/add-several", response_class=HTMLResponse)
     def account_add_several_page(request: Request, user=Depends(current_user)):

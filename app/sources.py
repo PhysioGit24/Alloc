@@ -191,7 +191,40 @@ MAYA_HISTORY_DAYS = 45  # one page of daily closes; plenty for "today's price"
 
 
 TASE_HEADERS = {"Cache-Control": "no-cache", "referer": "https://www.tase.co.il/"}
+TASE_LIST_URL = "https://api.tase.co.il/api/content/searchentities?lang={lang}"
 MAYA_HEADERS = {"referer": "https://maya.tase.co.il/"}
+
+
+def parse_tase_list(he: list, en: list) -> list[dict]:
+    """TASE's searchable securities -> funds, ETFs and stocks only."""
+    if not isinstance(he, list) or not isinstance(en, list):
+        raise SourceError("TASE list: unexpected response")
+    names = {str(r["Id"]): r.get("Name") or "" for r in en if isinstance(r, dict) and "Id" in r}
+    rows = []
+    for r in he:
+        if not isinstance(r, dict) or r.get("Id") is None or not r.get("Name"):
+            continue
+        try:
+            typ = int(r.get("Type"))
+        except (TypeError, ValueError):
+            continue
+        sub = r.get("SubTypeDesc") or ""
+        if typ == 4:
+            kind = "fund"
+        elif typ == 1 and sub.startswith(("קרן סל", "קרן חוץ")):
+            kind = "etf"
+        elif typ == 1 and sub == "מניות":
+            kind = "stock"
+        else:
+            continue
+        number = str(r["Id"])
+        rows.append({"number": number, "name_he": r["Name"], "name_en": names.get(number, ""),
+                     "symbol": r.get("Smb") or "", "kind": kind})
+    return rows
+
+
+def fetch_tase_list() -> list[dict]:
+    return parse_tase_list(*(_get_json(TASE_LIST_URL.format(lang=lang), TASE_HEADERS) for lang in (0, 1)))
 
 
 def parse_maya_security(data: dict) -> list[tuple[str, float]]:

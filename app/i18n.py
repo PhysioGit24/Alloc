@@ -165,6 +165,7 @@ HE = {
     # Adding funds
     "Add several": "הוספת כמה קרנות", "Add several funds": "הוספת כמה קרנות", "Just one": "רק אחת",
     "Fund number or ticker": "מספר קרן או טיקר", "e.g. 1183441 or VOO": "למשל 1183441 או VOO",
+    "Fund name, number or ticker": "שם, מספר קרן או טיקר", "e.g. S&P 500, 1183441 or VOO": "למשל S&P 500, ‏1183441 או VOO",
     "Leave it empty for a deposit or cash.": "השאירו ריק לפיקדון או למזומן.",
     "No number? Add a deposit or cash instead": "אין מספר? אפשר להוסיף פיקדון או מזומן",
     "e.g. Bank deposit": "למשל פיקדון בבנק", "e.g. 40": "למשל 40", "e.g. 30": "למשל 30", "Balance today ₪": "היתרה היום ₪",
@@ -495,6 +496,7 @@ HE = {
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
 JS = {
+    "fund": "קרן", "ETF": "קרן סל", "stock": "מניה",
     "The TASE number from your broker's app, or a ticker like VOO.": "מספר הקרן בבורסה מהאפליקציה של בית ההשקעות, או טיקר כמו VOO.",
     "A deposit or cash: type its name and how much is in it today.": "פיקדון או מזומן: הקלידו שם וכמה כסף יש בו היום.",
     "Looking up {q}…": "מחפשים את {q}…",
