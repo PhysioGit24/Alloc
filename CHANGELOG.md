@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Import from a broker file
+
+- Import funds and every purchase from an Excellence export file (transactions, and optionally holdings). Nothing is saved until you confirm the preview; the files and your account number are never stored
+- Units the history doesn't explain become one estimated, older purchase at the broker's average cost. Gain and tax use the imported cost
+- Psagot is next. Sells are read as `מ/רצף`, which is unconfirmed against a real file
+
 ### Find a fund by name
 
 - On the add-fund form, typing part of a fund's name (Hebrew or English), number or symbol opens a dropdown of matching TASE funds, ETFs and stocks; picking one fills in its number and runs the usual lookup. The list is kept on the server and refreshed by the daily job. Old manager names still work: Psagot and Excellence find the IBI, Phoenix and KSM funds that replaced them

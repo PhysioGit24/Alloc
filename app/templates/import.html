@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Import from broker file') }}{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+<p class="eyebrow"><a href="/accounts">{{ _('Accounts') }}</a></p>
+<h1>{{ _('Import from broker file') }}</h1>
+<p class="muted">{{ _("Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.") }}</p>
+<section class="card">
+  <h2>{{ _('How to get the files') }}</h2>
+  {% for k, b in brokers.items() %}
+  <p class="muted"><strong>{{ b.name }}</strong></p>
+  <ol>{% for step in b.howto %}<li>{{ step|tr }}</li>{% endfor %}</ol>
+  {% endfor %}
+</section>
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
+<form method="post" action="/accounts/import" enctype="multipart/form-data" class="card">
+  <label>{{ _('Broker') }}
+    <select name="broker">{% for k, b in brokers.items() %}<option value="{{ k }}">{{ b.name }}</option>{% endfor %}</select></label>
+  <label>{{ _('Transactions file (.xlsx)') }} <input type="file" name="transactions" accept=".xlsx" required></label>
+  <label>{{ _('Holdings file (.xlsx), optional but recommended') }} <input type="file" name="holdings" accept=".xlsx"></label>
+  <button class="primary block">{{ _('Preview') }}</button>
+</form>
+{% endblock %}

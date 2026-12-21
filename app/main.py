@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
+from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars
 from .db import BUCKETS, audit, transaction
@@ -1368,6 +1368,7 @@ def create_app() -> FastAPI:
         return RedirectResponse("/goals", status_code=303)
 
     setup.add_routes(app, conn, current_user, render, new_account)
+    brokers.add_routes(app, conn, current_user, render)
 
     # ---- dynamic investment calculator ----------------------------------------
 

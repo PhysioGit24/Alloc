@@ -1,0 +1,299 @@
+import io
+import zipfile
+from xml.sax.saxutils import escape
+
+import pytest
+
+from app import brokers
+from app.brokers import BrokerFileError, read_xlsx
+
+
+def _col(i):
+    return chr(ord("A") + i)
+
+
+def make_xlsx(rows, inline=False):
+    """Minimal synthetic xlsx: text via shared strings (or inline), numbers plain."""
+    shared, out = [], []
+    for r, row in enumerate(rows, 1):
+        cells = []
+        for c, v in enumerate(row):
+            ref = f"{_col(c)}{r}"
+            if isinstance(v, (int, float)):
+                cells.append(f'<c r="{ref}"><v>{v}</v></c>')
+            elif inline:
+                cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{escape(v)}</t></is></c>')
+            else:
+                shared.append(v)
+                cells.append(f'<c r="{ref}" t="s"><v>{len(shared) - 1}</v></c>')
+        out.append(f'<row r="{r}">{"".join(cells)}</row>')
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    sheet = f'<worksheet {ns}><sheetData>{"".join(out)}</sheetData></worksheet>'
+    sst = f'<sst {ns}>{"".join(f"<si><t>{escape(s)}</t></si>" for s in shared)}</sst>'
+    wb = (f'<workbook {ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          '<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>')
+    rels = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("xl/workbook.xml", wb)
+        z.writestr("xl/_rels/workbook.xml.rels", rels)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+        z.writestr("xl/sharedStrings.xml", sst)
+    return buf.getvalue()
+
+
+def test_read_xlsx_roundtrip():
+    rows = [["שם נייר", "כמות"], ["X", 30]]
+    assert read_xlsx(make_xlsx(rows)) == [["שם נייר", "כמות"], ["X", "30"]]
+    assert read_xlsx(make_xlsx(rows, inline=True)) == [["שם נייר", "כמות"], ["X", "30"]]
+
+
+def test_read_xlsx_rejects_non_xlsx():
+    with pytest.raises(BrokerFileError):
+        read_xlsx(b"not a zip")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("hello.txt", "x")
+    with pytest.raises(BrokerFileError):
+        read_xlsx(buf.getvalue())
+
+
+TX_HEAD = ["שם נייר", "מספר נייר", "פעולה", "תאריך הזנה", "תאריך נכונות", "כמות", "שער", "שער המרה",
+           'סכום מס בחו"ל', "סכום מס ישראל", "אחוז מס", "שווי כולל", "שווי כולל בשקלים", "עמלה"]
+HOLD_HEAD = ["שם נייר", "מספר נייר", "שער אחרון", "כמות בתיק", "שווי אחזקה (₪)", "שווי במטבע",
+             "שינוי יומי %", "שינוי יומי במטבע", "שער עלות"]
+TITLES = [["דוח תנועות"], ["חשבון: 123-456789"], ["תאריך נכונות: 21/12/2026"], [""]]
+BUY = ["איישרס.חMSCIEUR", "1159094", "ק/רצף", "12/10/2026", "12/10/2026", "30", "35,500", "1", "0", "0", "0",
+       "10,650", "10,650", "7.46"]
+
+
+def tx_rows(*rows):
+    return TITLES + [TX_HEAD, *rows]
+
+
+def test_parse_transactions_buys():
+    trades, skipped, first, _ = brokers.parse_transactions(tx_rows(BUY), "excellence")
+    assert trades == [brokers.Trade("1159094", "איישרס.חMSCIEUR", "2026-10-12", "buy", 30.0, 1_065_000, 746)]
+    assert skipped == {} and first == "2026-10-12"
+
+
+def test_parse_transactions_skips_cash_rows():
+    def row(action, symbol="1"):
+        return ["Y", symbol, action] + BUY[3:]
+    rows = tx_rows(BUY, row("הפקדה"), row("ד.טפול"), row("ריבית"), row("העברה"),
+                   row("ק/רצף", "9993983"), row("משהו חדש"))
+    trades, skipped, _, _ = brokers.parse_transactions(rows, "excellence")
+    assert len(trades) == 1
+    assert sum(skipped.values()) == 6 and skipped["משהו חדש"] == 1
+
+
+def test_parse_transactions_sell():
+    sell = ["X", "1159094", "מ/רצף"] + BUY[3:]
+    trades, _, _, _ = brokers.parse_transactions(tx_rows(sell), "excellence")
+    assert trades[0].action == "sell" and trades[0].units == 30.0
+
+
+def test_parse_transactions_foreign_rate_skipped():
+    row = BUY[:7] + ["3.7"] + BUY[8:]
+    trades, skipped, _, _ = brokers.parse_transactions(tx_rows(row), "excellence")
+    assert trades == [] and skipped == {"foreign currency": 1}
+
+
+def test_parse_holdings():
+    row = ["X", "1186063", "28,420", "85", "24,157", "24,157", "0", "0", "22,073.32"]
+    held = brokers.parse_holdings(TITLES + [HOLD_HEAD, row], "excellence")
+    assert held == {"1186063": brokers.Held("1186063", "X", 85.0, 28420, 22073, 2_415_700)}
+
+
+def test_wrong_file_errors():
+    with pytest.raises(BrokerFileError, match="transactions"):
+        brokers.parse_transactions(TITLES + [HOLD_HEAD], "excellence")
+    with pytest.raises(BrokerFileError, match="holdings"):
+        brokers.parse_holdings(tx_rows(BUY), "excellence")
+
+
+def T(symbol, date, action, units, amount, fee=0):
+    return brokers.Trade(symbol, "N" + symbol, date, action, units, amount, fee)
+
+
+def test_header_match_ignores_extra_spaces():
+    head = ["  שם   נייר", "מספר נייר "] + HOLD_HEAD[2:]
+    row = ["X", "1186063", "28,420", "85", "24,157", "24,157", "0", "0", "22,073.32"]
+    assert "1186063" in brokers.parse_holdings([head, row], "excellence")
+
+
+def test_held_lots_fifo():
+    trades = [T("1", "2024-01-01", "buy", 10, 9_000, 1_000), T("1", "2024-06-01", "buy", 10, 20_000),
+              T("1", "2024-07-01", "sell", 15, 30_000)]
+    assert brokers.held_lots(trades) == [brokers.Lot("2024-06-01", 5, 10_000, False)]
+
+
+def test_combine_estimated_before_lot():
+    held = {"1": brokers.Held("1", "N1", 100, 2000, 1500, 200_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 96_000)], held, "2024-03-01")
+    assert f.lots == [brokers.Lot("2024-02-29", 40, 54_000, True), brokers.Lot("2024-03-01", 60, 96_000, False)]
+    assert (f.units, f.cost, f.value, f.flags) == (100, 150_000, 200_000, [])
+
+
+def test_combine_estimated_falls_back_to_avg_cost():
+    held = {"1": brokers.Held("1", "N1", 100, 2000, 1500, 200_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 160_000)], held, "2024-03-01")
+    assert f.lots[0] == brokers.Lot("2024-02-29", 40, 60_000, True)
+    assert f.flags == ["estimate uses the broker's average cost"]
+
+
+def test_combine_more_history_than_holdings():
+    held = {"1": brokers.Held("1", "N1", 50, 2000, 1500, 100_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 96_000)], held, "2024-03-01")
+    assert f.flags == ["history shows more units than the holdings file"]
+    assert f.lots == [brokers.Lot("2024-03-01", 60, 96_000, False)]
+
+
+def test_combine_without_holdings():
+    trades = [T("1", "2024-03-01", "buy", 60, 96_000), T("1", "2024-04-01", "sell", 10, 20_000)]
+    (f,) = brokers.combine(trades, None, "2024-03-01")
+    assert (f.units, f.value, len(f.lots), f.cost) == (50, None, 1, 80_000)
+
+
+def test_combine_holdings_only_fund():
+    held = {"2": brokers.Held("2", "H", 10, 2000, 1500, 20_000)}
+    (f,) = brokers.combine([], held, "2024-03-01")
+    assert f.lots == [brokers.Lot("2024-02-29", 10, 15_000, True)] and f.trades == []
+
+
+def _plan(units=100, cost=150_000, value=200_000, symbol="1183441", trades=None):
+    lots = [brokers.Lot("2024-01-01", units / 2, cost // 2, False), brokers.Lot("2024-03-01", units / 2, cost // 2, False)]
+    ts = trades if trades is not None else [T(symbol, "2024-01-01", "buy", units / 2, cost // 2),
+                                            T(symbol, "2024-03-01", "buy", units / 2, cost // 2)]
+    return brokers.FundPlan(symbol, "Fund", ts, lots, units, cost, value, [])
+
+
+def _save(conn, plan, choices=None, on="2026-12-21"):
+    choices = choices if choices is not None else {plan.symbol: {"bucket": "long_term", "owner": "joint"}}
+    return brokers.save_import(conn, "Alex", "excellence", [plan], choices, on)
+
+
+def test_save_creates_fund_with_trades(conn):
+    plan = _plan()
+    plan.lots.insert(0, brokers.Lot("2023-12-31", 10, 5_000, True))
+    plan.units, plan.cost = 110, 155_000
+    out = _save(conn, plan, {"1183441": {"bucket": "ira", "owner": "Alex"}})
+    assert out == {"funds": 1, "trades": 3, "created": 1}
+    a = conn.execute("SELECT * FROM accounts").fetchone()
+    assert (a["name"], a["symbol"], a["price_source"], a["institution"], a["bucket"], a["portfolio"], a["owner"]) == \
+        ("Fund", "1183441", "maya", "Excellence", "long_term", "ira", "Alex")
+    assert (a["shares"], a["invested"], a["tracked_units"], a["tracked_basis"]) == (110, 155_000, 110, 155_000)
+    assert a["invested_date"] == a["tracked_since"] and "2023-12-31" < a["invested_date"] < "2024-03-01"
+    assert conn.execute("SELECT COUNT(*) FROM trades WHERE estimated = 1").fetchone()[0] == 1
+    s = conn.execute("SELECT date, balance, kind FROM snapshots").fetchall()
+    assert [tuple(r) for r in s] == [("2026-12-21", 200_000, "entered")]
+
+
+def test_save_matches_existing_fund(conn):
+    conn.execute("INSERT INTO accounts (name, bucket, symbol, shares, invested) VALUES ('Mine','long_term','1183441.TA',5,100)")
+    out = _save(conn, _plan())
+    assert out["created"] == 0
+    rows = conn.execute("SELECT name, shares, invested FROM accounts").fetchall()
+    assert [tuple(r) for r in rows] == [("Mine", 100, 150_000)]
+
+
+def test_save_twice_is_idempotent(conn):
+    twin = [T("1183441", "2024-01-01", "buy", 5, 100)] * 2
+    plan = _plan(trades=twin)
+    assert _save(conn, plan)["trades"] == 2
+    assert _save(conn, plan)["trades"] == 0
+    assert conn.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 1
+
+
+def test_save_unticked_fund_untouched(conn):
+    assert _save(conn, _plan(), {}) == {"funds": 0, "trades": 0, "created": 0}
+    assert conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0
+
+
+def test_save_audit_has_counts_only(conn):
+    import json
+    _save(conn, _plan())
+    row = conn.execute("SELECT detail FROM audit_log WHERE action = 'broker_imported'").fetchone()
+    assert json.loads(row["detail"]) == {"broker": "excellence", "funds": 1, "trades": 2}
+
+
+def test_gain_uses_imported_cost(conn):
+    from app import gains, tax
+    _save(conn, _plan())
+    a = conn.execute("SELECT * FROM accounts").fetchone()
+    g = gains.of(200_000, a)
+    assert g["basis"] == 150_000 and g["gain"] == 50_000
+    assert tax.fund_tax(conn, a, 200_000, "2026-12-21")["cost"] == 150_000
+
+
+@pytest.mark.parametrize("bad", ["inf", "nan", "1e999"])
+def test_non_finite_numbers_are_a_friendly_error(bad):
+    row = BUY[:5] + [bad] + BUY[6:]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_transactions(tx_rows(row), "excellence")
+    hrow = ["X", "1186063", "28,420", bad, "24,157", "24,157", "0", "0", "22,073.32"]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_holdings(TITLES + [HOLD_HEAD, hrow], "excellence")
+
+
+def test_impossible_date_is_a_friendly_error():
+    row = BUY[:3] + ["31/02/2026", "31/02/2026"] + BUY[5:]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_transactions(tx_rows(row), "excellence")
+
+
+def test_save_fully_sold_fund_zeroes_existing(conn):
+    conn.execute("INSERT INTO accounts (name, bucket, symbol, shares, invested, tracked_units, tracked_basis, tracked_since, "
+                 "invested_date) VALUES ('Mine','long_term','1183441',5,100,5,100,'2024-01-01','2024-01-01')")
+    plan = brokers.FundPlan("1183441", "Fund", [T("1183441", "2024-01-01", "buy", 5, 100),
+                                                T("1183441", "2024-02-01", "sell", 5, 120)], [], 0, 0, 0, [])
+    _save(conn, plan)
+    a = conn.execute("SELECT shares, invested, tracked_units, tracked_basis FROM accounts").fetchone()
+    assert tuple(a) == (0, 0, 0, 0)
+
+
+def test_reimport_with_other_first_date_keeps_one_estimated_lot(conn):
+    def plan(day):
+        p = _plan()
+        p.lots.insert(0, brokers.Lot(day, 10, 5_000, True))
+        return p
+    _save(conn, plan("2023-12-31"))
+    _save(conn, plan("2020-01-01"))
+    rows = conn.execute("SELECT date FROM trades WHERE estimated = 1").fetchall()
+    assert [r["date"] for r in rows] == ["2020-01-01"]
+
+
+def _cash_row(action, amount, symbol="1"):
+    return ["Y", symbol, action, "01/10/2026", "01/10/2026", "", "", "", "", "", "", amount, amount, ""]
+
+
+def _buy(amount, fee, units="1"):
+    return ["F", "1159094", "ק/רצף", "12/10/2026", "12/10/2026", units, "1", "1", "0", "0", "0", amount, amount, fee]
+
+
+def test_cash_from_transactions():
+    rows = tx_rows(_cash_row("העברה", "20,000"), _buy("10,650", "7.46"), _buy("2,993.98", "3"), _buy("6,617.10", "4.63"),
+                   _cash_row("ד.טפול", "-15"), _cash_row("ריבית", "0.44"), _cash_row("ק/רצף", "3.75", "9993983"))
+    cash = brokers.parse_transactions(rows, "excellence")[3]
+    assert cash == 2_000_000 - (1_065_000 + 746) - (299_398 + 300) - (661_710 + 463) - 1_500 + 44 + 375
+
+
+def test_cash_sell_adds_back():
+    sell = _buy("1,000", "2")
+    sell[2] = "מ/רצף"
+    assert brokers.parse_transactions(tx_rows(sell), "excellence")[3] == 100_000 - 200
+
+
+def test_save_cash_account_once(conn):
+    def save(cash):
+        return brokers.save_import(conn, "Alex", "excellence", [], {}, "2026-12-21", cash=cash, cash_bucket="emergency",
+                                   owner="Alex")
+    save(50_000)
+    save(50_000)
+    save(60_000)
+    (a,) = conn.execute("SELECT * FROM accounts").fetchall()
+    assert (a["name"], a["institution"], a["bucket"], a["owner"], a["price_source"], a["exposure_market"],
+            a["exposure_currency"]) == ("Excellence cash", "Excellence", "emergency", "Alex", "", "cash", "ILS")
+    assert [r["balance"] for r in conn.execute("SELECT balance FROM snapshots ORDER BY id")] == [50_000, 60_000]

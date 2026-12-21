@@ -3,12 +3,14 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ _('Accounts') }}</h1>
+  <a class="button secondary" href="/accounts/import">{{ _('Import from broker file') }}</a>
   <div class="seg" role="tablist" aria-label="{{ _('View accounts') }}">
     <a href="/accounts?view=goal" aria-current="{{ 'true' if view == 'goal' else 'false' }}">{{ _('By goal') }}</a>
     <a href="/accounts?view=broker" aria-current="{{ 'true' if view == 'broker' else 'false' }}">{{ _('By broker') }}</a>
   </div>
 </div>
 
+{% if request.query_params.get('imported') %}<p class="banner ok" role="status">{{ _('Imported from the broker file. Check the funds below.') }}</p>{% endif %}
 {% if request.query_params.get('nodate') %}<p class="banner" role="status">{{ _("Saved. There's no price for that purchase date, so the gain counts from the day you entered the fund.") }}</p>{% endif %}
 {% if view == 'broker' %}
 {% if broker_tiles %}

@@ -492,6 +492,45 @@ HE = {
     "Approve {n} orders?": "לאשר {n} פקודות?", "Approve {n} orders · {amount}": "אישור {n} פקודות · {amount}",
     "This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.":
         "הפקודות נשמרות ביומן ההחלטות, ואחרי ששניכם מאשרים, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
+    # Importing a broker file
+    "Import from broker file": "ייבוא מקובץ של הברוקר",
+    "Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.":
+        "הורידו מאתר הברוקר את התנועות (תנועות היסטוריות), ואם אפשר גם את היתרות (יתרות מקוונות). תראו הכול לפני ששומרים משהו. הקבצים נקראים ונזרקים, ומספר החשבון והשם שלכם לא נקראים בכלל.",
+    "Broker": "ברוקר", "Transactions file (.xlsx)": "קובץ תנועות (.xlsx)",
+    "Holdings file (.xlsx), optional but recommended": "קובץ יתרות (.xlsx), לא חובה אבל מומלץ",
+    "Preview": "תצוגה מקדימה", "Check before saving": "בדיקה לפני שמירה",
+    "Nothing is saved until you confirm. Untick a fund to leave it out.": "שום דבר לא נשמר עד שמאשרים. הסירו סימון מקרן כדי להשאיר אותה בחוץ.",
+    "No holdings file, so units are what the transactions add up to, and sells are not checked.":
+        "אין קובץ יתרות, ולכן היחידות הן מה שהתנועות מסתכמות בו, ומכירות לא נבדקות.",
+    "foreign currency": "מטבע חוץ", "Owner of these funds": "הבעלים של הקרנות",
+    "Skipped rows (not purchases or sales, but they count toward free cash):": "שורות שדולגו (לא קניות או מכירות, אבל הן נספרות במזומן הפנוי):",
+    "Free cash": "מזומן פנוי", "Amount ₪": "סכום ₪",
+    "Worked out from the file. Right only if the file starts on the day the account opened.": "חושב מהקובץ. נכון רק אם הקובץ מתחיל ביום פתיחת החשבון.",
+    "Type the free cash as an amount in shekels.": "הקלידו את המזומן הפנוי כסכום בשקלים.",
+    "How to get the files": "איך משיגים את הקבצים",
+    'Transactions: in Excellence\'s trading system open "תנועות היסטוריות" (historical transactions), set the start date to the day the account opened, and export to Excel.':
+        'תנועות: במערכת המסחר של אקסלנס פתחו את "תנועות היסטוריות", הגדירו כתאריך התחלה את היום שבו החשבון נפתח, וייצאו לאקסל.',
+    'Holdings (optional): open "יתרות מקוונות" (online balances) and export to Excel.':
+        'יתרות (לא חובה): פתחו את "יתרות מקוונות" וייצאו לאקסל.',
+    "Free cash is worked out from the transactions file, so it is only right when the file starts on the day the account opened.":
+        "המזומן הפנוי מחושב מקובץ התנועות, ולכן הוא נכון רק אם הקובץ מתחיל ביום שבו החשבון נפתח.",
+    "The account number at the top of the files is never read or saved.": "מספר החשבון שבראש הקבצים לא נקרא ולא נשמר אף פעם.",
+    "Sold: units will be 0.": "נמכרה: מספר היחידות יהיה 0.", "Joint": "משותף", "Matches your fund": "תואם לקרן שלכם", "Invested": "הושקע",
+    "New fund. Goal": "קרן חדשה. ייעוד", "Emergency": "חירום", "Save these funds": "שמירת הקרנות",
+    "Estimated: older than the file, at the broker's average cost": "הערכה: ישן יותר מהקובץ, לפי עלות ממוצעת של הברוקר",
+    "Imported from the broker file. Check the funds below.": "הייבוא מקובץ הברוקר הושלם. כדאי לבדוק את הקרנות שלמטה.",
+    "estimate uses the broker's average cost": "ההערכה לפי העלות הממוצעת של הברוקר",
+    "history shows more units than the holdings file": "ההיסטוריה מראה יותר יחידות מקובץ היתרות",
+    "sells exceed the purchases in the file": "המכירות גדולות מהקניות שבקובץ",
+    "Choose a broker.": "בחרו ברוקר.", "Attach the transactions file.": "צרפו את קובץ התנועות.",
+    "No purchases or holdings were found in the files.": "לא נמצאו קניות או יתרות בקבצים.",
+    "This is not an Excel (.xlsx) file.": "זה לא קובץ אקסל (.xlsx).",
+    "The file is too large to read.": "הקובץ גדול מדי לקריאה.", "The file is larger than 5 MB.": "הקובץ גדול מ־5MB.",
+    "This Excel file could not be read.": "לא הצלחנו לקרוא את קובץ האקסל.",
+    "This is not the transactions file: its column headings were not found.": "זה לא קובץ התנועות: לא נמצאו בו כותרות העמודות.",
+    "This is not the holdings file: its column headings were not found.": "זה לא קובץ היתרות: לא נמצאו בו כותרות העמודות.",
+    "A row in the transactions file could not be read.": "לא הצלחנו לקרוא שורה בקובץ התנועות.",
+    "A row in the holdings file could not be read.": "לא הצלחנו לקרוא שורה בקובץ היתרות.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
