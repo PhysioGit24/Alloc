@@ -97,6 +97,7 @@ def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
         plans.append(GoalPlan(dict(g), funded, months, needed, ""))
     # Within a bucket (earliest date first) each goal takes its share of the recent pace.
     has_history = conn.execute("SELECT 1 FROM sessions WHERE status = 'approved' LIMIT 1").fetchone()
+    total_pace = sum(recent_monthly(conn, b) for b in BUCKETS)
     full_pace: dict[str, int] = {}
     pace_left: dict[str, int] = {}
     for p in plans:
@@ -115,7 +116,7 @@ def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
             p.status = "past_due"
         elif not has_history:
             p.status = "starting"  # no approved month yet, so no pace to judge
-        elif p.monthly_needed > 3 * max(full_pace[bucket], 1):
+        elif p.monthly_needed > max(3 * full_pace[bucket], total_pace):
             p.status = "unreachable"
             _suggest(conn, p, full_pace[bucket], today)
         else:
@@ -154,7 +155,7 @@ def suggest_split(conn, savings: int, today: date | None = None) -> list[Suggest
         take("emergency", status["shortfall"],
              f"Brings the emergency fund toward {status['min']:g} months of living expenses.")
 
-    short = [p for p in goal_plans(conn, today) if p.goal["bucket"] == "short_term" and p.monthly_needed]
+    short = [p for p in goal_plans(conn, today) if p.goal["bucket"] == "short_term" and p.monthly_needed and p.status != "past_due"]
     if short:
         names = ", ".join(p.goal["name"] for p in short)
         take("short_term", sum(p.monthly_needed for p in short), f"Keeps on schedule: {names}.")

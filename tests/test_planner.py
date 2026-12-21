@@ -125,3 +125,20 @@ def test_past_dated_goal_is_funded_after_current_ones(conn):
     conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
                  "('short_term', 'Stale', 500000, '2026-01-01')")
     assert funded() == {"Holiday": before, "Stale": 0}
+
+
+def test_small_goal_in_an_idle_bucket_is_behind_not_unreachable(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda c, b, *a: 5000_00 if b == "long_term" else 0)
+    setup(conn, short=0)
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Bike', 50000, '2027-04-01')")
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = 'x'")
+    assert planner.goal_plans(conn, date(2026, 10, 17))[0].status == "behind"
+
+
+def test_suggest_split_ignores_past_due_goals(conn):
+    setup(conn, emergency=36_000_00, short=0)
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Stale', 500000, '2026-01-01')")
+    alloc = planner.as_allocation(planner.suggest_split(conn, 10_000_00, date(2026, 10, 17)))
+    assert alloc["short_term"] == 0 and alloc["long_term"] == 10_000_00
