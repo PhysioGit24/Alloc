@@ -120,5 +120,5 @@
 
 **Files:** `CHANGELOG.md`, `README.md` (feature list line), `STATUS.md` if present (test count).
 
-- [ ] Add an entry: "Import funds and every purchase from an Excellence export file". Note that Psagot is next and sells are read as `מ/רצף`, unconfirmed.
-- [ ] Commit "Changelog: broker file import".
+- [x] Add an entry: "Import funds and every purchase from an Excellence export file". Note that Psagot is next and sells are read as `מ/רצף`, unconfirmed.
+- [x] Commit "Changelog: broker file import".

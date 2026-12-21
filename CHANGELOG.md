@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Import from a broker file
+
+- Import funds and every purchase from an Excellence export file (transactions, and optionally holdings). Nothing is saved until you confirm the preview; the files and your account number are never stored
+- Units the history doesn't explain become one estimated, older purchase at the broker's average cost. Gain and tax use the imported cost
+- Psagot is next. Sells are read as `מ/רצף`, which is unconfirmed against a real file
+
 ### Pounds and euros
 
 - Funds priced in pounds or euros convert to shekels correctly. London funds quoted in pence (GBp) are turned into pounds, and agorot and cents into shekels and dollars or euros, before any conversion, so prices are no longer 100 times too high

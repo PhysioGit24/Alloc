@@ -56,6 +56,7 @@ This assumes the server setup guide was followed.
 - **First-time setup**: goals, comfort with drops, your own split of stocks, bonds and cash, then accounts and funds.
 - **Monthly session**: update balances, decide where this month's savings go, see what to buy, and approve together. An approved month is locked.
 - **Accounts**: each fund by its Tel Aviv Stock Exchange number or ticker, with units, target share and gain since you bought it.
+- **Import from a broker file**: upload Excellence's transactions (and holdings) export to set up funds with every purchase, after a preview.
 - **Calculator**: splits new money between funds to move towards the targets you set.
 - **Goals**: what each goal needs a month, and what early retirement would take by the rule of 300.
 - **Net worth, returns and exposure**: after-tax estimate, money-weighted returns next to the S&P 500, and exposure by country, sector, currency and more.
