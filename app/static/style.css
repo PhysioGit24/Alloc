@@ -2,8 +2,8 @@
    Every color on every page comes from these tokens; nothing is hard-coded below. */
 :root {
   --bg: #0b0e11; --card: #12161b; --surface-2: #171c22; --line: #1f262e; --ctl: #5c656e;
-  --text: #c9ced3; --muted: #7a838c; --tile: #e6e9ec;
-  --accent: #b9c0c7; --accent-2: #7a838c; --accent-text: #0b0e11; --accent-soft: #171c22;
+  --text: #c9ced3; --muted: #8b949e; --tile: #e6e9ec;
+  --accent: #b9c0c7; --accent-2: #8b949e; --accent-text: #0b0e11; --accent-soft: #171c22;
   /* Two signal colors only: up and down. "Warn" is a quiet grey, not a third hue. */
   --good: #3ecf8e; --bad: #ff6b6b; --warn: #b9c0c7; --good-soft: #19322c; --warn-soft: #171c22; --bad-soft: #362327;
   --banner: #171c22;

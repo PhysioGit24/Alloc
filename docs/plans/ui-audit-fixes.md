@@ -53,4 +53,4 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   long muted parentheticals moved to `.row-note`; Accounts row meta drops the ticker below
   400px; `th { white-space: nowrap }`; Calculator title "What to buy" with a one-line intro
   and the amount input first; light `--ctl: #7a838c`.
-- [ ] 10. Full suite, update STATUS.md if present, independent review, PR, preview on 8090.
+- [x] 10. Full suite, update STATUS.md if present, independent review, PR, preview on 8090. (Preview on 8090 not done; no STATUS.md.)

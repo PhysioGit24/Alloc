@@ -77,7 +77,7 @@
     <div class="whatif-money">
       <label for="monthly" id="monthly-label">{{ _('Monthly long-term + IRA savings:') }} <span id="monthly-value">{{ whatif.monthly_savings|money }}</span></label>
       <input type="range" id="monthly" name="monthly" min="0" max="{{ whatif.max_savings }}" step="100" data-exact="{{ whatif.monthly_savings / 100 }}" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}">
-      <div class="whatif-stepper">
+      <div class="whatif-stepper" role="group" aria-labelledby="monthly-label">
         <button type="button" class="secondary" data-for="monthly" data-step="-500" aria-label="−₪500">−</button>
         <input type="number" disabled inputmode="numeric" min="0" step="100" data-for="monthly" aria-labelledby="monthly-label" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}">
         <button type="button" class="secondary" data-for="monthly" data-step="500" aria-label="+₪500">+</button>
@@ -86,7 +86,7 @@
     <div class="whatif-money">
       <label for="pension_monthly" id="pension_monthly-label">{{ _('Monthly pension + Hishtalmut deposits:') }} <span id="pension-monthly-value">{{ whatif.monthly_pension|money }}</span></label>
       <input type="range" id="pension_monthly" name="pension_monthly" min="0" max="{{ whatif.max_pension }}" step="100" data-exact="{{ whatif.monthly_pension / 100 }}" value="{{ '%.0f'|format(whatif.monthly_pension / 100) }}">
-      <div class="whatif-stepper">
+      <div class="whatif-stepper" role="group" aria-labelledby="pension_monthly-label">
         <button type="button" class="secondary" data-for="pension_monthly" data-step="-500" aria-label="−₪500">−</button>
         <input type="number" disabled inputmode="numeric" min="0" step="100" data-for="pension_monthly" aria-labelledby="pension_monthly-label" value="{{ '%.0f'|format(whatif.monthly_pension / 100) }}">
         <button type="button" class="secondary" data-for="pension_monthly" data-step="500" aria-label="+₪500">+</button>
