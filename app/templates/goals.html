@@ -3,7 +3,7 @@
 {% block main_class %}trade{% endblock %}
 {% block content %}
 {% from "_ui.html" import meter with context %}
-{% set STATUS = {'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'} %}
+{% set STATUS = {'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'past_due': 'Date passed', 'unreachable': 'Not reachable', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'} %}
 <header class="topbar"><h1>{{ _('Goals') }}</h1><a class="ghost" href="#add-goal">+ {{ _('New goal') }}</a></header>
 <div class="sec">
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}

@@ -87,3 +87,28 @@ def test_apply_suggestion_route(client):
     assert rows == {"emergency": 5000_00, "long_term": 3000_00}
     goals = client.get("/goals").text
     assert "Goal planner" not in goals  # no goals yet
+
+
+def _goals(conn, rows, pace):
+    setup(conn)
+    for r in rows:
+        conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES ('short_term', ?, ?, ?)", r)
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = 'x'")
+    return {p.goal["name"]: p for p in planner.goal_plans(conn, date(2026, 10, 17))}
+
+
+def test_status_is_per_goal(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda *a, **k: 1000_00)
+    # Trip needs ~833 a month and fits; Car needs ~2,000 a month on top of that and does not.
+    plans = _goals(conn, [("Trip", 20000_00, "2027-10-01"), ("Car", 25000_00, "2027-10-01")], 0)
+    assert plans["Trip"].status == "on_track" and plans["Car"].status == "behind"
+
+
+def test_past_due_and_unreachable(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda *a, **k: 1000_00)
+    plans = _goals(conn, [("Old", 50000_00, "2026-01-01"), ("Huge", 300_000_00, "2027-04-01")], 0)
+    assert plans["Old"].status == "past_due"
+    huge = plans["Huge"]
+    assert huge.status == "unreachable"
+    assert huge.suggest_amount is not None and huge.suggest_amount < huge.goal["target_amount"]
+    assert huge.suggest_date and huge.suggest_date > "2027-04-01"

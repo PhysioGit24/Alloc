@@ -13,12 +13,12 @@ Each phase ships as its own PR with its own preview, so each one can be OK'd on 
 Files: `app/planner.py`, `app/main.py` (goal routes), `app/templates/goals.html`,
 `app/templates/_goal_form.html`, `app/i18n` strings, `tests/test_planner.py`, `tests/test_web.py`.
 
-- [ ] 1. `planner.goal_plans`: give each goal its own status instead of one per bucket.
+- [x] 1. `planner.goal_plans`: give each goal its own status instead of one per bucket.
   A goal is on track when the bucket's pace, after the earlier goals take their share,
   covers its own `monthly_needed`. Today one goal falling behind marks the whole bucket
   behind. Test: two goals in one bucket where only the later one is short. Only the later
   one is "behind".
-- [ ] 2. New statuses: `past_due` (date passed, not reached) and `unreachable` (needed per
+- [x] 2. New statuses: `past_due` (date passed, not reached) and `unreachable` (needed per
   month is more than 3x the bucket's recent pace and more than its full monthly saving).
   For `unreachable`, compute `suggest_date` (the earliest month the current pace gets there,
   reusing `projected_months`) and `suggest_amount` (what the pace reaches by the date).
