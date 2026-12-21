@@ -1294,6 +1294,13 @@ def create_app() -> FastAPI:
 
     @app.get("/goals", response_class=HTMLResponse)
     def goals_page(request: Request, user=Depends(current_user)):
+        return goals_view(request, user)
+
+    # How bad each status is, to tell whether saving a goal would set another one back.
+    goal_rank = {"reached": 0, "on_track": 1, "starting": 1, "no_date": 1, "no_amount": 0,
+                 "behind": 2, "unreachable": 3, "past_due": 3}
+
+    def goals_view(request: Request, user, **extra):
         rows = conn.execute("SELECT * FROM goals ORDER BY active DESC, bucket, target_date").fetchall()
         plans = planner.goal_plans(conn)
         pace = {b: planner.recent_monthly(conn, b) for b in {p.goal["bucket"] for p in plans}}
@@ -1311,7 +1318,7 @@ def create_app() -> FastAPI:
             income_text = f"{round(fire_goal['target_amount'] / planner.RULE_OF_300 / 100):,}"
         return render(request, "goals.html", user, goals=rows, plans=plans, pace=pace, fire=fire, fire_goal=fire_goal,
                       income_text=income_text, fire_error=fire_error, fire_saved=request.query_params.get("fire_saved"),
-                      error=request.query_params.get("error"))
+                      error=request.query_params.get("error"), **extra)
 
     @app.post("/goals/fire")
     def fire_save(user=Depends(current_user), income: str = Form(...)):
@@ -1333,9 +1340,10 @@ def create_app() -> FastAPI:
 
     @app.post("/goals")
     def goal_save(
-        user=Depends(current_user),
+        request: Request, user=Depends(current_user),
         id: int | None = Form(None), name: str = Form(...), bucket: str = Form(...),
         target_amount: str = Form(...), target_date: str = Form(""), active: str = Form("1"),
+        confirm: str = Form(""),
     ):
         if bucket not in BUCKETS or not name.strip():
             raise HTTPException(400, "Name and a valid bucket are required.")
@@ -1349,6 +1357,7 @@ def create_app() -> FastAPI:
             msg = f"{name.strip()} wasn't saved: check the target date, including the year."
             return RedirectResponse(f"/goals?{urlencode({'error': msg})}", status_code=303)
         with transaction(conn):
+            before = {p.goal["id"]: p for p in planner.goal_plans(conn)}
             if id:
                 conn.execute(
                     "UPDATE goals SET name=?, bucket=?, target_amount=?, target_date=?, active=? WHERE id=?",
@@ -1359,7 +1368,20 @@ def create_app() -> FastAPI:
                     "INSERT INTO goals (name, bucket, target_amount, target_date) VALUES (?, ?, ?, ?)",
                     (name.strip(), bucket, amount, due),
                 )
-            audit(conn, user["name"], "goal_saved", {"name": name.strip(), "bucket": bucket})
+            hits = [{"name": before[p.goal["id"]].goal["name"], "status": p.status,
+                     "moved": max(0, before[p.goal["id"]].funded - p.funded)}
+                    for p in planner.goal_plans(conn)
+                    if p.goal["id"] != id and p.goal["id"] in before
+                    and goal_rank[p.status] > goal_rank[before[p.goal["id"]].status]]
+            if hits and confirm != "1":
+                conn.rollback()  # nothing is saved until "Save anyway"
+            else:
+                audit(conn, user["name"], "goal_saved", {"name": name.strip(), "bucket": bucket})
+                hits = []
+        if hits:
+            goal = {"id": id, "name": name.strip(), "bucket": bucket, "target_amount": amount,
+                    "target_date": due, "active": active == "1"}
+            return goals_view(request, user, pending=goal, hits=hits)
         return RedirectResponse("/goals", status_code=303)
 
     setup.add_routes(app, conn, current_user, render, new_account)

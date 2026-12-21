@@ -22,7 +22,11 @@ class GoalPlan:
     funded: int
     months_left: int | None
     monthly_needed: int
-    status: str  # reached | on_track | behind | no_date | starting | no_amount
+    status: str  # reached | on_track | behind | past_due | unreachable | no_date | starting | no_amount
+    suggest_date: str | None = None  # unreachable only: earliest month the current pace gets there
+    suggest_amount: int | None = None  # unreachable only: what the current pace reaches by the date
+
+    short: int = 0  # behind only: how much more a month it needs
 
     @property
     def remaining(self) -> int:
@@ -70,12 +74,14 @@ def _due(target_date: str | None) -> date | None:
 
 
 def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
-    """Each bucket's balance is credited to its goals earliest-date first."""
+    """Each bucket's balance is credited to its goals earliest-date first; goals whose date has
+    passed come last, so a stale one never drains a current one."""
     today = today or date.today()
     balances = {bucket: value for bucket, (value, _) in estimates.bucket_totals(conn).items()}  # today's values
     goals = conn.execute(
         "SELECT * FROM goals WHERE active = 1 ORDER BY bucket, target_date IS NULL, target_date, id"
     ).fetchall()
+    goals.sort(key=lambda g: (g["bucket"], (_due(g["target_date"]) or today) < today))  # stable
     left = dict(balances)
     plans = []
     for g in goals:
@@ -89,25 +95,47 @@ def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
         else:
             months, needed = None, 0
         plans.append(GoalPlan(dict(g), funded, months, needed, ""))
-    # A bucket is on track when what you have recently put in covers what its goals need.
+    # Within a bucket (earliest date first) each goal takes its share of the recent pace.
     has_history = conn.execute("SELECT 1 FROM sessions WHERE status = 'approved' LIMIT 1").fetchone()
-    for bucket in {p.goal["bucket"] for p in plans}:
-        needed = sum(p.monthly_needed for p in plans if p.goal["bucket"] == bucket)
-        pace = recent_monthly(conn, bucket)
-        for p in plans:
-            if p.goal["bucket"] != bucket:
-                continue
-            if not p.goal["target_amount"]:
-                p.status = "no_amount"  # picked during setup, amount still to come
-            elif p.remaining == 0:
-                p.status = "reached"
-            elif p.months_left is None:
-                p.status = "no_date"
-            elif not has_history:
-                p.status = "starting"  # no approved month yet, so no pace to judge
-            else:
-                p.status = "on_track" if pace >= needed else "behind"
+    total_pace = sum(recent_monthly(conn, b) for b in BUCKETS)
+    full_pace: dict[str, int] = {}
+    pace_left: dict[str, int] = {}
+    for p in plans:
+        bucket = p.goal["bucket"]
+        if bucket not in full_pace:
+            full_pace[bucket] = pace_left[bucket] = recent_monthly(conn, bucket)
+        pace = pace_left[bucket]
+        due = _due(p.goal["target_date"])
+        if not p.goal["target_amount"]:
+            p.status = "no_amount"  # picked during setup, amount still to come
+        elif p.remaining == 0:
+            p.status = "reached"
+        elif p.months_left is None:
+            p.status = "no_date"
+        elif due < today:
+            p.status = "past_due"
+        elif not has_history:
+            p.status = "starting"  # no approved month yet, so no pace to judge
+        elif p.monthly_needed > max(3 * full_pace[bucket], total_pace):
+            p.status = "unreachable"
+            _suggest(conn, p, full_pace[bucket], today)
+        else:
+            p.status = "on_track" if pace >= p.monthly_needed else "behind"
+            p.short = max(0, p.monthly_needed - pace)
+            pace_left[bucket] = max(0, pace - p.monthly_needed)
     return plans
+
+
+def _suggest(conn, p: GoalPlan, pace: int, today: date) -> None:
+    """Fill an unreachable goal's two ways out: a later date, or a smaller amount."""
+    y = projection.bucket_annual_yield(conn, p.goal["bucket"])
+    n = projected_months(p.remaining, pace, p.funded, y)
+    if n is not None and n <= 1200:  # beyond 100 years a date means nothing
+        k = today.year * 12 + today.month - 1 + n
+        p.suggest_date = f"{k // 12:04d}-{k % 12 + 1:02d}-01"
+    r = (1 + y) ** (1 / 12) - 1 if y and y > 0 else 0
+    grow = (1 + r) ** p.months_left
+    p.suggest_amount = round(p.funded * grow + (pace * (grow - 1) / r if r > 1e-9 else pace * p.months_left))
 
 
 def suggest_split(conn, savings: int, today: date | None = None) -> list[Suggestion]:
@@ -127,7 +155,7 @@ def suggest_split(conn, savings: int, today: date | None = None) -> list[Suggest
         take("emergency", status["shortfall"],
              f"Brings the emergency fund toward {status['min']:g} months of living expenses.")
 
-    short = [p for p in goal_plans(conn, today) if p.goal["bucket"] == "short_term" and p.monthly_needed]
+    short = [p for p in goal_plans(conn, today) if p.goal["bucket"] == "short_term" and p.monthly_needed and p.status != "past_due"]
     if short:
         names = ", ".join(p.goal["name"] for p in short)
         take("short_term", sum(p.monthly_needed for p in short), f"Keeps on schedule: {names}.")

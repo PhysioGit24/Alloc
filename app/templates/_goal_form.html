@@ -1,13 +1,14 @@
 <form method="post" action="/goals" class="stack">
-  {% if goal %}<input type="hidden" name="id" value="{{ goal.id }}">{% endif %}
+  {% if goal and goal.id %}<input type="hidden" name="id" value="{{ goal.id }}">{% endif %}
+  {% if confirm %}<input type="hidden" name="confirm" value="1">{% endif %}
   <label>{{ _('Name') }} <input name="name" required value="{{ goal.name if goal else '' }}" placeholder="{{ _('New car') }}"></label>
   <label>{{ _('Bucket') }}
     <select name="bucket">{% for k, l in BUCKETS.items() if k != 'emergency' %}<option value="{{ k }}" {% if goal and goal.bucket == k %}selected{% endif %}>{{ l|tr }}</option>{% endfor %}</select>
   </label>
-  <label>{{ _('Target (₪)') }} <input name="target_amount" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(goal.target_amount / 100) if goal and goal.target_amount else '' }}"></label>
+  <label>{{ _('Target (₪)') }} <input name="target_amount" inputmode="decimal" {{ MONEY_RULE }} required value="{{ goal.target_amount|money_input if goal else '' }}"></label>
   <label>{{ _('Target date') }} <input type="date" name="target_date" min="1950-01-01" max="{{ today[:4]|int + 100 }}-12-31" value="{{ goal.target_date or '' if goal else '' }}"></label>
-  {% if goal %}
+  {% if goal and goal.id %}
   <label>{{ _('Status') }} <select name="active"><option value="1" {% if goal.active %}selected{% endif %}>{{ _('Active') }}</option><option value="0" {% if not goal.active %}selected{% endif %}>{{ _('Archived') }}</option></select></label>
   {% endif %}
-  <button class="primary">{{ _('Save' if goal else 'Add goal') }}</button>
+  <button class="primary">{{ _('Save anyway' if confirm else 'Save' if goal else 'Add goal') }}</button>
 </form>
