@@ -1,8 +1,9 @@
 # Sort fund search results by yearly cost
 
-Goal: when searching for a fund (add-fund form, PR 23's dropdown), equally good matches
-show the cheapest-to-hold fund first, with a short label such as "IE · ~0.24%/yr".
-This is a ranking by estimated cost, not advice; the label says "estimate".
+Goal: when searching for a fund (add-fund form, PR 23's dropdown), rank the results from
+the most efficient (lowest estimated yearly cost) at the top to the least efficient at the
+bottom. No cost label is shown (Eshed, 2026-12-21: "just rank them"). An exact fund-number
+match stays first; funds with no known cost and stocks go last, in today's order.
 
 ## Estimated yearly cost
 
@@ -22,9 +23,8 @@ cost % = management + trustee + variable fee
 - `app/sources.py`: keep `ISIN` in `parse_tase_list`; `fetch_maya_fees(number, kind)`.
 - `app/db.py`: `fund_list.isin` (additive), new `fund_fees(number, fee, abroad, checked)`.
 - `app/fund_cost.py` (new): IE TER table, `cost(isin, fee, abroad)`.
-- `app/funds_list.py`: `search` joins fees, orders by match, then cost; returns cost + label.
+- `app/funds_list.py`: `search` joins fees, orders by exact number match, then cost (unknown last), then today's order.
 - `app/jobs.py`: daily job refreshes up to 400 fees, oldest first, a pause between requests.
-- `app/static/fund-lookup.js` + `style.css` + `i18n.py`: show the label in each row.
 - `tests/test_fund_search.py`: ordering, label, missing fees; parser test for Maya fees.
 
 ## Steps
@@ -33,7 +33,6 @@ cost % = management + trustee + variable fee
 2. [ ] `fund_fees` table + `fetch_maya_fees` + daily batch. Test: parser on a saved sample,
        batch skips fresh rows and survives a failed fetch.
 3. [ ] `fund_cost.py` with the IE table and the formula. Test: IE S&P 500 < IL tracker.
-4. [ ] Search ordering and label (exact number match still first). Test: route returns
-       the cheaper fund first among matches.
-5. [ ] Dropdown shows the label (Hebrew + English). Check in the browser.
-6. [ ] STATUS/CHANGELOG, review, PR, preview.
+4. [ ] Search ordering (exact number match still first, cost before the LIMIT). Test:
+       route returns the cheaper fund first; unknown cost and stocks last.
+5. [ ] STATUS/CHANGELOG, review, PR, preview.
