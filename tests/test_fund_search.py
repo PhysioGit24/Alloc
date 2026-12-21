@@ -156,3 +156,12 @@ def test_old_manager_names_find_current_funds(conn):
     assert sorted(numbers(conn, "psagot")) == ["5100", "6000"]
     assert numbers(conn, "אקסלנס") == ["5100"]
     assert numbers(conn, "excellence") == ["5100"]
+
+
+def test_short_named_plain_fund_comes_before_long_leveraged_ones(conn):
+    rows = [{"number": str(100 + i), "name_he": f"מאגר מינוף S&P500 מונפית כפולה סדרה {i}", "name_en": "", "symbol": "", "kind": "etf"}
+            for i in range(30)]
+    rows.append({"number": "5124482", "name_he": "קסם SP500 KTF", "name_en": "KSM S&P 500", "symbol": "", "kind": "etf"})
+    funds_list.refresh(conn, rows)
+    found = numbers(conn, "s&p500")
+    assert found[0] == "5124482" and len(found) == 20

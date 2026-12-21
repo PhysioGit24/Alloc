@@ -34,7 +34,7 @@ def refresh(conn, rows=None) -> int:
     return len(rows)
 
 
-def search(conn, q: str, limit: int = 8) -> list[dict]:
+def search(conn, q: str, limit: int = 20) -> list[dict]:
     words = [w for w in (normalise(w) for w in q[:40].split()) if w]
     if sum(map(len, words)) < 2:
         return []
@@ -43,6 +43,6 @@ def search(conn, q: str, limit: int = 8) -> list[dict]:
     key = "".join(words)
     rows = conn.execute(
         f"SELECT number, name_he, name_en, kind FROM fund_list WHERE {where} ORDER BY number = ? DESC, "
-        "number LIKE ? DESC, kind = 'stock', name_he LIMIT ?",
+        "number LIKE ? DESC, kind = 'stock', LENGTH(name_he), name_he LIMIT ?",
         [f"%{w}%" for w in words] + [key, key + "%", limit]).fetchall()
     return [dict(r) for r in rows]

@@ -379,7 +379,7 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .symbol-box { position: relative; display: block; margin-top: 6px; }
 .symbol-box input { padding-inline-end: 40px; font-size: 17px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
 .symbol-box input::placeholder { text-transform: none; font-weight: 400; letter-spacing: 0; }
-.fund-matches { position: absolute; inset-inline: 0; top: 100%; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 280px; overflow-y: auto;
+.fund-matches { position: absolute; inset-inline: 0; top: 100%; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 60vh; overflow-y: auto;
   background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .fund-matches li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 15px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .fund-matches li[aria-selected="true"], .fund-matches li:hover { background: var(--surface-2); }
