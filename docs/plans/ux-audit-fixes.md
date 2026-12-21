@@ -24,7 +24,7 @@ Files: `app/planner.py`, `app/main.py` (goal routes), `app/templates/goals.html`
   reusing `projected_months`) and `suggest_amount` (what the pace reaches by the date).
   Test: past date gives `past_due`, ₪99,999,999 in 6 months gives `unreachable` with
   both suggestions.
-- [ ] 3. Goals headline "Per month": sum only goals that aren't `past_due` or
+- [x] 3. Goals headline "Per month": sum only goals that aren't `past_due` or
   `unreachable`, and add a line under it: "1 goal can't be reached by its date." Test:
   the headline leaves out the huge goal.
 - [ ] 4. Impact check before saving: when an add or edit would change another goal's

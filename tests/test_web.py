@@ -186,3 +186,14 @@ def test_import_page_explains_how_to_export(client):
     assert "How to get the files" in page and "תנועות היסטוריות" in page and "יתרות מקוונות" in page
     client.users["Alex"]["language"] = "he"
     assert "איך משיגים את הקבצים" in client.get("/accounts/import").text
+
+
+def test_per_month_headline_leaves_out_goals_that_cannot_be_reached(client):
+    client.post("/goals", data={"name": "Trip", "bucket": "short_term", "target_amount": "1200",
+                                "target_date": f"{date.today().year + 1}-{date.today():%m}-01"})
+    client.post("/goals", data={"name": "Old", "bucket": "short_term", "target_amount": "99999999",
+                                "target_date": "2020-01-01"})
+    page = client.get("/goals").text
+    headline = page.split("Per month</div>")[1].split("</div>")[0]
+    assert "99,999,999" not in headline
+    assert "1 goal can&#39;t be reached by its date." in page

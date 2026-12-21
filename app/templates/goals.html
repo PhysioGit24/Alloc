@@ -8,11 +8,13 @@
 <div class="sec">
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if plans %}
+{% set late = plans|selectattr('status', 'in', ['past_due', 'unreachable'])|list|length %}
 <div class="stats">
   <div><div class="lbl">{{ _('On track') }}</div><div class="n">{{ plans|selectattr('status', 'in', ['on_track', 'reached'])|list|length }}</div></div>
   <div><div class="lbl">{{ _('Behind') }}</div><div class="n">{{ plans|selectattr('status', 'equalto', 'behind')|list|length }}</div></div>
-  <div><div class="lbl">{{ _('Per month') }}</div><div class="n">{{ plans|selectattr('months_left')|sum(attribute='monthly_needed')|money }}</div></div>
+  <div><div class="lbl">{{ _('Per month') }}</div><div class="n">{{ plans|selectattr('months_left')|rejectattr('status', 'in', ['past_due', 'unreachable'])|sum(attribute='monthly_needed')|money }}</div></div>
 </div>
+{% if late %}<p class="cap">{{ _("1 goal can't be reached by its date.") if late == 1 else _("{n} goals can't be reached by their date.", n=late) }}</p>{% endif %}
 <h2 class="head">{{ _('Goal planner') }}</h2>
 {% for p in plans %}
 <details class="goal">
