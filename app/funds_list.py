@@ -51,7 +51,7 @@ def search(conn, q: str, limit: int = 20) -> list[dict]:
         [f"%{w}%" for w in words] + [key, key + "%"]).fetchall()
 
     def rank(r):  # exact number, then known cost cheapest first, then today's order (sort is stable)
-        c = fund_cost.cost(r["isin"], r["fee"], bool(r["abroad"]))
+        c = fund_cost.cost(r["isin"], r["fee"], r["abroad"])
         return (r["number"] != key, c is None, c or 0)
 
     rows.sort(key=rank)
@@ -74,6 +74,6 @@ def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:
             print(f"Maya fees {number} failed: {exc}", file=sys.stderr)
             continue
         with transaction(conn):
-            conn.execute("INSERT OR REPLACE INTO fund_fees VALUES (?, ?, ?, ?)", (number, fee, int(abroad), now()[:10]))
+            conn.execute("INSERT OR REPLACE INTO fund_fees VALUES (?, ?, ?, ?)", (number, fee, abroad, now()[:10]))
         done += 1
     return done

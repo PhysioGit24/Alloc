@@ -202,7 +202,7 @@ def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
     monkeypatch.setattr(sources, "fetch_maya_fees", fake)
     assert funds_list.refresh_fees(conn, pause=0) == 2
     assert sorted(asked) == ["2", "3", "5"] and asked[-1] == "5"  # stale last; fresh and IE skipped
-    assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1)
+    assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1.0)
     assert conn.execute("SELECT 1 FROM fund_fees WHERE number IN ('2', '4')").fetchone() is None
 
 
@@ -225,15 +225,17 @@ def test_search_ranks_by_cost(conn):
 
 def test_parse_maya_fees_abroad_comes_from_classification():
     base = {"managementFee": 0.1, "trusteeFee": 0, "variableFee": 0, "isInternational": False}
-    assert sources.parse_maya_fees({**base, "classification": {"major": 'מניות בחו"ל'}})[1] is True
-    assert sources.parse_maya_fees({**base, "classification": {"major": "מניות בארץ"}})[1] is False
-    assert sources.parse_maya_fees(base)[1] is False
+    abroad = lambda d: sources.parse_maya_fees(d)[1]
+    assert abroad({**base, "classification": {"major": 'מניות בחו"ל'}}) == 1.0
+    assert abroad({**base, "classification": {"major": "אחר"}}) == 0.5
+    assert abroad({**base, "classification": {"major": "מניות בארץ"}}) == 0.0
+    assert abroad(base) == 0.0
 
 
 def test_two_letter_search_is_fast_on_a_full_list(conn):
     import time
     funds_list.refresh(conn, [_row(str(1000 + i), f"קרן נאמנות {i}", "fund" if i % 5 else "stock", f"IL{i:04d}", f"Fund {i}") for i in range(2500)])
-    conn.execute("INSERT INTO fund_fees SELECT number, 0.5, 1, date('now') FROM fund_list WHERE kind = 'fund'")
+    conn.execute("INSERT INTO fund_fees SELECT number, 0.5, 1.0, date('now') FROM fund_list WHERE kind = 'fund'")
     t = time.perf_counter()
     assert len(funds_list.search(conn, "קר")) == 20
     print("search seconds", time.perf_counter() - t)

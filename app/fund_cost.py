@@ -49,14 +49,14 @@ IE_ETFS = {
 }
 
 
-def cost(isin: str, fee: float | None = None, abroad: bool = False) -> float | None:
+def cost(isin: str, fee: float | None = None, abroad: float = 0) -> float | None:
     """TER/fee plus dividend drag, or None if unknown.
 
-    Assumes a 1.2% dividend yield, taxed 15% at source for Irish funds (treaty) and 25% for Israeli funds investing abroad.
+    Assumes a 1.2% dividend yield, taxed 15% at source for Irish funds (treaty) and 25% for Israeli funds, scaled by their share abroad.
     """
     if isin in IE_ETFS:
         ter, equity = IE_ETFS[isin]
         return ter + (1.2 * 0.15 if equity else 0)
     if isin.startswith("IL") and fee is not None:
-        return fee + (1.2 * 0.25 if abroad else 0)
+        return fee + 1.2 * 0.25 * abroad
     return None
