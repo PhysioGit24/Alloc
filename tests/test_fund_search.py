@@ -164,4 +164,22 @@ def test_short_named_plain_fund_comes_before_long_leveraged_ones(conn):
     rows.append({"number": "5124482", "name_he": "קסם SP500 KTF", "name_en": "KSM S&P 500", "symbol": "", "kind": "etf"})
     funds_list.refresh(conn, rows)
     found = numbers(conn, "s&p500")
-    assert found[0] == "5124482" and len(found) == 20
+    assert found[0] == "5124482" and len(found) == 31
+
+
+def test_short_words_match_word_starts_not_across_words(conn):
+    def row(n, he, en=""):
+        return {"number": n, "name_he": he, "name_en": en, "symbol": "", "kind": "fund"}
+    funds_list.refresh(conn, [row("1", "MORE BONDS PLUS"), row("2", "Gse Spot"), row("3", "S&P 500 index"),
+                              row("4", "קסם SP500 KTF"), row("5", "אינבסקו.חוץS&P500EW")])
+    funds_list.refresh(conn, [row("1", "MORE BONDS PLUS"), row("2", "Gse Spot"), row("3", "S&P 500 index"),
+                              row("4", "קסם SP500 KTF"), row("5", "אינבסקו.חוץS&P500EW"), row("6", "אינבסקו", "INV.FRFS&P 500")])
+    assert sorted(numbers(conn, "S&P")) == ["2", "3", "4", "5", "6"]  # 2: "Spot" starts with sp; 5 and 6 hold "s&p" as typed
+    assert sorted(numbers(conn, "s&p 500")) == ["3", "4", "5", "6"]
+    assert "1" not in numbers(conn, "S&P")  # "bondsplus" is a cross-word match
+    assert sorted(numbers(conn, "s&p500")) == ["3", "4", "5", "6"]
+
+
+def test_default_limit_is_fifty(conn):
+    funds_list.refresh(conn, [{"number": str(1000 + i), "name_he": f"קרן {i}", "name_en": "", "symbol": "", "kind": "fund"} for i in range(60)])
+    assert len(numbers(conn, "קרן")) == 50

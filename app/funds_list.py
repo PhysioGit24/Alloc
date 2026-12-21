@@ -1,4 +1,6 @@
 """TASE funds, ETFs and stocks stored locally, searched by name or number."""
+import re
+
 from . import sources
 from .db import transaction
 
@@ -20,6 +22,13 @@ def normalise(text: str) -> str:
     return "".join(c for c in text.lower() if c.isalnum())
 
 
+def _key(r: dict) -> str:
+    """Normalised words with single spaces, then ' | ' and the lowercased raw names (see search)."""
+    text = " ".join([r["name_he"], r["name_en"], r["number"], r["symbol"], _old_names(r)])
+    spaced = " ".join(w for w in (normalise(w) for w in re.split(r"[\s.()/\-]+", text)) if w)
+    return f"{spaced} | {(r['name_he'] + ' ' + r['name_en'] + ' ' + r['symbol']).lower()}"
+
+
 def refresh(conn, rows=None) -> int:
     """Replace the stored list; an empty fetch keeps the old one."""
     rows = sources.fetch_tase_list() if rows is None else rows
@@ -29,20 +38,30 @@ def refresh(conn, rows=None) -> int:
         conn.execute("DELETE FROM fund_list")
         conn.executemany(
             "INSERT OR REPLACE INTO fund_list VALUES (?, ?, ?, ?, ?, ?)",
-            [(r["number"], r["name_he"], r["name_en"], r["symbol"], r["kind"],
-              normalise(r["name_he"] + r["name_en"] + r["number"] + r["symbol"] + _old_names(r))) for r in rows])
+            [(r["number"], r["name_he"], r["name_en"], r["symbol"], r["kind"], _key(r)) for r in rows])
     return len(rows)
 
 
-def search(conn, q: str, limit: int = 20) -> list[dict]:
-    words = [w for w in (normalise(w) for w in q[:40].split()) if w]
+def search(conn, q: str, limit: int = 50) -> list[dict]:
+    typed = [t for t in q[:40].lower().split() if normalise(t)]
+    words = [normalise(t) for t in typed]
     if sum(map(len, words)) < 2:
         return []
-    # normalised words hold only letters/digits, so LIKE needs no escaping
-    where = " AND ".join("search LIKE ?" for _ in words)
+    # A word of 3+ characters may sit anywhere, even across the spaces TASE leaves out of names;
+    # a shorter one must start a word ("sp" must not match "bonds plus"), or be typed as-is inside a name ("s&p").
+    spaced = "substr(search, 1, instr(search, ' | ') - 1)"
+    raw = "substr(search, instr(search, ' | ') + 3)"
+    where, args = [], []
+    for t, w in zip(typed, words):
+        if len(w) >= 3:
+            where.append(f"REPLACE({spaced}, ' ', '') LIKE ?")
+            args.append(f"%{w}%")
+        else:
+            where.append(f"((' ' || {spaced}) LIKE ? OR instr({raw}, ?) > 0)")
+            args += [f"% {w}%", t]
     key = "".join(words)
     rows = conn.execute(
-        f"SELECT number, name_he, name_en, kind FROM fund_list WHERE {where} ORDER BY number = ? DESC, "
+        f"SELECT number, name_he, name_en, kind FROM fund_list WHERE {' AND '.join(where)} ORDER BY number = ? DESC, "
         "number LIKE ? DESC, kind = 'stock', LENGTH(name_he), name_he LIMIT ?",
-        [f"%{w}%" for w in words] + [key, key + "%", limit]).fetchall()
+        args + [key, key + "%", limit]).fetchall()
     return [dict(r) for r in rows]
