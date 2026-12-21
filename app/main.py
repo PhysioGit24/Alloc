@@ -122,7 +122,8 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
         "factor": factor, "pension_balance": pension_balance, "savings_balance": savings_balance,
         # The sliders reach past the present plan, whatever it is.
         "max_years": max(60, proj["years"]), "min_rate": min(0, math.floor(expected_rate * 100)), "max_rate": max(8, math.ceil(expected_rate * 100)),
-        "max_savings": max(20_000, math.ceil(monthly_savings / 100_000) * 1_000),
+        # Twice the plan, ₪5,000 at least, in the buttons' ₪500 steps; never short of the asked amount.
+        "max_savings": math.ceil(max(500_000, 2 * default_monthly_savings, monthly_savings) / 50_000) * 500,
         "max_pension": max(20_000, math.ceil(monthly_pension / 100_000) * 1_000),
         "total": total, "monthly_income": round(total / factor),
         "current_plan_total": current_plan_total, "difference": total - current_plan_total,
@@ -310,7 +311,7 @@ def create_app() -> FastAPI:
             return [" ".join(filter(None, (i18n.t(label, lang), manager)))] + ([symbol] if symbol and not symbol.isdigit() else [])
 
         def fit(m, w, h):
-            return next((f for f in (charts.tile_label(t, w, h) for t in texts(m)) if f), None)
+            return any(charts.tile_label(t, w, h) for t in texts(m))
 
         placed = layout(funds)
         tiny = [m for m, (x, y, w, h) in placed if not fit(m, w, h) and w * h < 2000]
@@ -322,12 +323,12 @@ def create_app() -> FastAPI:
         tiles = []
         for m, (x, y, w, h) in placed:
             c = m["change"] or 0
-            shade = "flat" if abs(c) < 0.005 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
-            size, lines = fit(m, w, h) or (12, [])
-            tiles.append({**m, "x": x, "y": y, "w": w, "h": h, "shade": shade, "of_total": round(m["fund"].value * 100 / total),
-                          "size": size, "lines": lines,
-                          # "−0.21% · 14%" under the label, when there's room for it too
-                          "show_detail": bool(lines) and not m.get("other") and 12 * 12 * 0.55 <= w - 10 and h >= (size + 3) * len(lines) + 32})
+            shade = "flat" if abs(c) < 0.25 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
+            # The page's CSS clamps and hides the text by the tile's real size.
+            label = next((t for t in texts(m) if charts.tile_label(t, w, h)), texts(m)[0])
+            # Percentages of the 358×240 box, so the text keeps its own pixel size.
+            box = {k: round(v * 100 / side, 2) for k, v, side in (("x", x, 358), ("y", y, 240), ("w", w, 358), ("h", h, 240))}
+            tiles.append({**m, **box, "shade": shade, "of_total": round(m["fund"].value * 100 / total), "label": label})
         return tiles
 
     @app.get("/", response_class=HTMLResponse)
@@ -336,20 +337,11 @@ def create_app() -> FastAPI:
             return RedirectResponse("/setup", status_code=303)
         q = request.query_params
         chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
-        chosen_map = q.get("map") if q.get("map") in pm.MAP_FILTERS else "all"
-        if chosen_map != "all" and chosen_range == "retire":  # the projection is the pension's alone
-            chosen_range = "1y"
-        # The chart and the big amount follow the bucket picked under today's map; None = all but pension.
-        only = None if chosen_map == "all" else {
-            a["id"] for a in conn.execute("SELECT * FROM accounts WHERE active = 1") if pm.map_key(a) == chosen_map}
-
         values = estimates.current_values(conn)
         nw = projection.net_worth(conn, values=values)
         pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
         nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
                           "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
-        tax_summary = tax.portfolio_tax(conn, values=values)
-        net_worth_after_tax = nw_no_pension["net"] - tax_summary["total_tax"]
 
         # The chart on top: savings (entered and estimated) over a week to all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
@@ -359,28 +351,31 @@ def create_app() -> FastAPI:
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
             points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values,
-                                              exclude=("pension",) if only is None else (), only=only)
+                                              exclude=("pension",))
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        if only is None:
-            hero_label, hero_total, hero_base = "Savings, without pension", nw_no_pension["net"], nw_no_pension["savings"]
+        hero_total, hero_base = nw_no_pension["net"], nw_no_pension["savings"]
+        timeline = projection.savings_timeline(conn, exclude=("pension",))
+        # One change: since the last approved month, or this month's before any was approved.
+        approved = conn.execute("SELECT MAX(approved_at) FROM sessions WHERE status = 'approved'").fetchone()[0]
+        before = [p for p in timeline if approved and p[0] <= approved[:10]]
+        if before:
+            since, value = before[-1]
+            changes = [{"label": None, "since": since, "amount": hero_base - value}] if hero_base != value else []
         else:
-            hero_label = BUCKETS.get(chosen_map, pm.MAP_FILTERS[chosen_map])
-            hero_total = hero_base = sum(v for i, (v, _) in values.items() if i in only)
-        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",) if only is None else (), only=only),
-                                  hero_base, date.today())
+            changes = history.changes(timeline, hero_base, date.today())[-1:]
         any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
         as_of = pm.prices_as_of(conn)
 
         return render(
             request, "overview.html", user,
-            nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax, alerts=alerts.display(conn),
-            ranges=OVERVIEW_RANGES, chosen_range=chosen_range, maps=pm.MAP_FILTERS, chosen_map=chosen_map,
+            alerts=alerts.display(conn),
+            ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
-            hero_label=hero_label, hero_total=hero_total, hero_base=hero_base,
-            tiles=map_tiles(pm.map_funds(conn, chosen_map), i18n.lang_of(user), f"/funds?g={chosen_map}"), plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
+            hero_total=hero_total, hero_base=hero_base,
+            plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),
         )
@@ -793,7 +788,7 @@ def create_app() -> FastAPI:
             m["off"] = (m["share"] - target) if target and abs(m["share"] - target) > target * band / 100 else 0
             m["today"] = round(m["fund"].value * m["change"] / (100 + m["change"])) if m["change"] is not None else None
             m["spark"] = charts.sparkline(m["spark"])
-        return render(request, "funds.html", user, rows=rows, maps=pm.MAP_FILTERS, chosen=chosen, band=band,
+        return render(request, "funds.html", user, rows=rows, tiles=map_tiles(rows, i18n.lang_of(user), f"/funds?g={chosen}"), maps=pm.MAP_FILTERS, chosen=chosen, band=band,
                       total=sum(m["fund"].value for m in rows), today_total=sum(m["today"] or 0 for m in rows))
 
     def plan_key(group: str, amount: int) -> str:

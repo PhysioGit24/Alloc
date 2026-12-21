@@ -158,7 +158,7 @@ def test_todays_map_and_the_funds_tab_add_up_to_the_accounts_page(client):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), ?, 'entered', 'x')", (acc, bal))
     client.db.commit()
     assert "₪14,000" in client.get("/").text  # the hero: both, without pension
-    assert "71%" in client.get("/").text.split('id="map"')[1]  # the long fund's share of today's map
+    assert "71%" in client.get("/funds").text.split('id="map"')[1]  # the long fund's share of today's map
     assert "₪10,000" in client.get("/funds?g=long_term").text and "IRA fund" not in client.get("/funds?g=long_term").text
     assert "₪4,000" in client.get("/funds?g=hishtalmut_ira").text  # IRA sits with Hishtalmut, not inside long-term
 
@@ -255,9 +255,15 @@ def test_overview_leads_with_savings_and_todays_change(client):
     for acc, d, bal in ((lt, yesterday, 1000000), (lt, date.today().isoformat(), 1050000), (pen, yesterday, 9000000)):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')", (acc, d, bal))
     client.db.commit()
-    hero = plain(client.get("/").text).split('id="map"')[0]
-    assert "Savings, without pension" in hero and "₪10,500" in hero and "+₪500 (+5.00%)" in hero and ">today<" in hero
-    assert "₪100,500" in hero  # with pension, underneath
+    hero = plain(client.get("/").text)
+    assert "Savings, without pension" in hero and '<span class="cur">₪</span>10,500' in hero and "+₪500 (+5.00%)" in hero and ">today<" in hero
+    assert "₪100,500" not in hero  # with pension is Net worth's
+
+    # Once a month is approved, the one change counts from that day.
+    client.db.execute("INSERT INTO sessions (month, status, approved_at, created_at) VALUES ('2000-01', 'approved', ?, 'x')", (yesterday,))
+    client.db.commit()
+    hero = plain(client.get("/").text).split('class="hero"')[1].split("</section>")[0]
+    assert "+₪500 (+5.00%)" in hero and "since " in hero and hero.count('class="nowrap"') == 1
 
 
 def test_alerts_read_plainly_link_and_group_balances(conn):
@@ -329,7 +335,7 @@ def test_accounts_row_shows_own_name_number_share_and_total_only(client, monkeyp
     r = client.post("/accounts", data={**form, "name": "איילון קרן כספית"}, follow_redirects=False)
     assert r.headers["location"] == "/accounts?g=emergency"
     page = client.get("/accounts?g=emergency").text
-    assert "איילון קרן כספית" in page and "5117700</bdi> · 100% of this bucket" in page and "₪12,100" in page
+    assert "איילון קרן כספית" in page and "5117700</bdi> · </span>100% of this bucket" in page and "₪12,100" in page
     assert "units ×" not in page and "Update balances" not in page and "Elsewhere" not in page
     assert f'href="/accounts/{a}/edit"' in page
 

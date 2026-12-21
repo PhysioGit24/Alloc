@@ -198,8 +198,8 @@ def test_networth_page_shows_after_tax_breakdown(client):
     page = client.get("/networth").text
     assert "After-tax net worth (estimate)" in page
     assert "ILS fund" in page and "IRA fund" in page and "How this is calculated" in page
-    r = client.get("/")
-    assert "After tax" in r.text
+    for caption in ("Value", "Gain/loss", "After tax (alone)"):  # the captions phones show
+        assert f'data-label="{caption}"' in page
 
 
 def test_settings_page_has_tax_fields_and_saves_them(client):

@@ -80,6 +80,17 @@ def test_calculator_page_plans(client):
     assert "Targets add up to 100%." in page.text
 
 
+def test_now_vs_target_says_how_far_off_in_words(client):
+    db = client.db
+    for name, target, balance in (("On", 50, 50_000_00), ("Over", 20, 30_000_00), ("Under", 30, 20_000_00)):
+        acc = db.execute("INSERT INTO accounts (name, bucket, target_pct) VALUES (?, 'long_term', ?)", (name, target)).lastrowid
+        db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, '2026-10-01', ?, 'entered', 'x')", (acc, balance))
+    db.commit()
+    page = client.get("/calculator").text
+    for chip in ("On target", "+10.0 pts over", "−10.0 pts under"):
+        assert f'<span class="status">{chip}</span>' in page
+
+
 def test_an_amount_below_the_reserve_is_simply_kept():
     plan = c.calculate(100_00, funds(), reserve=350_00).plans[0]
     assert not plan.lines and plan.cash_left == 100_00
