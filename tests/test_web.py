@@ -82,3 +82,21 @@ def test_after_one_approval_the_other_partner_lands_on_approve(client):
     client.switch("Partner")
     r = client.get("/session/2026-10")
     assert 'action="/session/2026-10/approve"' in r.text and "Waiting for the other partner" in r.text
+
+
+def test_audit_log_keeps_no_ip_and_no_plan_amount(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
+    monkeypatch.setenv("FD_SECRET_KEY", "k")
+    from fastapi.testclient import TestClient
+    from app import db, main
+    tc = TestClient(main.create_app(), headers={"Origin": "http://testserver"})
+    tc.post("/auth/login/options")
+    assert tc.post("/auth/login/verify", content=b"junk").status_code == 400
+    detail = db.connect().execute("SELECT detail FROM audit_log WHERE action = 'login_failed'").fetchone()["detail"]
+    assert "testclient" not in detail and "127.0.0.1" not in detail and len(detail) > 10
+
+
+def test_saving_a_plan_stores_no_amount_in_the_audit_log(client):
+    client.post("/session/2026-10/plan", data={"savings_amount": "8123", "alloc_short_term": "6000"})
+    rows = client.db.execute("SELECT detail FROM audit_log WHERE action = 'plan_saved'").fetchall()
+    assert rows and not any("8123" in r["detail"] or "812300" in r["detail"] or "savings" in r["detail"] for r in rows)
