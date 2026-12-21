@@ -158,7 +158,7 @@ def test_todays_map_and_the_funds_tab_add_up_to_the_accounts_page(client):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), ?, 'entered', 'x')", (acc, bal))
     client.db.commit()
     assert "₪14,000" in client.get("/").text  # the hero: both, without pension
-    assert "71%" in client.get("/").text.split('id="map"')[1]  # the long fund's share of today's map
+    assert "71%" in client.get("/funds").text.split('id="map"')[1]  # the long fund's share of today's map
     assert "₪10,000" in client.get("/funds?g=long_term").text and "IRA fund" not in client.get("/funds?g=long_term").text
     assert "₪4,000" in client.get("/funds?g=hishtalmut_ira").text  # IRA sits with Hishtalmut, not inside long-term
 
@@ -255,7 +255,7 @@ def test_overview_leads_with_savings_and_todays_change(client):
     for acc, d, bal in ((lt, yesterday, 1000000), (lt, date.today().isoformat(), 1050000), (pen, yesterday, 9000000)):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')", (acc, d, bal))
     client.db.commit()
-    hero = plain(client.get("/").text).split('id="map"')[0]
+    hero = plain(client.get("/").text)
     assert "Savings, without pension" in hero and "₪10,500" in hero and "+₪500 (+5.00%)" in hero and ">today<" in hero
     assert "₪100,500" in hero  # with pension, underneath
 

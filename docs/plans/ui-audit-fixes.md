@@ -16,7 +16,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   captions; Cost and Method hidden; the per-fund note becomes a 12px muted `.row-note` under
   the row. Test: `/networth` HTML has `data-label` on the cells. Check at 375px: no column
   cut off and no note narrower than the row.
-- [ ] 2. **Critical 2, treemap.** Move "Today's map" (and its bucket filter) from Overview
+- [x] 2. **Critical 2, treemap.** Move "Today's map" (and its bucket filter) from Overview
   to Funds, below the table. Overview keeps the hero, chart and goals. Tiles: label
   `clamp(12px,1.4vw,16px)`/600, two lines max with ellipsis, hidden when the tile is under
   64×48; always a sign and arrow in the text ("▼ 0.6%"); moves under ±0.25% use the neutral

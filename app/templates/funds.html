@@ -30,4 +30,22 @@
   <p class="cap">{{ tri(1) }}{{ tri(-1) }} {{ _('mark a fund more than {band}% away from its target share.', band='%g'|format(band)) }}</p>
   {% else %}<p class="muted">{{ _('Nothing to show yet.') }}</p>{% endif %}
 </section>
+{% if tiles %}
+<section class="sec" id="map">
+  <div class="head"><h2>{{ _("Today's map") }}</h2><span class="lbl">{{ _('Size = share · color = today') }}</span></div>
+  <svg class="treemap" role="group" aria-label="{{ _("Today's map") }}">
+    {% for t in tiles %}
+    <a href="{{ t.href }}" aria-label="{{ t.fund.name }}{% if not t.other %}, {{ t.change|pct(2) if t.change is not none else '—' }}{% endif %}, {{ t.of_total }}%">
+      <rect class="{{ t.shade }}" x="{{ t.x }}%" y="{{ t.y }}%" width="{{ t.w }}%" height="{{ t.h }}%"></rect>
+      <foreignObject x="{{ t.x }}%" y="{{ t.y }}%" width="{{ t.w }}%" height="{{ t.h }}%">
+        <div class="tile"><div class="tile-in">
+          <bdi class="tile-name">{{ t.label }}</bdi>
+          {% if not t.other %}<span class="tile-chg"><bdi dir="ltr">{% if t.change is none %}—{% else %}{{ ('▲ ' if t.change >= 0.05 else '▼ ' if t.change <= -0.05 else '') ~ '%.1f%%'|format(t.change|abs) }}{% endif %}</bdi> · {{ t.of_total }}%</span>{% endif %}
+        </div></div>
+      </foreignObject>
+    </a>
+    {% endfor %}
+  </svg>
+</section>
+{% endif %}
 {% endblock %}

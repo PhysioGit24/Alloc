@@ -56,22 +56,6 @@
 </section>
 {% endif %}
 
-<section class="sec" id="map">
-  <div class="head"><h2>{{ _("Today's map") }}</h2><span class="lbl">{{ _('Size = share · color = today') }}</span></div>
-  {{ filters(maps, chosen_map, '/?range=' ~ chosen_range ~ '&map=', _("Today's map")) }}
-  {% if tiles %}
-  <svg class="treemap" viewBox="0 0 358 240" role="group" aria-label="{{ _("Today's map") }}">
-    {% for t in tiles %}
-    <a href="{{ t.href }}" aria-label="{{ t.fund.name }}{% if not t.other %}, {{ t.change|pct(2) if t.change is not none else '—' }}{% endif %}, {{ t.of_total }}%">
-      <rect class="{{ t.shade }}" x="{{ t.x + 1 }}" y="{{ t.y + 1 }}" width="{{ [t.w - 2, 0]|max }}" height="{{ [t.h - 2, 0]|max }}"></rect>
-      {% for line in t.lines %}<text class="name{{ ' small' if t.size == 12 }}" x="{{ t.x + 7 }}" y="{{ t.y + 7 + t.size + loop.index0 * (t.size + 3) }}">{{ line }}</text>{% endfor %}
-      {% if t.show_detail %}<text x="{{ t.x + 7 }}" y="{{ t.y + t.h - 8 }}">{{ t.change|pct(2) if t.change is not none else '—' }} · {{ t.of_total }}%</text>{% endif %}
-    </a>
-    {% endfor %}
-  </svg>
-  {% else %}<p class="muted">{{ _('Nothing to show yet.') }}</p>{% endif %}
-</section>
-
 <section class="sec">
   <div class="head"><h2>{{ _('Goals') }}</h2><a class="link" href="/goals">{{ _('All goals') }} ›</a></div>
   {% for p in plans %}

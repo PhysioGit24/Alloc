@@ -55,10 +55,10 @@ def test_overview_map_and_funds_tab(client):
     db.executemany("INSERT INTO market_data VALUES ('yahoo', 'LNG', ?, 'price', ?, 'ILS', 'x')", [(YESTERDAY, 100.0), (TODAY, 99.5)])
     db.execute("UPDATE accounts SET target_pct = 50 WHERE name = 'Long fund'")
     db.commit()
-    page = client.get("/").text
-    tree = page.split('id="map"')[1]
+    assert "treemap" not in client.get("/").text  # the map lives on Funds now
+    tree = client.get("/funds").text.split('id="map"')[1]
     assert 'class="down2"' in tree and "75%" in tree and 'href="/accounts/1/edit"' in tree
-    assert 'aria-current="true">Short</a>' in client.get("/?map=short_term").text
+    assert "▼ 0.5%" in tree
     funds = plain(client.get("/funds").text)
     assert "₪1,000" in funds and "−0.50%" in funds
     assert 'title="Outside the ±10% band"' in funds  # 100% of its bucket against a 50% target
@@ -149,8 +149,8 @@ def test_tiny_tiles_become_one_more_tile_and_labels_are_short(client):
     for i in range(3):
         _account(db, f"Tiny {i}", "long_term", balance=5_00)
     db.commit()
-    tree = client.get("/").text.split('id="map"')[1]
-    assert ">S&amp;P 500</text>" in tree and ">Invesco" not in tree  # the full name is only the screen reader's
+    tree = client.get("/funds").text.split('id="map"')[1]
+    assert ">S&amp;P 500</bdi>" in tree and ">Invesco" not in tree  # the full name is only the screen reader's
     assert tree.split("<svg")[1].split("</svg>")[0].count("<a href=") == 2 and 'href="/funds?g=all" aria-label="+3 more' in tree
 
 

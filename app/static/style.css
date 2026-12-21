@@ -8,7 +8,7 @@
   --good: #3ecf8e; --bad: #ff6b6b; --warn: #b9c0c7; --good-soft: #19322c; --warn-soft: #171c22; --bad-soft: #362327;
   --banner: #171c22;
   /* Today's map: three steps of up and down, by size of the move. */
-  --up-1: #19322c; --up-2: #1f4e3e; --up-3: #26694f; --down-1: #362327; --down-2: #593033; --down-3: #7d3c3f;
+  --up-1: #1d3a30; --up-2: #1f4e3e; --up-3: #26694f; --down-1: #3a2224; --down-2: #593033; --down-3: #7d3c3f;
   --bar: rgba(11, 14, 17, .78); --bar-edge: rgba(255, 255, 255, .06);
   /* Categorical palette for charts with several series (pie charts): fixed hue order,
      adjacent pairs differ in lightness as well as hue. Never cycle or reassign. */
@@ -26,7 +26,7 @@
   --accent: #39424b; --accent-2: #5a636c; --accent-text: #ffffff; --accent-soft: #eceef0;
   --good: #11804f; --bad: #c4302b; --warn: #39424b; --good-soft: #dff1e7; --warn-soft: #eceef0; --bad-soft: #f8e1df;
   --banner: #eceef0;
-  --up-1: #d3eddf; --up-2: #a6dbbf; --up-3: #6fc39a; --down-1: #f6dcda; --down-2: #eeb6b2; --down-3: #e08a84;
+  --up-1: #dcf3e7; --up-2: #a6dbbf; --up-3: #6fc39a; --down-1: #f0cfcc; --down-2: #eeb6b2; --down-3: #e08a84;
   --bar: rgba(244, 245, 246, .82); --bar-edge: rgba(0, 0, 0, .08);
   --series-1: #3f6b3a; --series-2: #a9772b; --series-3: #4f7ea3; --series-4: #b4552f;
   --series-5: #8a8670; --series-6: #7a5fa0; --series-7: #2f8c86; --series-8: #c79a2e;
@@ -597,12 +597,20 @@ main.trade { max-width: 720px; }
 :lang(he) :is(.seg a, .seg button, .tabbar a, .lbl, h2, .link, .ghost, .mark, .status) { letter-spacing: 0; }
 
 /* Today's map: drawn on the server, each tile a link to its fund. */
-svg.treemap { display: block; width: 100%; height: auto; font-size: 12px; }
-.treemap rect { fill: var(--line); }
+svg.treemap { display: block; width: 100%; height: auto; aspect-ratio: 358 / 240; }
+/* A 2px page-coloured stroke is the gap between tiles. */
+.treemap rect { fill: var(--line); stroke: var(--bg); stroke-width: 2; }
 .treemap rect.up1 { fill: var(--up-1); } .treemap rect.up2 { fill: var(--up-2); } .treemap rect.up3 { fill: var(--up-3); }
 .treemap rect.down1 { fill: var(--down-1); } .treemap rect.down2 { fill: var(--down-2); } .treemap rect.down3 { fill: var(--down-3); }
-.treemap text { fill: var(--tile); pointer-events: none; }
-.treemap text.name { font-size: 13px; font-weight: 600; } .treemap text.name.small { font-size: 12px; }
+.treemap foreignObject { pointer-events: none; }
+.tile { height: calc(100% - 2px); margin: 1px; overflow: hidden; container-type: size; box-shadow: inset 0 0 0 1px var(--bar-edge); color: var(--tile); }
+.tile-in { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+.tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; font-size: clamp(12px, 1.4vw, 16px); font-weight: 600; }
+.tile-chg { margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-height: 61px) { .tile-name { -webkit-line-clamp: 1; } }
+/* A tile under 64×48 (2px of it is the gap) is too small for a name. */
+@container (max-width: 61px) or (max-height: 45px) { .tile-name { display: none; } }
+@container (max-width: 43px) or (max-height: 23px) { .tile-chg { display: none; } }
 .treemap a:focus-visible { outline: none; } .treemap a:focus-visible rect { stroke: var(--focus-ring); stroke-width: 2; }
 [dir="rtl"] svg.treemap { direction: ltr; }
 

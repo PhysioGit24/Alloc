@@ -310,7 +310,7 @@ def create_app() -> FastAPI:
             return [" ".join(filter(None, (i18n.t(label, lang), manager)))] + ([symbol] if symbol and not symbol.isdigit() else [])
 
         def fit(m, w, h):
-            return next((f for f in (charts.tile_label(t, w, h) for t in texts(m)) if f), None)
+            return any(charts.tile_label(t, w, h) for t in texts(m))
 
         placed = layout(funds)
         tiny = [m for m, (x, y, w, h) in placed if not fit(m, w, h) and w * h < 2000]
@@ -322,12 +322,12 @@ def create_app() -> FastAPI:
         tiles = []
         for m, (x, y, w, h) in placed:
             c = m["change"] or 0
-            shade = "flat" if abs(c) < 0.005 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
-            size, lines = fit(m, w, h) or (12, [])
-            tiles.append({**m, "x": x, "y": y, "w": w, "h": h, "shade": shade, "of_total": round(m["fund"].value * 100 / total),
-                          "size": size, "lines": lines,
-                          # "−0.21% · 14%" under the label, when there's room for it too
-                          "show_detail": bool(lines) and not m.get("other") and 12 * 12 * 0.55 <= w - 10 and h >= (size + 3) * len(lines) + 32})
+            shade = "flat" if abs(c) < 0.25 else ("up" if c > 0 else "down") + str(1 if abs(c) < 0.5 else 2 if abs(c) < 1 else 3)
+            # The page's CSS clamps and hides the text by the tile's real size.
+            label = next((t for t in texts(m) if charts.tile_label(t, w, h)), texts(m)[0])
+            # Percentages of the 358×240 box, so the text keeps its own pixel size.
+            box = {k: round(v * 100 / side, 2) for k, v, side in (("x", x, 358), ("y", y, 240), ("w", w, 358), ("h", h, 240))}
+            tiles.append({**m, **box, "shade": shade, "of_total": round(m["fund"].value * 100 / total), "label": label})
         return tiles
 
     @app.get("/", response_class=HTMLResponse)
@@ -380,7 +380,7 @@ def create_app() -> FastAPI:
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range, maps=pm.MAP_FILTERS, chosen_map=chosen_map,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
             hero_label=hero_label, hero_total=hero_total, hero_base=hero_base,
-            tiles=map_tiles(pm.map_funds(conn, chosen_map), i18n.lang_of(user), f"/funds?g={chosen_map}"), plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
+            plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),
         )
@@ -793,7 +793,7 @@ def create_app() -> FastAPI:
             m["off"] = (m["share"] - target) if target and abs(m["share"] - target) > target * band / 100 else 0
             m["today"] = round(m["fund"].value * m["change"] / (100 + m["change"])) if m["change"] is not None else None
             m["spark"] = charts.sparkline(m["spark"])
-        return render(request, "funds.html", user, rows=rows, maps=pm.MAP_FILTERS, chosen=chosen, band=band,
+        return render(request, "funds.html", user, rows=rows, tiles=map_tiles(rows, i18n.lang_of(user), f"/funds?g={chosen}"), maps=pm.MAP_FILTERS, chosen=chosen, band=band,
                       total=sum(m["fund"].value for m in rows), today_total=sum(m["today"] or 0 for m in rows))
 
     def plan_key(group: str, amount: int) -> str:
