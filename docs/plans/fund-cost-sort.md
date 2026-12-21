@@ -33,6 +33,6 @@ cost % = management + trustee + variable fee
 2. [x] `fund_fees` table + `fetch_maya_fees` + daily batch. Test: parser on a saved sample,
        batch skips fresh rows and survives a failed fetch.
 3. [x] `fund_cost.py` with the IE table and the formula. Test: IE S&P 500 < IL tracker.
-4. [ ] Search ordering (exact number match still first, cost before the LIMIT). Test:
+4. [x] Search ordering (exact number match still first, cost before the LIMIT). Test:
        route returns the cheaper fund first; unknown cost and stocks last.
 5. [ ] STATUS/CHANGELOG, review, PR, preview.

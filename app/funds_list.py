@@ -1,8 +1,9 @@
 """TASE funds, ETFs and stocks stored locally, searched by name or number."""
+import re
 import sys
 import time
 
-from . import sources
+from . import fund_cost, sources
 from .db import now, transaction
 
 
@@ -45,24 +46,36 @@ def search(conn, q: str, limit: int = 20) -> list[dict]:
     where = " AND ".join("search LIKE ?" for _ in words)
     key = "".join(words)
     rows = conn.execute(
-        f"SELECT number, name_he, name_en, kind FROM fund_list WHERE {where} ORDER BY number = ? DESC, "
-        "number LIKE ? DESC, kind = 'stock', LENGTH(name_he), name_he LIMIT ?",
-        [f"%{w}%" for w in words] + [key, key + "%", limit]).fetchall()
-    return [dict(r) for r in rows]
+        f"SELECT l.number, l.name_he, l.name_en, l.kind, l.isin, f.fee, f.abroad FROM fund_list l "
+        f"LEFT JOIN fund_fees f ON f.number = l.number WHERE {where} ORDER BY l.number = ? DESC, "
+        "l.number LIKE ? DESC, l.kind = 'stock', LENGTH(l.name_he), l.name_he",
+        [f"%{w}%" for w in words] + [key, key + "%"]).fetchall()
+
+    def rank(r):  # exact number, then known cost cheapest first, then today's order (sort is stable)
+        c = fund_cost.cost(r["isin"], r["fee"], bool(r["abroad"]))
+        return (r["number"] != key, c is None, c or 0)
+
+    rows.sort(key=rank)
+    return [{k: r[k] for k in ("number", "name_he", "name_en", "kind")} for r in rows[:limit]]
 
 
 def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:
     """Yearly fees from Maya for Israeli-listed funds and ETFs, never-checked and oldest first."""
     due = conn.execute(
-        "SELECT l.number, l.kind FROM fund_list l LEFT JOIN fund_fees f ON f.number = l.number "
+        "SELECT l.number, l.kind, l.name_en FROM fund_list l LEFT JOIN fund_fees f ON f.number = l.number "
         "WHERE l.isin LIKE 'IL%' AND l.kind IN ('fund', 'etf') AND (f.checked IS NULL OR f.checked < date('now', '-30 days')) "
         "ORDER BY f.checked IS NOT NULL, f.checked LIMIT ?", (limit,)).fetchall()
     done = 0
-    for i, (number, kind) in enumerate(due):
+    for i, (number, kind, name_en) in enumerate(due):
         if i:
             time.sleep(pause)
         try:
             fee, abroad = sources.fetch_maya_fees(number, kind)
+            if kind == "etf":
+                # shortcut: name heuristic (Maya's ETF response has no flag); "IL" in the English name or a "(0x)" no-equity code
+                # means domestic. Upgrade if TASE exposes the underlying market.
+                code = re.search(r"\((\d)\w\)", name_en)
+                abroad = not re.search(r"\bIL\b", name_en) and not (code and code[1] == "0")
         except Exception as exc:  # one bad fund doesn't stop the batch
             print(f"Maya fees {number} failed: {exc}", file=sys.stderr)
             continue

@@ -204,3 +204,40 @@ def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
     assert sorted(asked) == ["2", "3", "5"] and asked[-1] == "5"  # stale last; fresh and IE skipped
     assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1)
     assert conn.execute("SELECT 1 FROM fund_fees WHERE number IN ('2', '4')").fetchone() is None
+
+
+def _row(number, name, kind="fund", isin="", en=""):
+    return {"number": number, "name_he": name, "name_en": en, "symbol": "", "kind": kind, "isin": isin}
+
+
+def test_search_ranks_by_cost(conn):
+    funds_list.refresh(conn, [
+        _row("11", "קרן יקרה", isin="IL01"), _row("12", "קרן זולה", isin="IL02"), _row("13", "קרן לא ידועה", isin="IL03"),
+        _row("14", "קרן אירית", "etf", "IE00B3YCGJ38"), _row("15", "קרן מניה", "stock"), _row("1", "קרן מספר"),
+    ])
+    conn.execute("INSERT INTO fund_fees VALUES ('11', 1.5, 1, date('now')), ('12', 0.3, 0, date('now'))")
+    assert numbers(conn, "קרן", limit=3) == ["14", "12", "11"]  # cost sorts before the limit
+    r = numbers(conn, "קרן")
+    assert r[:3] == ["14", "12", "11"] and r[-1] == "15" and set(r[3:]) == {"1", "13", "15"}
+    assert numbers(conn, "11")[0] == "11" and numbers(conn, "12")[0] == "12"
+    assert set(funds_list.search(conn, "קרן")[0]) == {"number", "name_he", "name_en", "kind"}
+
+
+def test_fee_batch_guesses_abroad_for_etfs(conn, monkeypatch):
+    funds_list.refresh(conn, [
+        _row("21", "א", "etf", "IL1", "ATF ETF (4A) TA 125 IL"), _row("22", "ב", "etf", "IL2", "KSM ETF (0D) Money"),
+        _row("23", "ג", "etf", "IL3", "KSM ETF (4D) S&P 500"), _row("24", "ד", "fund", "IL4", "Mutual IL")])
+    monkeypatch.setattr(sources, "fetch_maya_fees", lambda n, k: (0.1, True))
+    funds_list.refresh_fees(conn, pause=0)
+    got = dict(conn.execute("SELECT number, abroad FROM fund_fees").fetchall())
+    assert got == {"21": 0, "22": 0, "23": 1, "24": 1}  # mutual funds keep Maya's isInternational
+
+
+def test_two_letter_search_is_fast_on_a_full_list(conn):
+    import time
+    funds_list.refresh(conn, [_row(str(1000 + i), f"קרן נאמנות {i}", "fund" if i % 5 else "stock", f"IL{i:04d}", f"Fund {i}") for i in range(2500)])
+    conn.execute("INSERT INTO fund_fees SELECT number, 0.5, 1, date('now') FROM fund_list WHERE kind = 'fund'")
+    t = time.perf_counter()
+    assert len(funds_list.search(conn, "קר")) == 20
+    print("search seconds", time.perf_counter() - t)
+    assert time.perf_counter() - t < 0.5
