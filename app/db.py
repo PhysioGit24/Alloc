@@ -147,6 +147,14 @@ CREATE TABLE IF NOT EXISTS source_status (
     last_ok TEXT,
     last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS fund_list (
+    number TEXT PRIMARY KEY,
+    name_he TEXT NOT NULL,
+    name_en TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    search TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY,
     key TEXT NOT NULL UNIQUE,    -- one open alert per condition
