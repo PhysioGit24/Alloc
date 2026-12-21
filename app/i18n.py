@@ -60,7 +60,6 @@ HE = {
     "No recent saving toward it, so no pace yet": "לא נחסך לטובתו לאחרונה, אז אין עדיין קצב",
     "it was added": "שנוסף",
     # Chart
-    "Line: expected. Shaded: cautious to strong.": "הקו: התרחיש הצפוי. האזור המוצלל: מזהיר עד חזק.",
     "Dashed: no balances or prices were recorded then.": "קו מקווקו: לא נרשמו אז יתרות או מחירים.",
     "Today": "היום",
     # Monthly session

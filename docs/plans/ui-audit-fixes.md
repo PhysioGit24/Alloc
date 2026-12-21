@@ -44,7 +44,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   Below 640px Target and Unit price stack under the fund name. Test: chip text for the three cases.
 - [x] 7. **Major 8, tap targets.** Footer links/buttons, `details > summary`, fund-name links
   on Funds, session Exit: 44px minimum. All checkboxes 20×20 with `accent-color`.
-- [ ] 8. **Major 10, retirement chart.** 3–4 y-ticks via a nice-number step in `charts.py`,
+- [x] 8. **Major 10, retirement chart.** 3–4 y-ticks via a nice-number step in `charts.py`,
   end-of-line labels "Strong ₪1.55M / Expected ₪1.17M / Cautious ₪886K" in place of the
   sentence legend. Light theme band: `fill: var(--accent); fill-opacity: .12` with 1px edges
   `stroke: var(--accent-2)` at .5. Test in `test_charts.py`: ticks count and labels present.

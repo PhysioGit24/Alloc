@@ -343,6 +343,11 @@ svg.chart .label { fill: var(--muted); font-size: 14px; }
 svg.chart .label.amount { dominant-baseline: middle; }
 svg.chart .label.strong { fill: var(--text); font-weight: 700; }
 svg.chart .label.middle { text-anchor: middle; } svg.chart .label.end { text-anchor: end; }
+/* A range's end labels, in their line's colour, with a card-coloured halo over the band. */
+svg.chart .label.line-end { fill: var(--accent-2); paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+svg.chart .label.line-end.mid { fill: var(--accent); font-weight: 700; }
+:root[data-theme="light"] svg.chart .band { opacity: 1; fill-opacity: .12; }
+:root[data-theme="light"] svg.chart .edge .line { stroke: var(--accent-2); opacity: .5; }
 .chart-readout { min-height: 20px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .chart-box.reading .chart-readout { color: var(--text); font-weight: 600; }
 .chart-legend { display: flex; gap: 16px; list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; }
