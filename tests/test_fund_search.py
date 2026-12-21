@@ -176,3 +176,31 @@ def test_isin_is_stored_and_added_to_an_old_table(conn):
     from app import db
     db.init(conn)
     assert "isin" in {r[1] for r in conn.execute("PRAGMA table_info(fund_list)")}
+
+
+def test_parse_maya_fees():
+    assert sources.parse_maya_fees({"managementFee": 0.7, "trusteeFee": 0.02, "variableFee": 0.0, "isInternational": True}) == (pytest.approx(0.72), True)
+    assert sources.parse_maya_fees({"managementFee": 0.0, "trusteeFee": 0.02, "variableFee": None}) == (0.02, False)
+    with pytest.raises(sources.SourceError):
+        sources.parse_maya_fees({"name": "x"})
+
+
+def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
+    rows = [{"number": n, "name_he": f"קרן {n}", "name_en": "", "symbol": "", "kind": "fund", "isin": i}
+            for n, i in (("1", "IL01"), ("2", "IL02"), ("3", "IL03"), ("4", "IE04"), ("5", "IL05"))]
+    funds_list.refresh(conn, rows)
+    conn.execute("INSERT INTO fund_fees VALUES ('1', 0.5, 0, date('now'))")  # fresh
+    conn.execute("INSERT INTO fund_fees VALUES ('5', 0.5, 0, date('now', '-40 days'))")  # stale
+    asked = []
+
+    def fake(number, kind):
+        asked.append(number)
+        if number == "2":
+            raise sources.SourceError("down")
+        return 0.72, True
+
+    monkeypatch.setattr(sources, "fetch_maya_fees", fake)
+    assert funds_list.refresh_fees(conn, pause=0) == 2
+    assert sorted(asked) == ["2", "3", "5"] and asked[-1] == "5"  # stale last; fresh and IE skipped
+    assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1)
+    assert conn.execute("SELECT 1 FROM fund_fees WHERE number IN ('2', '4')").fetchone() is None

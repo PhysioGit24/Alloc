@@ -1,6 +1,9 @@
 """TASE funds, ETFs and stocks stored locally, searched by name or number."""
+import sys
+import time
+
 from . import sources
-from .db import transaction
+from .db import now, transaction
 
 
 # Managers renamed or bought out, so people still search by the old name:
@@ -46,3 +49,24 @@ def search(conn, q: str, limit: int = 20) -> list[dict]:
         "number LIKE ? DESC, kind = 'stock', LENGTH(name_he), name_he LIMIT ?",
         [f"%{w}%" for w in words] + [key, key + "%", limit]).fetchall()
     return [dict(r) for r in rows]
+
+
+def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:
+    """Yearly fees from Maya for Israeli-listed funds and ETFs, never-checked and oldest first."""
+    due = conn.execute(
+        "SELECT l.number, l.kind FROM fund_list l LEFT JOIN fund_fees f ON f.number = l.number "
+        "WHERE l.isin LIKE 'IL%' AND l.kind IN ('fund', 'etf') AND (f.checked IS NULL OR f.checked < date('now', '-30 days')) "
+        "ORDER BY f.checked IS NOT NULL, f.checked LIMIT ?", (limit,)).fetchall()
+    done = 0
+    for i, (number, kind) in enumerate(due):
+        if i:
+            time.sleep(pause)
+        try:
+            fee, abroad = sources.fetch_maya_fees(number, kind)
+        except Exception as exc:  # one bad fund doesn't stop the batch
+            print(f"Maya fees {number} failed: {exc}", file=sys.stderr)
+            continue
+        with transaction(conn):
+            conn.execute("INSERT OR REPLACE INTO fund_fees VALUES (?, ?, ?, ?)", (number, fee, int(abroad), now()[:10]))
+        done += 1
+    return done
