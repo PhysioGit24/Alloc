@@ -179,3 +179,10 @@ def test_import_cash_is_shown_editable_and_saved(client):
     row = client.db.execute("SELECT a.bucket, s.balance FROM accounts a JOIN snapshots s ON s.account_id = a.id "
                             "WHERE a.name = 'Excellence cash'").fetchone()
     assert tuple(row) == ("short_term", 65_050)
+
+
+def test_import_page_explains_how_to_export(client):
+    page = client.get("/accounts/import").text
+    assert "How to get the files" in page and "תנועות היסטוריות" in page and "יתרות מקוונות" in page
+    client.users["Alex"]["language"] = "he"
+    assert "איך משיגים את הקבצים" in client.get("/accounts/import").text

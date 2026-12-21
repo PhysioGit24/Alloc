@@ -507,6 +507,14 @@ HE = {
     "Free cash": "מזומן פנוי", "Amount ₪": "סכום ₪",
     "Worked out from the file. Right only if the file starts on the day the account opened.": "חושב מהקובץ. נכון רק אם הקובץ מתחיל ביום פתיחת החשבון.",
     "Type the free cash as an amount in shekels.": "הקלידו את המזומן הפנוי כסכום בשקלים.",
+    "How to get the files": "איך משיגים את הקבצים",
+    'Transactions: in Excellence\'s trading system open "תנועות היסטוריות" (historical transactions), set the start date to the day the account opened, and export to Excel.':
+        'תנועות: במערכת המסחר של אקסלנס פתחו את "תנועות היסטוריות", הגדירו כתאריך התחלה את היום שבו החשבון נפתח, וייצאו לאקסל.',
+    'Holdings (optional): open "יתרות מקוונות" (online balances) and export to Excel.':
+        'יתרות (לא חובה): פתחו את "יתרות מקוונות" וייצאו לאקסל.',
+    "Free cash is worked out from the transactions file, so it is only right when the file starts on the day the account opened.":
+        "המזומן הפנוי מחושב מקובץ התנועות, ולכן הוא נכון רק אם הקובץ מתחיל ביום שבו החשבון נפתח.",
+    "The account number at the top of the files is never read or saved.": "מספר החשבון שבראש הקבצים לא נקרא ולא נשמר אף פעם.",
     "Sold: units will be 0.": "נמכרה: מספר היחידות יהיה 0.", "Joint": "משותף", "Matches your fund": "תואם לקרן שלכם", "Invested": "הושקע",
     "New fund. Goal": "קרן חדשה. ייעוד", "Emergency": "חירום", "Save these funds": "שמירת הקרנות",
     "Estimated: older than the file, at the broker's average cost": "הערכה: ישן יותר מהקובץ, לפי עלות ממוצעת של הברוקר",

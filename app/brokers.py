@@ -104,6 +104,12 @@ BROKERS = {
         "buy": {"ק/רצף"},
         "sell": {"מ/רצף"},
         "skip_symbols": {"9993983"},  # מגן מס
+        "howto": [
+            'Transactions: in Excellence\'s trading system open "תנועות היסטוריות" (historical transactions), set the start date to the day the account opened, and export to Excel.',
+            'Holdings (optional): open "יתרות מקוונות" (online balances) and export to Excel.',
+            "Free cash is worked out from the transactions file, so it is only right when the file starts on the day the account opened.",
+            "The account number at the top of the files is never read or saved.",
+        ],
     }
 }
 
