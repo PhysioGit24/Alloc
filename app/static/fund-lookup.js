@@ -151,9 +151,37 @@
       }
     }
 
+    // Names are searched on the server (/funds/search) and offered as a dropdown whose
+    // option values are fund numbers; picking one fires `change`, which runs the lookup.
+    const matches = el('datalist');
+    const hebrew = document.documentElement.lang === 'he';
+    let searching = null;
+    let searchTimer = null;
+    async function search() {
+      const q = symbol.value.trim();
+      if (searching) searching.abort();
+      if (!matches || q.length < 2 || ['hishtalmut', 'pension'].includes(bucket ? bucket.value : '')) { if (matches) matches.textContent = ''; return; }
+      searching = new AbortController();
+      try {
+        const resp = await fetch('/funds/search?' + new URLSearchParams({ q: q }), { credentials: 'same-origin', signal: searching.signal });
+        const found = await resp.json();
+        matches.textContent = '';
+        found.forEach((f) => {
+          const o = document.createElement('option');
+          o.value = f.number;
+          o.textContent = (hebrew ? f.name_he || f.name_en : f.name_en || f.name_he) + ' (' + t(f.kind) + ')';
+          matches.append(o);
+        });
+      } catch (err) { /* the box still works by hand */ }
+    }
+
+    // A number or a ticker is looked up as it's typed; a name only searches the list.
+    const LOOKUP_LIKE = /^[0-9]{3,10}$|^[A-Za-z][A-Za-z0-9.\-]{0,11}$/;
     symbol.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(search, 200);
       clearTimeout(timer);
-      timer = setTimeout(run, 600);
+      if (LOOKUP_LIKE.test(symbol.value.trim())) timer = setTimeout(run, 600);
     });
     symbol.addEventListener('change', () => { clearTimeout(timer); run(); });
     symbol.addEventListener('keydown', (e) => {

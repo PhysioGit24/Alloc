@@ -15,10 +15,11 @@
     </select></label>
   {% endif %}
 
-  <label>{{ _('Fund number or ticker') }}
+  <label>{{ _('Fund name, number or ticker') }}
     <span class="symbol-box">
-      <input name="symbol" value="{{ acc.symbol if acc else '' }}" placeholder="{{ _('e.g. 1183441 or VOO') }}"
-             autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <input name="symbol" value="{{ acc.symbol if acc else '' }}" placeholder="{{ _('e.g. S&P 500, 1183441 or VOO') }}"
+             list="fund-matches" autocomplete="off" spellcheck="false">
+      <datalist id="fund-matches"></datalist>
       <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
     </span>
   </label>
