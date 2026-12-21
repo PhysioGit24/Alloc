@@ -85,7 +85,7 @@ def test_add_fund_form_leads_with_the_number(client):
     assert 'href="/accounts/add?g=long_term"' in client.get("/accounts?g=long_term").text
     html = client.get("/accounts/add?g=long_term").text
     assert "Fund name, number or ticker" in html and 'data-lookup="add"' in html
-    assert 'list="fund-matches"' in html and '<datalist id="fund-matches">' in html
+    assert 'aria-controls="fund-matches"' in html and 'role="listbox"' in html
     assert html.index('name="symbol"') < html.index('name="name"')
 
 

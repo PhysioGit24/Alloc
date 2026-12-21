@@ -18,8 +18,9 @@
   <label>{{ _('Fund name, number or ticker') }}
     <span class="symbol-box">
       <input name="symbol" value="{{ acc.symbol if acc else '' }}" placeholder="{{ _('e.g. S&P 500, 1183441 or VOO') }}"
-             list="fund-matches" autocomplete="off" spellcheck="false">
-      <datalist id="fund-matches"></datalist>
+             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fund-matches"
+             autocomplete="off" spellcheck="false">
+      <ul id="fund-matches" class="fund-matches" role="listbox" hidden></ul>
       <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
     </span>
   </label>
