@@ -231,9 +231,9 @@ def parse_maya_fees(data: dict) -> tuple[float, float]:
         raise SourceError("Maya: unexpected fees response") from exc
     if not 0 <= fee < 20:  # also rejects NaN
         raise SourceError(f"Maya: implausible fee {fee}")
-    # isInternational is false even for S&P 500 funds; mixed funds ('אחר') are often about half abroad
+    # isInternational is false even for S&P 500 funds; mixed funds ('אחר') hold foreign stocks too; counted as fully abroad so they don't outrank pure foreign funds
     major = (data.get("classification") or {}).get("major")
-    return fee, {'מניות בחו"ל': 1.0, "אחר": 0.5}.get(major, 0.0)
+    return fee, 1.0 if major in ('מניות בחו"ל', "אחר") else 0.0
 
 
 def fetch_maya_fees(number: str, kind: str) -> tuple[float, float]:
