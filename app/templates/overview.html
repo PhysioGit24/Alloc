@@ -2,6 +2,8 @@
 {% from "_ui.html" import tri, chg, filters, meter with context %}
 {% block main_class %}trade{% endblock %}
 {% block content %}
+{# The hero's ₪ is set smaller than its digits. #}
+{% macro hero_money(agorot) %}{% set p = (agorot|money).split('₪') %}{{ p[0] }}{% if p|length > 1 %}<span class="cur">₪</span>{{ p[1] }}{% endif %}{% endmacro %}
 <header class="topbar">
   <span class="mark">{{ APP_NAME }}</span>
   {% if prices_as_of %}<span class="status{{ ' stale' if prices_stale }}"><span class="sq" aria-hidden="true"></span>{{ _('Prices from {date}' if prices_stale else 'Prices {date}', date=prices_as_of) }}</span>{% endif %}
@@ -19,13 +21,12 @@
 <section class="hero" aria-label="{{ _('Net worth') }}">
   {% if chosen_range == 'retire' and proj and chart %}
     <h1 class="lbl">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</h1>
-    <p class="hero-amount" id="hero">{{ proj.scenarios[1].balance|money }}</p>
+    <p class="hero-amount" id="hero">{{ hero_money(proj.scenarios[1].balance) }}</p>
     <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
   {% else %}
     <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
-    <p class="hero-amount" id="hero">{{ hero_total|money }}</p>
-    <p class="delta" id="hero-change">{% for c in changes %}{% set base = hero_base - c.amount %}{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
-    <p class="lbl sub">{{ _('After tax') }} {{ net_worth_after_tax|money }} · {{ _('With pension') }} {{ nw.net|money }}</p>
+    <p class="hero-amount" id="hero">{{ hero_money(hero_total) }}</p>
+    <p class="delta" id="hero-change">{% for c in changes %}{% set base = hero_base - c.amount %}<span class="nowrap">{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span></span>{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
   {% endif %}
 </section>
 

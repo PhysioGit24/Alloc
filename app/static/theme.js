@@ -29,4 +29,6 @@ document.addEventListener('DOMContentLoaded', () => {
     b.addEventListener('click', () => setTheme(b.dataset.theme));
   });
   syncButtons();
+  // The chosen tab of a row that scrolls sideways starts in view.
+  document.querySelector('.chips [aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 });

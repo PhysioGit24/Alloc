@@ -33,7 +33,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   button scale: `.primary`/`.secondary` min-height 44px, 15px/600, radius 10px; full width
   below 640px for a form's submit; real `:disabled` (opacity .45, not-allowed). Check pages
   at 375px and 1366px for anything that now looks wrong.
-- [ ] 5. **Major 5 and 6, Pension page and Overview hero.** Pension: visible `h1`; the hero
+- [x] 5. **Major 5 and 6, Pension page and Overview hero.** Pension: visible `h1`; the hero
   uses `var(--card)` like Overview (both themes); bucket tabs get a right-edge fade mask and
   scroll the active tab into view. Overview hero: one change figure (since the last approved
   month; drop the second), "After tax · With pension" removed (they're on Net worth), each

@@ -342,8 +342,6 @@ def create_app() -> FastAPI:
         pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
         nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
                           "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
-        tax_summary = tax.portfolio_tax(conn, values=values)
-        net_worth_after_tax = nw_no_pension["net"] - tax_summary["total_tax"]
 
         # The chart on top: savings (entered and estimated) over a week to all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
@@ -359,13 +357,21 @@ def create_app() -> FastAPI:
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
         hero_total, hero_base = nw_no_pension["net"], nw_no_pension["savings"]
-        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), hero_base, date.today())
+        timeline = projection.savings_timeline(conn, exclude=("pension",))
+        # One change: since the last approved month, or this month's before any was approved.
+        approved = conn.execute("SELECT MAX(approved_at) FROM sessions WHERE status = 'approved'").fetchone()[0]
+        before = [p for p in timeline if approved and p[0] <= approved[:10]]
+        if before:
+            since, value = before[-1]
+            changes = [{"label": None, "since": since, "amount": hero_base - value}] if hero_base != value else []
+        else:
+            changes = history.changes(timeline, hero_base, date.today())[-1:]
         any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
         as_of = pm.prices_as_of(conn)
 
         return render(
             request, "overview.html", user,
-            nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax, alerts=alerts.display(conn),
+            alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
             hero_total=hero_total, hero_base=hero_base,

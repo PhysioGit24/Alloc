@@ -144,6 +144,11 @@ a.card:active { transform: scale(0.97); background-color: var(--accent-soft); tr
   text-decoration: none; font-size: 13px; font-weight: 700; color: var(--text); background: var(--card); border: 1px solid var(--line);
 }
 .chip[aria-current="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* Phones: the tab row fades out at its end, to show there's more. */
+@media (max-width: 640px) {
+  .chips { padding-inline-end: 15%; -webkit-mask-image: linear-gradient(to right, var(--bg) 85%, transparent); mask-image: linear-gradient(to right, var(--bg) 85%, transparent); }
+  [dir="rtl"] .chips { -webkit-mask-image: linear-gradient(to left, var(--bg) 85%, transparent); mask-image: linear-gradient(to left, var(--bg) 85%, transparent); }
+}
 
 /* ---- Buttons and forms ------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
@@ -265,10 +270,10 @@ svg.meter .fill.s6 { fill: var(--series-7); } svg.meter .fill.s7 { fill: var(--s
 .alert.anomaly { color: inherit; }
 
 /* ---- Accounts: one bucket at a time ---------------------------------------- */
-.wallet-hero { border-radius: 22px; padding: 22px; margin-bottom: 16px; background: var(--accent); color: var(--accent-text); }
-.wallet-hero .label { font-size: 13px; font-weight: 700; opacity: 0.85; margin: 0; }
-.wallet-hero .big { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin: 4px 0 6px; }
-.wallet-hero .note { font-size: 13px; opacity: 0.9; margin: 0; }
+.wallet-hero { border-radius: 22px; padding: 22px; margin-bottom: 16px; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.wallet-hero .label { font-size: 13px; color: var(--muted); margin: 0; }
+.wallet-hero .big { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; margin: 4px 0 6px; }
+.wallet-hero .note { font-size: 13px; color: var(--muted); margin: 0; }
 .wallet-hero svg.meter .track { fill: currentColor; opacity: 0.25; }
 .wallet-hero svg.meter .fill { fill: currentColor; }
 .wallet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
@@ -581,7 +586,8 @@ main.trade { max-width: 720px; }
 .hero h1 { margin: 0; }
 .hero .hero-amount { margin: 6px 0 0; }
 .hero .delta { font-size: 13px; font-weight: 400; margin: 6px 0 0; color: var(--text); }
-.hero .sub { margin: 6px 0 0; }
+.hero .cur { font-size: .62em; font-weight: 600; vertical-align: .32em; margin-inline-end: 2px; color: var(--muted); }
+.nowrap { white-space: nowrap; }
 .year-card { margin: 12px 0 0; font-size: 13px; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 20px 0 8px; margin: 0; }
 .head h2 { margin: 0; }

@@ -256,8 +256,14 @@ def test_overview_leads_with_savings_and_todays_change(client):
         client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')", (acc, d, bal))
     client.db.commit()
     hero = plain(client.get("/").text)
-    assert "Savings, without pension" in hero and "₪10,500" in hero and "+₪500 (+5.00%)" in hero and ">today<" in hero
-    assert "₪100,500" in hero  # with pension, underneath
+    assert "Savings, without pension" in hero and '<span class="cur">₪</span>10,500' in hero and "+₪500 (+5.00%)" in hero and ">today<" in hero
+    assert "₪100,500" not in hero  # with pension is Net worth's
+
+    # Once a month is approved, the one change counts from that day.
+    client.db.execute("INSERT INTO sessions (month, status, approved_at, created_at) VALUES ('2000-01', 'approved', ?, 'x')", (yesterday,))
+    client.db.commit()
+    hero = plain(client.get("/").text).split('class="hero"')[1].split("</section>")[0]
+    assert "+₪500 (+5.00%)" in hero and "since " in hero and hero.count('class="nowrap"') == 1
 
 
 def test_alerts_read_plainly_link_and_group_balances(conn):
