@@ -160,3 +160,69 @@ def test_combine_holdings_only_fund():
     held = {"2": brokers.Held("2", "H", 10, 2000, 1500, 20_000)}
     (f,) = brokers.combine([], held, "2024-03-01")
     assert f.lots == [brokers.Lot("2024-02-29", 10, 15_000, True)] and f.trades == []
+
+
+def _plan(units=100, cost=150_000, value=200_000, symbol="1183441", trades=None):
+    lots = [brokers.Lot("2024-01-01", units / 2, cost // 2, False), brokers.Lot("2024-03-01", units / 2, cost // 2, False)]
+    ts = trades if trades is not None else [T(symbol, "2024-01-01", "buy", units / 2, cost // 2),
+                                            T(symbol, "2024-03-01", "buy", units / 2, cost // 2)]
+    return brokers.FundPlan(symbol, "Fund", ts, lots, units, cost, value, [])
+
+
+def _save(conn, plan, choices=None, on="2026-12-21"):
+    choices = choices if choices is not None else {plan.symbol: {"bucket": "long_term", "owner": "joint"}}
+    return brokers.save_import(conn, "Alex", "excellence", [plan], choices, on)
+
+
+def test_save_creates_fund_with_trades(conn):
+    plan = _plan()
+    plan.lots.insert(0, brokers.Lot("2023-12-31", 10, 5_000, True))
+    plan.units, plan.cost = 110, 155_000
+    out = _save(conn, plan, {"1183441": {"bucket": "ira", "owner": "Alex"}})
+    assert out == {"funds": 1, "trades": 3, "created": 1}
+    a = conn.execute("SELECT * FROM accounts").fetchone()
+    assert (a["name"], a["symbol"], a["price_source"], a["institution"], a["bucket"], a["portfolio"], a["owner"]) == \
+        ("Fund", "1183441", "maya", "Excellence", "long_term", "ira", "Alex")
+    assert (a["shares"], a["invested"], a["tracked_units"], a["tracked_basis"]) == (110, 155_000, 110, 155_000)
+    assert a["invested_date"] == a["tracked_since"] and "2023-12-31" < a["invested_date"] < "2024-03-01"
+    assert conn.execute("SELECT COUNT(*) FROM trades WHERE estimated = 1").fetchone()[0] == 1
+    s = conn.execute("SELECT date, balance, kind FROM snapshots").fetchall()
+    assert [tuple(r) for r in s] == [("2026-12-21", 200_000, "entered")]
+
+
+def test_save_matches_existing_fund(conn):
+    conn.execute("INSERT INTO accounts (name, bucket, symbol, shares, invested) VALUES ('Mine','long_term','1183441.TA',5,100)")
+    out = _save(conn, _plan())
+    assert out["created"] == 0
+    rows = conn.execute("SELECT name, shares, invested FROM accounts").fetchall()
+    assert [tuple(r) for r in rows] == [("Mine", 100, 150_000)]
+
+
+def test_save_twice_is_idempotent(conn):
+    twin = [T("1183441", "2024-01-01", "buy", 5, 100)] * 2
+    plan = _plan(trades=twin)
+    assert _save(conn, plan)["trades"] == 2
+    assert _save(conn, plan)["trades"] == 0
+    assert conn.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 1
+
+
+def test_save_unticked_fund_untouched(conn):
+    assert _save(conn, _plan(), {}) == {"funds": 0, "trades": 0, "created": 0}
+    assert conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0
+
+
+def test_save_audit_has_counts_only(conn):
+    import json
+    _save(conn, _plan())
+    row = conn.execute("SELECT detail FROM audit_log WHERE action = 'broker_imported'").fetchone()
+    assert json.loads(row["detail"]) == {"broker": "excellence", "funds": 1, "trades": 2}
+
+
+def test_gain_uses_imported_cost(conn):
+    from app import gains, tax
+    _save(conn, _plan())
+    a = conn.execute("SELECT * FROM accounts").fetchone()
+    g = gains.of(200_000, a)
+    assert g["basis"] == 150_000 and g["gain"] == 50_000
+    assert tax.fund_tax(conn, a, 200_000, "2026-12-21")["cost"] == 150_000

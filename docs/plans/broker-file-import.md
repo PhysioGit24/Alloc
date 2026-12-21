@@ -92,15 +92,15 @@
 - `match_account(conn, symbol: str, name: str) -> sqlite3.Row | None`: first active account whose symbol (ignoring an exchange suffix) equals the TASE number, else by exact name (same rule as `cli._find_account`).
 - `save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: dict[str, dict], on: str) -> dict` where `choices[symbol] = {"bucket": "emergency"|"short_term"|"long_term"|"ira", "owner": str}` for ticked funds only; returns `{"funds": n, "trades": n, "created": n}`.
 
-- [ ] Tests (using the `conn` fixture):
+- [x] Tests (using the `conn` fixture):
   - `test_save_creates_fund_with_trades`: a new fund becomes an account with name, `symbol` = TASE number, `price_source='maya'`, `institution='Excellence'`, chosen bucket (`ira` → `long_term` + `portfolio='ira'`) and owner; its trades are stored; `shares` = units; `invested` = sum of held lot costs; `invested_date` = unit-weighted average date of held lots; `tracked_units`, `tracked_basis`, `tracked_since` equal shares, invested and invested_date; one entered snapshot of `value` dated `on`.
   - `test_save_matches_existing_fund`: an account entered by hand with symbol `1183441` and typed shares/invested is updated, not duplicated.
   - `test_save_twice_is_idempotent`: saving the same plan twice leaves the trade count and snapshot count unchanged (identical trades on one day are kept as two on the first save: match by count per `(account, date, action, units, amount)`).
   - `test_save_unticked_fund_untouched`: a fund absent from `choices` creates nothing.
   - `test_save_audit_has_counts_only`: the audit row's detail is exactly `{"broker", "funds", "trades"}`.
   - `test_gain_uses_imported_cost`: after save, `gains` reports the gain against the imported cost (call the function the returns/gain page uses; check its name in `app/gains.py`).
-- [ ] Run, fail; implement in one `with transaction(conn)`; run, pass.
-- [ ] Commit "Broker import: save funds and trades".
+- [x] Run, fail; implement in one `with transaction(conn)`; run, pass.
+- [x] Commit "Broker import: save funds and trades".
 
 ### Task 5: Pages
 

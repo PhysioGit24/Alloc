@@ -3,6 +3,8 @@ import io
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+
+from .db import audit, now, transaction
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -231,3 +233,60 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
         plans.append(FundPlan(sym, ts[0].name if ts else held.name, ts, lots, sum(lot.units for lot in lots),
                               sum(lot.cost for lot in lots), held.value if held else None, flags))
     return sorted(plans, key=lambda p: p.name)
+
+
+def match_account(conn, symbol: str, name: str):
+    """First active account with this TASE number (exchange suffix ignored), else the same name."""
+    base = symbol.strip().upper().split(".")[0]
+    for row in conn.execute("SELECT * FROM accounts WHERE active = 1 AND symbol != '' ORDER BY id"):
+        if base and row["symbol"].upper().split(".")[0] == base:
+            return row
+    return conn.execute("SELECT * FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
+
+
+def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: dict, on: str) -> dict:
+    """Save the ticked funds (those in `choices`) with their trades, units, cost and one balance."""
+    label = BROKERS[broker]["name"]
+    done = {"funds": 0, "trades": 0, "created": 0}
+    with transaction(conn):
+        for f in funds:
+            pick = choices.get(f.symbol)
+            if not pick:
+                continue
+            acc = match_account(conn, f.symbol, f.name)
+            if acc is None:
+                ira = pick["bucket"] == "ira"
+                conn.execute(
+                    "INSERT INTO accounts (name, bucket, portfolio, owner, institution, price_source, symbol) "
+                    "VALUES (?, ?, ?, ?, ?, 'maya', ?)",
+                    (f.name, "long_term" if ira else pick["bucket"], "ira" if ira else "", pick["owner"], label, f.symbol))
+                acc = conn.execute("SELECT * FROM accounts WHERE id = last_insert_rowid()").fetchone()
+                done["created"] += 1
+            done["funds"] += 1
+            # identical trades on one day are kept by count: add only what is not stored yet
+            rows = [(t.date, t.action, t.units, t.amount, t.fee, 0) for t in f.trades]
+            rows += [(lot.date, "buy", lot.units, lot.cost, 0, 1) for lot in f.lots if lot.estimated]
+            seen = {}
+            for r in rows:
+                key = r[:4]
+                seen[key] = seen.get(key, 0) + 1
+                have = conn.execute("SELECT COUNT(*) FROM trades WHERE account_id = ? AND date = ? AND action = ? "
+                                    "AND units = ? AND amount = ?", (acc["id"], *key)).fetchone()[0]
+                if have < seen[key]:
+                    conn.execute("INSERT INTO trades (account_id, date, action, units, amount, fee, estimated, source, "
+                                 "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                 (acc["id"], *r, broker, now()))
+                    done["trades"] += 1
+            if f.lots:
+                since = date.fromordinal(round(sum(date.fromisoformat(lot.date).toordinal() * lot.units
+                                                   for lot in f.lots) / f.units)).isoformat()
+                conn.execute("UPDATE accounts SET shares = ?, invested = ?, invested_date = ?, tracked_since = ?, "
+                             "tracked_units = ?, tracked_basis = ? WHERE id = ?",
+                             (f.units, f.cost, since, since, f.units, f.cost, acc["id"]))
+            if f.value is not None and not conn.execute(
+                    "SELECT 1 FROM snapshots WHERE account_id = ? AND date = ? AND balance = ? AND kind = 'entered' "
+                    "AND holding_id IS NULL", (acc["id"], on, f.value)).fetchone():
+                conn.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) "
+                             "VALUES (?, ?, ?, 'entered', ?)", (acc["id"], on, f.value, now()))
+        audit(conn, user, "broker_imported", {"broker": broker, "funds": done["funds"], "trades": done["trades"]})
+    return done

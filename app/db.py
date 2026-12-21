@@ -72,6 +72,19 @@ CREATE TABLE IF NOT EXISTS holdings (
     unit_price INTEGER,
     active INTEGER NOT NULL DEFAULT 1
 );
+-- Every buy and sell imported from a broker file; the estimated lot is a buy with estimated = 1.
+CREATE TABLE IF NOT EXISTS trades (
+    id INTEGER PRIMARY KEY,
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    date TEXT NOT NULL,
+    action TEXT NOT NULL,
+    units REAL NOT NULL,
+    amount INTEGER NOT NULL,
+    fee INTEGER NOT NULL DEFAULT 0,
+    estimated INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS goals (
     id INTEGER PRIMARY KEY,
     bucket TEXT NOT NULL,
