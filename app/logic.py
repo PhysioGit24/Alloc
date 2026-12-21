@@ -351,7 +351,7 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
         # Only a real change needs both partners to approve again; saving the same plan keeps them.
         if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before:
             conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
-        audit(conn, user, "plan_saved", {"month": session["month"], "savings": savings})
+        audit(conn, user, "plan_saved", {"month": session["month"]})
 
 
 def allocations(conn, session_id: int) -> dict[str, int]:
