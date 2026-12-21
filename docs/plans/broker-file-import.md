@@ -37,10 +37,10 @@
 
 **Interfaces:** Produces `class BrokerFileError(ValueError)`, `read_xlsx(data: bytes) -> list[list[str]]` (first sheet, rows of cell texts, empty cells as `""`, cell positions from the `r` attribute so gaps stay aligned).
 
-- [ ] Test `test_read_xlsx_roundtrip`: `read_xlsx(make_xlsx([["שם נייר", "כמות"], ["X", 30]]))` returns `[["שם נייר", "כמות"], ["X", "30"]]`; also inline strings (`t="inlineStr"`) are read.
-- [ ] Test `test_read_xlsx_rejects_non_xlsx`: `b"not a zip"` and a zip without `xl/workbook.xml` raise `BrokerFileError`.
-- [ ] Run, see fail; implement; run, see pass. Read the sheet path from `xl/workbook.xml` + `xl/_rels/workbook.xml.rels`, falling back to `xl/worksheets/sheet1.xml`. Refuse any zip member over 20 MB uncompressed (zip bomb).
-- [ ] Commit "Broker import: read xlsx with the standard library".
+- [x] Test `test_read_xlsx_roundtrip`: `read_xlsx(make_xlsx([["שם נייר", "כמות"], ["X", 30]]))` returns `[["שם נייר", "כמות"], ["X", "30"]]`; also inline strings (`t="inlineStr"`) are read.
+- [x] Test `test_read_xlsx_rejects_non_xlsx`: `b"not a zip"` and a zip without `xl/workbook.xml` raise `BrokerFileError`.
+- [x] Run, see fail; implement; run, see pass. Read the sheet path from `xl/workbook.xml` + `xl/_rels/workbook.xml.rels`, falling back to `xl/worksheets/sheet1.xml`. Refuse any zip member over 20 MB uncompressed (zip bomb).
+- [x] Commit "Broker import: read xlsx with the standard library".
 
 ### Task 2: Excellence parsing
 
