@@ -22,10 +22,10 @@
     <p class="hero-amount" id="hero">{{ proj.scenarios[1].balance|money }}</p>
     <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
   {% else %}
-    <h1 class="lbl">{{ _(hero_label) }}</h1>
+    <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
     <p class="hero-amount" id="hero">{{ hero_total|money }}</p>
     <p class="delta" id="hero-change">{% for c in changes %}{% set base = hero_base - c.amount %}{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span>{{ ' · ' if not loop.last }}{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
-    {% if chosen_map == 'all' %}<p class="lbl sub">{{ _('After tax') }} {{ net_worth_after_tax|money }} · {{ _('With pension') }} {{ nw.net|money }}</p>{% endif %}
+    <p class="lbl sub">{{ _('After tax') }} {{ net_worth_after_tax|money }} · {{ _('With pension') }} {{ nw.net|money }}</p>
   {% endif %}
 </section>
 
@@ -38,13 +38,12 @@
   {% elif chosen_range == 'retire' %}
   {% set settings_link %}<a href="/settings">{{ _('Settings') }}</a>{% endset %}
   <p class="muted">{% if proj.years %}{% set fund_link %}<a href="/retirement">{{ _('pension fund') }}</a>{% endset %}{{ _('Add your {fund} or set its monthly deposits in {settings} to see a projection.', fund=fund_link, settings=settings_link) }}{% else %}{{ _('Set the years to retirement on the {settings} page to see a projection.', settings=settings_link) }}{% endif %}</p>
-  {% elif chosen_map != 'all' %}<p class="muted">{{ _('Nothing to show yet.') }}</p>
   {% else %}
   {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}<p class="muted">{{ _('Enter your balances on the {accounts} page and the chart starts today.', accounts=accounts_link) }}</p>
   {% endif %}
   <nav class="seg row" aria-label="{{ _('Chart range') }}">
     {% for key, (label, days) in ranges.items() %}
-    <a href="/?range={{ key }}&map={{ chosen_map }}" aria-current="{{ 'true' if key == chosen_range else 'false' }}">{{ _(label) }}</a>
+    <a href="/?range={{ key }}" aria-current="{{ 'true' if key == chosen_range else 'false' }}">{{ _(label) }}</a>
     {% endfor %}
   </nav>
 </section>

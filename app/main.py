@@ -337,13 +337,6 @@ def create_app() -> FastAPI:
             return RedirectResponse("/setup", status_code=303)
         q = request.query_params
         chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
-        chosen_map = q.get("map") if q.get("map") in pm.MAP_FILTERS else "all"
-        if chosen_map != "all" and chosen_range == "retire":  # the projection is the pension's alone
-            chosen_range = "1y"
-        # The chart and the big amount follow the bucket picked under today's map; None = all but pension.
-        only = None if chosen_map == "all" else {
-            a["id"] for a in conn.execute("SELECT * FROM accounts WHERE active = 1") if pm.map_key(a) == chosen_map}
-
         values = estimates.current_values(conn)
         nw = projection.net_worth(conn, values=values)
         pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
@@ -360,27 +353,22 @@ def create_app() -> FastAPI:
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
             points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values,
-                                              exclude=("pension",) if only is None else (), only=only)
+                                              exclude=("pension",))
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        if only is None:
-            hero_label, hero_total, hero_base = "Savings, without pension", nw_no_pension["net"], nw_no_pension["savings"]
-        else:
-            hero_label = BUCKETS.get(chosen_map, pm.MAP_FILTERS[chosen_map])
-            hero_total = hero_base = sum(v for i, (v, _) in values.items() if i in only)
-        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",) if only is None else (), only=only),
-                                  hero_base, date.today())
+        hero_total, hero_base = nw_no_pension["net"], nw_no_pension["savings"]
+        changes = history.changes(projection.savings_timeline(conn, exclude=("pension",)), hero_base, date.today())
         any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
         as_of = pm.prices_as_of(conn)
 
         return render(
             request, "overview.html", user,
             nw=nw, nw_no_pension=nw_no_pension, net_worth_after_tax=net_worth_after_tax, alerts=alerts.display(conn),
-            ranges=OVERVIEW_RANGES, chosen_range=chosen_range, maps=pm.MAP_FILTERS, chosen_map=chosen_map,
+            ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
-            hero_label=hero_label, hero_total=hero_total, hero_base=hero_base,
+            hero_total=hero_total, hero_base=hero_base,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),

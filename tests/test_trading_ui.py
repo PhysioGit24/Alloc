@@ -152,18 +152,3 @@ def test_tiny_tiles_become_one_more_tile_and_labels_are_short(client):
     tree = client.get("/funds").text.split('id="map"')[1]
     assert ">S&amp;P 500</bdi>" in tree and ">Invesco" not in tree  # the full name is only the screen reader's
     assert tree.split("<svg")[1].split("</svg>")[0].count("<a href=") == 2 and 'href="/funds?g=all" aria-label="+3 more' in tree
-
-
-def test_the_chart_and_big_amount_follow_the_chosen_bucket(client):
-    db = client.db
-    _account(db, "Long fund", "long_term", balance=700_00)
-    _account(db, "Short fund", "short_term", balance=300_00)
-    db.commit()
-    page = plain(client.get("/?map=short_term").text)
-    hero = page.split('class="hero"')[1].split("</section>")[0]
-    assert "Short-term savings" in hero and "₪300" in hero and "After tax" not in hero
-    assert "\\u20aa300" in page.split('data-points=')[1].split("'")[1].rsplit("},", 1)[-1]  # the chart ends on that bucket today
-    everything = plain(client.get("/?map=all").text).split('class="hero"')[1].split("</section>")[0]
-    assert "Savings, without pension" in everything and "₪1,000" in everything
-    assert 'aria-current="true">1Y</a>' in client.get("/?map=short_term&range=retire").text  # the projection is pension's alone
-    assert "Nothing to show yet." in client.get("/?map=emergency").text
