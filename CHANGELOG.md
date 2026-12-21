@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ### Find a fund by name
 
-- On the add-fund form, typing part of a fund's name (Hebrew or English), number or symbol opens a dropdown of matching TASE funds, ETFs and stocks; picking one fills in its number and runs the usual lookup. The list is kept on the server and refreshed by the daily job
+- On the add-fund form, typing part of a fund's name (Hebrew or English), number or symbol opens a dropdown of matching TASE funds, ETFs and stocks; picking one fills in its number and runs the usual lookup. The list is kept on the server and refreshed by the daily job. Old manager names still work: Psagot and Excellence find the IBI, Phoenix and KSM funds that replaced them
 ### Pounds and euros
 
 - Funds priced in pounds or euros convert to shekels correctly. London funds quoted in pence (GBp) are turned into pounds, and agorot and cents into shekels and dollars or euros, before any conversion, so prices are no longer 100 times too high

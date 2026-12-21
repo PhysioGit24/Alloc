@@ -3,6 +3,19 @@ from . import sources
 from .db import transaction
 
 
+# Managers renamed or bought out, so people still search by the old name:
+# IBI took over Psagot's passive funds (2024); Excellence became Phoenix/KSM, and Phoenix took Psagot's active funds (2023).
+ALIASES = (
+    (("אי.בי.אי", "I.B.I"), "פסגות psagot"),
+    (("הפניקס", "קסם", "FNX", "KSM"), "אקסלנס excellence פסגות psagot"),
+)
+
+
+def _old_names(r: dict) -> str:
+    text = r["name_he"] + " " + r["name_en"]
+    return " ".join(old for words, old in ALIASES if any(w in text for w in words))
+
+
 def normalise(text: str) -> str:
     return "".join(c for c in text.lower() if c.isalnum())
 
@@ -17,7 +30,7 @@ def refresh(conn, rows=None) -> int:
         conn.executemany(
             "INSERT OR REPLACE INTO fund_list VALUES (?, ?, ?, ?, ?, ?)",
             [(r["number"], r["name_he"], r["name_en"], r["symbol"], r["kind"],
-              normalise(r["name_he"] + r["name_en"] + r["number"] + r["symbol"])) for r in rows])
+              normalise(r["name_he"] + r["name_en"] + r["number"] + r["symbol"] + _old_names(r))) for r in rows])
     return len(rows)
 
 

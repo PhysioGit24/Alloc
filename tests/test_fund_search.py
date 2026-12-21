@@ -147,3 +147,12 @@ def test_daily_survives_any_error_and_flags_an_empty_list(conn, monkeypatch):
         monkeypatch.setattr(sources, "fetch_tase_list", fetch)
         jobs.daily(conn)
         assert text in conn.execute("SELECT last_error FROM source_status WHERE source = 'TASE fund list'").fetchone()[0]
+
+
+def test_old_manager_names_find_current_funds(conn):
+    rows = sources.parse_tase_list(HE + [{"Id": 6000, "Name": "אי.בי.אי מחקה נאסד\"ק", "Smb": None, "Type": 4}], EN)
+    funds_list.refresh(conn, rows)
+    assert sorted(numbers(conn, "פסגות")) == ["5100", "6000"]
+    assert sorted(numbers(conn, "psagot")) == ["5100", "6000"]
+    assert numbers(conn, "אקסלנס") == ["5100"]
+    assert numbers(conn, "excellence") == ["5100"]
