@@ -9,7 +9,7 @@ for (const box of document.querySelectorAll(".chart-box")) {
   // On the overview the big amount above follows the finger too.
   const hero = svg.classList.contains("hero-chart") && document.getElementById("hero");
   const heroChange = hero && document.getElementById("hero-change");
-  const heroText = hero && hero.textContent, heroChangeHtml = heroChange && heroChange.innerHTML;
+  const heroHtml = hero && hero.innerHTML, heroChangeHtml = heroChange && heroChange.innerHTML;
 
   const show = (event) => {
     const rect = svg.getBoundingClientRect();
@@ -31,7 +31,7 @@ for (const box of document.querySelectorAll(".chart-box")) {
     box.classList.remove("reading");
     readout.textContent = resting;
     if (hero) {
-      hero.textContent = heroText;
+      hero.innerHTML = heroHtml;
       if (heroChange) heroChange.innerHTML = heroChangeHtml;  // the server's own markup, put back as it was
     }
   };

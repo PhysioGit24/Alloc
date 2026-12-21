@@ -60,7 +60,6 @@ HE = {
     "No recent saving toward it, so no pace yet": "לא נחסך לטובתו לאחרונה, אז אין עדיין קצב",
     "it was added": "שנוסף",
     # Chart
-    "Line: expected. Shaded: cautious to strong.": "הקו: התרחיש הצפוי. האזור המוצלל: מזהיר עד חזק.",
     "Dashed: no balances or prices were recorded then.": "קו מקווקו: לא נרשמו אז יתרות או מחירים.",
     "Today": "היום",
     # Monthly session
@@ -120,7 +119,7 @@ HE = {
     "Recorded {n} purchases. Units and balances are updated.": "נרשמו {n} קניות. היחידות והיתרות עודכנו.",
     ", counting the funds held in units": ", לפי הקרנות שמוחזקות ביחידות",
     "Add a fund": "הוספת קרן", "Edit funds": "עריכת קרנות", "Funds in {group}": "הקרנות ב{group}",
-    "on {amount} invested": "על {amount} שהושקעו", "On target": "ביעד", "Below": "מתחת ליעד", "Above": "מעל היעד",
+    "on {amount} invested": "על {amount} שהושקעו", "On target": "ביעד", "+{n} pts over": "+{n} נק׳ מעל היעד", "−{n} pts under": "−{n} נק׳ מתחת ליעד", "Below": "מתחת ליעד", "Above": "מעל היעד",
     "Updated daily. Latest prices: {date}": "מתעדכן כל יום. המחירים האחרונים: {date}", "No daily price:": "אין מחיר יומי:",
     "No funds here yet. {add}.": "עדיין אין כאן קרנות. {add}.", "Add one": "להוספת קרן",
     "against what you put in": "ביחס למה שהופקד", "since you bought or entered each fund": "מאז שכל קרן נקנתה או נוספה",
@@ -207,9 +206,8 @@ HE = {
     "Nothing was saved.": "שום דבר לא נשמר.",
     "Emergency fund: the minimum months can't be above the maximum.": "קרן חירום: המינימום לא יכול להיות גבוה מהמקסימום.",
     # Calculator
-    "Dynamic investment calculator": "מחשבון השקעות",
-    "The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.":
-        "המחשבון מכניס כסף חדש לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות. בטווח הארוך ובטווח הקצר רק קונים, כך ששום דבר לא נמכר ואין אירוע מס. ב־IRA אפשר לאזן גם במכירה.",
+    "What to buy": "מה לקנות",
+    "New money goes to the funds furthest below target, in whole units.": "כסף חדש הולך לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות.",
     "Try an amount": "לנסות סכום", "Portfolio": "תיק", "Amount to invest (₪, 0 to only rebalance)": "סכום להשקעה (₪, 0 רק לאיזון)",
     "Calculate": "חישוב",
     "You already recorded a plan for this amount in the last day. This is a new plan on top of it.":
@@ -361,8 +359,8 @@ HE = {
         "במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי), התרחיש הצפוי מספיק לבערך {amount} בחודש, {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
     "Try different assumptions - this never changes your saved Settings. Pension balance {pension}, long-term + IRA savings {savings}, today.":
         "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
-    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings (₪):": "חיסכון חודשי לטווח ארוך ו־IRA (₪):",
-    "Monthly pension + Hishtalmut deposits (₪):": "הפקדות חודשיות לפנסיה והשתלמות (₪):", "Real annual return:": "תשואה שנתית ריאלית:",
+    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings:": "חיסכון חודשי לטווח ארוך ו־IRA:",
+    "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
     "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
     "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(annuity estimate, balance ÷ {factor})": "(הערכת קצבה, יתרה ÷ {factor})",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
@@ -474,7 +472,7 @@ HE = {
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
     "Hishtalmut / IRA": "השתלמות / IRA", "1W": "שבוע", "1M": "חודש", "1Y": "שנה",
     "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
-    "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.",
+    "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}", "New goal": "יעד חדש", "Per month": "בחודש",
     "Months left": "חודשים שנותרו", "From": "מקור",

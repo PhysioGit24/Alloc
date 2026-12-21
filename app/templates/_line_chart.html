@@ -21,12 +21,12 @@
     {% endfor %}
     {% for x, y in chart.marks %}<circle class="ring" cx="{{ x }}" cy="{{ y }}" r="7"></circle>{% endfor %}
     {% for t in chart.y_ticks %}<text class="label amount" x="{{ chart.right + 10 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
+    {% for e in chart.ends %}<text class="label end line-end{{ ' mid' if e.mid }}" x="{{ chart.right - 6 }}" y="{{ e.y }}">{{ e.name|tr }} {{ e.amount }}</text>{% endfor %}
     {% for t in chart.x_ticks %}<text class="label {{ t.anchor }}" x="{{ t.x }}" y="{{ chart.height - 8 }}">{{ t.label|tr }}</text>{% endfor %}
     <line class="cursor" y1="{{ chart.top }}" y2="{{ chart.baseline }}" x1="0" x2="0"></line>
   </svg>
   <figcaption class="chart-readout">
-    {%- if chart.band %}{{ _('Line: expected. Shaded: cautious to strong.') }}
-    {%- elif chart.has_gap %}{{ _('Dashed: no balances or prices were recorded then.') }}
+    {%- if chart.has_gap and not chart.band %}{{ _('Dashed: no balances or prices were recorded then.') }}
     {%- endif %}</figcaption>
 </figure>
 {% endif %}

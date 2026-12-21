@@ -22,10 +22,11 @@ def _position(label: str) -> tuple[str, float]:
     return ("year", float(label)) if label.isdigit() else ("index", 0.0)
 
 
-def _nice_step(span: float, parts: int = 3) -> float:
-    raw = span / parts
-    magnitude = 10 ** math.floor(math.log10(raw))
-    return next(m * magnitude for m in (1, 2, 2.5, 5, 10) if m * magnitude >= raw * 0.999)
+def _nice_step(lo: float, hi: float, most: int = 4) -> float:
+    """The finest round step that draws the lo-hi scale with at most `most` ticks."""
+    magnitude = 10 ** math.floor(math.log10((hi - lo) / most))
+    return next(step for m in (1, 2, 2.5, 5, 10, 20, 25) for step in (m * magnitude,)
+                if math.ceil(hi / step) - math.floor(lo / step) < most)
 
 
 def short_money(agorot: float, step: float = 0) -> str:
@@ -73,7 +74,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         lo, hi = lo - pad, hi + pad
     if 0 <= lo < hi / 2:  # close enough to zero to show the whole height honestly
         lo = 0
-    step = _nice_step(hi - lo)
+    step = _nice_step(lo, hi)
     lo, hi = math.floor(lo / step) * step, math.ceil(hi / step) * step
     pad_l, pad_r, pad_t, pad_b = 10, 100, 18, 40  # room for the ₪ scale on the right, dates below
 
@@ -102,6 +103,14 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         before = [i for i, label in enumerate(labels) if label <= day]
         return coords[names[0]][before[-1]] if before else None
 
+    # A range's lines are named where they end, highest first, at least a line of text apart.
+    ends = []
+    if band:
+        for i in (2, 1, 0):
+            (_, y), value = coords[names[i]][-1], scenarios[names[i]][-1][1]
+            y += 20 if i == 0 else -8
+            ends.append({"name": names[i], "mid": i == 1, "y": max(y, ends[-1]["y"] + 22) if ends else y,
+                         "amount": logic.LTR + short_money(value, 10 ** (math.floor(math.log10(max(abs(value), 1))) - 2)) + logic.END})
     ticks = [lo + step * i for i in range(round((hi - lo) / step) + 1)]
     x_ticks = []
     if kind == "date":
@@ -124,7 +133,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
     return {
         "width": width, "height": height, "left": pad_l, "right": width - pad_r, "top": pad_t, "baseline": height - pad_b,
         "series": drawn, "lines": {n: join(c) for n, c in coords.items()},
-        "band": band, "mid": names[len(names) // 2],
+        "band": band, "ends": ends, "mid": names[len(names) // 2],
         # Filling down to the axis is only honest when the axis starts at zero.
         "area": f"{pad_l},{height - pad_b} {join(coords[names[0]])} {width - pad_r},{height - pad_b}"
                 if len(names) == 1 and lo == 0 and not breaks else None,

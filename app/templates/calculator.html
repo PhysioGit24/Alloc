@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Calculator') }}{% endblock %}
 {% block content %}
-<h1>{{ _('Dynamic investment calculator') }}</h1>
-<p class="muted">{{ _('The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.') }}</p>
+<h1>{{ _('What to buy') }}</h1>
+<p class="muted">{{ _('New money goes to the funds furthest below target, in whole units.') }}</p>
 
 <form method="get" action="/calculator" class="card stack">
   <h2>{{ _('Try an amount') }}</h2>
+  <label>{{ _('Amount to invest (₪, 0 to only rebalance)') }} <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ amount_text }}"></label>
   <label>{{ _('Portfolio') }}
     <select name="portfolio">{% for k, l in CALC_PORTFOLIOS.items() %}<option value="{{ k }}" {% if k == chosen %}selected{% endif %}>{{ l|tr }}</option>{% endfor %}</select></label>
-  <label>{{ _('Amount to invest (₪, 0 to only rebalance)') }} <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ amount_text }}"></label>
   <button class="primary">{{ _('Calculate') }}</button>
 </form>
 
@@ -43,18 +43,18 @@
       <tr>
         <td><bdi>{{ f.name }}</bdi></td>
         <td class="num">{{ f.value|money }}</td>
-        <td>
-          {% set scale = [d.high, d.now, 1]|max * 1.15 %}
-          <svg class="drift" viewBox="0 0 200 18" role="img" aria-label="{{ _('{now}% now, target {target}%', now='%.1f'|format(d.now), target=f.target_pct) }}">
-            <rect class="track" x="0" y="7" width="200" height="4" rx="2"></rect>
-            {% if f.target_pct %}<rect class="band" x="{{ (d.low / scale * 200)|round(1) }}" y="3" width="{{ ((d.high - d.low) / scale * 200)|round(1) }}" height="12" rx="2"></rect>
-            <line class="target" x1="{{ (f.target_pct / scale * 200)|round(1) }}" x2="{{ (f.target_pct / scale * 200)|round(1) }}" y1="1" y2="17"></line>{% endif %}
-            <circle class="now {{ 'ok' if d.ok else 'off' }}" cx="{{ (d.now / scale * 200)|round(1) }}" cy="9" r="5"></circle>
+        <td class="now-cell">
+          {% set scale = [f.target_pct, d.now, 1]|max * 1.15 %}
+          <svg class="drift" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{ _('{now}% now, target {target}%', now='%.1f'|format(d.now), target=f.target_pct) }}">
+            <rect class="track" width="100" height="8"></rect>
+            <rect class="fill" width="{{ (d.now / scale * 100)|round(1) }}" height="8"></rect>
+            {% if f.target_pct %}<line class="target" x1="{{ (f.target_pct / scale * 100)|round(1) }}" x2="{{ (f.target_pct / scale * 100)|round(1) }}" y1="0" y2="8"></line>{% endif %}
           </svg>
-          <span class="state {{ 'ok' if d.ok else 'below' if d.now < d.low else 'above' }}">{{ '%.1f'|format(d.now) }}%</span>
+          {% set off = '%.1f'|format((d.now - f.target_pct)|abs) %}
+          <span>{{ '%.1f'|format(d.now) }}%</span> <span class="status">{% if d.ok %}{{ _('On target') }}{% elif d.now < d.low %}{{ _('−{n} pts under', n=off) }}{% else %}{{ _('+{n} pts over', n=off) }}{% endif %}</span>
         </td>
-        <td class="num">{{ '%g'|format(f.target_pct) }}%</td>
-        <td class="num">{% if f.price %}{{ f.price|money }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num stacked" data-label="{{ _('Target') }}">{{ '%g'|format(f.target_pct) }}%</td>
+        <td class="num stacked" data-label="{{ _('Unit price') }}">{% if f.price %}{{ f.price|money }}{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

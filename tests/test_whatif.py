@@ -35,6 +35,13 @@ def test_whatif_default_matches_current_plan_when_no_slider_given(client):
     assert "What if?" in page and 'id="whatif-total"' in page
 
 
+def test_whatif_renders_number_inputs_and_takes_an_exact_amount(client):
+    page = client.get("/retirement?monthly=4500").text
+    assert page.count('type="number"') == 2 and 'data-step="500"' in page
+    assert '<span id="monthly-value">\u2066₪4,500\u2069</span>' in page
+    assert 'name="monthly" min="0" max="5000"' in page  # ₪5,000 at least
+
+
 def test_whatif_query_params_are_clamped_not_crashing(client):
     for bad in ["not-a-number", "-5", "99999999999999999999", ""]:
         r = client.get(f"/retirement?age={bad}&monthly={bad}&pension_monthly={bad}&rate={bad}")

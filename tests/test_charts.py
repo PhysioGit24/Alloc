@@ -115,6 +115,19 @@ def test_axis_has_amounts_and_starts_at_zero_only_when_that_is_honest():
     assert wide["y_ticks"][0]["label"] == "₪0" and wide["area"]
 
 
+def test_a_range_has_three_or_four_ticks_and_names_its_line_ends():
+    ends = {"Cautious": 886_000_00, "Expected": 1_170_000_00, "Strong": 1_550_000_00}
+    chart = band_chart({n: [("0", 200_000_00), ("20", v)] for n, v in ends.items()})
+    assert 3 <= len(chart["y_ticks"]) <= 4
+    assert [f"{e['name']} {e['amount'].strip(chr(0x2066) + chr(0x2069))}" for e in chart["ends"]] == [
+        "Strong ₪1.55M", "Expected ₪1.17M", "Cautious ₪886K"]
+    ys = [e["y"] for e in chart["ends"]]
+    assert all(b - a >= 22 for a, b in zip(ys, ys[1:]))
+    for hi in range(1, 400):  # any height of scale
+        assert 3 <= len(band_chart({"S": [("0", 0), ("1", hi * 7_300)]})["y_ticks"]) <= 4
+    assert band_chart({"S": [("0", 100), ("1", 200)]})["ends"] == []
+
+
 def test_nothing_to_draw_when_everything_is_zero():
     assert band_chart({"S": [("0", 0), ("30", 0)]}) is None
 
