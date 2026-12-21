@@ -53,15 +53,15 @@
 - `parse_transactions(rows, broker: str) -> tuple[list[Trade], dict[str, int], str | None]`: trades, skipped count per action label, earliest date in the file.
 - `parse_holdings(rows, broker: str) -> dict[str, Held]` keyed by TASE number.
 
-- [ ] Tests with synthetic rows mirroring the spec's columns, 4–7 title lines above the header (one containing `חשבון: 123-456789`):
+- [x] Tests with synthetic rows mirroring the spec's columns, 4–7 title lines above the header (one containing `חשבון: 123-456789`):
   - `test_parse_transactions_buys`: row `["איישרס.חMSCIEUR","1159094","ק/רצף","12/10/2026","12/10/2026","30","35,500","1","0","0","0","10,650","10,650","7.46"]` → `Trade("1159094", ..., "2026-10-12", "buy", 30.0, 1_065_000, 746)`.
   - `test_parse_transactions_skips_cash_rows`: הפקדה, ד.טפול, ריבית, העברה and symbol `9993983` (מגן מס) rows are not trades and are counted in skipped; an unknown action is skipped, never guessed.
   - `test_parse_transactions_sell`: `מ/רצף` row → action `"sell"`, units positive.
   - `test_parse_transactions_foreign_rate_skipped`: שער המרה `"3.7"` → skipped as `"foreign currency"`.
   - `test_parse_holdings`: row `["X","1186063","28,420","85","24,157","24,157","0","0","22,073.32",...]` → `Held(units=85, price=28420, cost_price=22073, value=2_415_700)`.
   - `test_wrong_file_errors`: holdings rows given to `parse_transactions` (and vice versa) raise `BrokerFileError` whose message says which file was expected.
-- [ ] Run, fail; implement (find header row as the first row containing all required header names; read the date from תאריך נכונות); run, pass.
-- [ ] Commit "Broker import: parse Excellence transactions and holdings".
+- [x] Run, fail; implement (find header row as the first row containing all required header names; read the date from תאריך נכונות); run, pass.
+- [x] Commit "Broker import: parse Excellence transactions and holdings".
 
 ### Task 3: FIFO and combining the files
 

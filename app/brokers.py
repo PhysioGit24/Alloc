@@ -1,6 +1,7 @@
 """Broker file import: stdlib xlsx reader, parsing, FIFO and saving."""
 import io
 import re
+from dataclasses import dataclass
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -60,3 +61,102 @@ def read_xlsx(data: bytes) -> list[list[str]]:
             return rows
         except (KeyError, ET.ParseError, ValueError, TypeError, AttributeError, IndexError):
             raise BrokerFileError("This Excel file could not be read.") from None
+
+
+@dataclass
+class Trade:
+    symbol: str
+    name: str
+    date: str  # ISO
+    action: str  # "buy" | "sell"
+    units: float
+    amount: int  # agorot, positive
+    fee: int  # agorot, positive
+
+
+@dataclass
+class Held:
+    symbol: str
+    name: str
+    units: float
+    price: int  # agorot per unit
+    cost_price: int  # agorot per unit
+    value: int  # agorot
+
+
+BROKERS = {
+    "excellence": {
+        "name": "Excellence",
+        "transactions": {"name": "שם נייר", "symbol": "מספר נייר", "action": "פעולה", "date": "תאריך נכונות",
+                         "units": "כמות", "rate": "שער המרה", "amount": "שווי כולל בשקלים", "fee": "עמלה"},
+        "holdings": {"name": "שם נייר", "symbol": "מספר נייר", "price": "שער אחרון", "units": "כמות בתיק",
+                     "value": "שווי אחזקה (₪)", "cost_price": "שער עלות"},
+        "buy": {"ק/רצף"},
+        "sell": {"מ/רצף"},
+        "skip_symbols": {"9993983"},  # מגן מס
+    }
+}
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", "").strip() or 0)
+
+
+def _agorot(s: str) -> int:
+    return round(_num(s) * 100)
+
+
+def _table(rows, cols: dict, kind: str):
+    """Find the header row; return (column index per field, the rows below it)."""
+    for i, row in enumerate(rows):
+        cells = [c.strip() for c in row]
+        if all(h in cells for h in cols.values()):
+            idx = {f: cells.index(h) for f, h in cols.items()}
+            return idx, rows[i + 1:]
+    raise BrokerFileError(f"This is not the {kind} file: its column headings were not found.")
+
+
+def parse_transactions(rows, broker: str):
+    """Trades, skipped count per action label, earliest date in the file."""
+    b = BROKERS[broker]
+    idx, body = _table(rows, b["transactions"], "transactions")
+    trades, skipped = [], {}
+    for row in body:
+        row = row + [""] * (max(idx.values()) + 1 - len(row))
+        g = {f: row[i].strip() for f, i in idx.items()}
+        if not g["symbol"] and not g["action"]:
+            continue
+        action = g["action"]
+        if g["symbol"] in b["skip_symbols"]:
+            action = "מגן מס"
+        kind = "buy" if action in b["buy"] else "sell" if action in b["sell"] else None
+        if kind is None:
+            skipped[action] = skipped.get(action, 0) + 1
+            continue
+        try:
+            if _num(g["rate"]) != 1:
+                skipped["foreign currency"] = skipped.get("foreign currency", 0) + 1
+                continue
+            d, m, y = g["date"].split("/")
+            trades.append(Trade(g["symbol"], g["name"], f"{y}-{m}-{d}", kind, abs(_num(g["units"])),
+                                abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
+        except ValueError:
+            raise BrokerFileError(f"A transactions row could not be read: {g['name']}.") from None
+    return trades, skipped, min((t.date for t in trades), default=None)
+
+
+def parse_holdings(rows, broker: str) -> dict[str, Held]:
+    """Holdings keyed by TASE number."""
+    idx, body = _table(rows, BROKERS[broker]["holdings"], "holdings")
+    out = {}
+    for row in body:
+        row = row + [""] * (max(idx.values()) + 1 - len(row))
+        g = {f: row[i].strip() for f, i in idx.items()}
+        if not g["symbol"]:
+            continue
+        try:
+            out[g["symbol"]] = Held(g["symbol"], g["name"], _num(g["units"]), round(_num(g["price"])),
+                                    round(_num(g["cost_price"])), _agorot(g["value"]))
+        except ValueError:
+            raise BrokerFileError(f"A holdings row could not be read: {g['name']}.") from None
+    return out
