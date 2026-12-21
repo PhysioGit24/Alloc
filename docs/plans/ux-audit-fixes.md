@@ -27,10 +27,10 @@ Files: `app/planner.py`, `app/main.py` (goal routes), `app/templates/goals.html`
 - [x] 3. Goals headline "Per month": sum only goals that aren't `past_due` or
   `unreachable`, and add a line under it: "1 goal can't be reached by its date." Test:
   the headline leaves out the huge goal.
-- [ ] 4. Impact check before saving: when an add or edit would change another goal's
+- [x] 4. Impact check before saving: when an add or edit would change another goal's
   status, `POST /goals` re-renders the form with a notice ("This moves ₪45,000 away from
   Demo Holiday, which would fall behind.") and a "Save anyway" button (hidden
-  `confirm=1`). Compare `goal_plans` before and after inside a transaction that is rolled
+  `confirm=1`). Past-dated goals are funded last, so one never drains a current goal. Compare `goal_plans` before and after inside a transaction that is rolled
   back. Test: adding a past-dated goal in the holiday's bucket asks to confirm, and
   `confirm=1` saves.
 - [ ] 5. Copy for each status in `goals.html`: "Date passed. Mark it done or pick a new

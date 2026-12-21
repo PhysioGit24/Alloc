@@ -112,3 +112,14 @@ def test_past_due_and_unreachable(conn, monkeypatch):
     assert huge.status == "unreachable"
     assert huge.suggest_amount is not None and huge.suggest_amount < huge.goal["target_amount"]
     assert huge.suggest_date and huge.suggest_date > "2027-04-01"
+
+
+def test_past_dated_goal_is_funded_after_current_ones(conn):
+    setup(conn)  # 10,000 in short term
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Holiday', 1333333, '2027-09-01')")
+    funded = lambda: {p.goal["name"]: p.funded for p in planner.goal_plans(conn, date(2026, 10, 17))}
+    before = funded()["Holiday"]
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Stale', 500000, '2026-01-01')")
+    assert funded() == {"Holiday": before, "Stale": 0}

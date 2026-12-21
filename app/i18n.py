@@ -475,6 +475,14 @@ HE = {
     "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}",
+    "Save anyway": "לשמור בכל זאת",
+    "This moves {amount} away from {name}, which would fall behind.": "זה מעביר {amount} מהיעד {name}, שייכנס לפיגור.",
+    "This moves {amount} away from {name}, which could no longer be reached by its date.":
+        "זה מעביר {amount} מהיעד {name}, ואי אפשר יהיה להגיע אליו עד התאריך שלו.",
+    "This moves {amount} away from {name}, which would no longer be fully funded.":
+        "זה מעביר {amount} מהיעד {name}, והוא כבר לא יהיה ממומן במלואו.",
+    "{name} would fall behind.": "היעד {name} ייכנס לפיגור.",
+    "{name} could no longer be reached by its date.": "אי אפשר יהיה להגיע ליעד {name} עד התאריך שלו.",
     "1 goal can't be reached by its date.": "ליעד אחד אי אפשר להגיע עד התאריך שלו.",
     "{n} goals can't be reached by their date.": "ל־{n} יעדים אי אפשר להגיע עד התאריך שלהם.", "New goal": "יעד חדש", "Per month": "בחודש",
     "Months left": "חודשים שנותרו", "From": "מקור",

@@ -72,12 +72,14 @@ def _due(target_date: str | None) -> date | None:
 
 
 def goal_plans(conn, today: date | None = None) -> list[GoalPlan]:
-    """Each bucket's balance is credited to its goals earliest-date first."""
+    """Each bucket's balance is credited to its goals earliest-date first; goals whose date has
+    passed come last, so a stale one never drains a current one."""
     today = today or date.today()
     balances = {bucket: value for bucket, (value, _) in estimates.bucket_totals(conn).items()}  # today's values
     goals = conn.execute(
         "SELECT * FROM goals WHERE active = 1 ORDER BY bucket, target_date IS NULL, target_date, id"
     ).fetchall()
+    goals.sort(key=lambda g: (g["bucket"], (_due(g["target_date"]) or today) < today))  # stable
     left = dict(balances)
     plans = []
     for g in goals:
