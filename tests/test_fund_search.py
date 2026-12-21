@@ -165,8 +165,25 @@ def test_short_named_plain_fund_comes_before_long_leveraged_ones(conn):
     rows.append({"number": "5124482", "name_he": "קסם SP500 KTF", "name_en": "KSM S&P 500", "symbol": "", "kind": "etf"})
     funds_list.refresh(conn, rows)
     found = numbers(conn, "s&p500")
-    assert found[0] == "5124482" and len(found) == 20
+    assert found[0] == "5124482" and len(found) == 31
 
+
+def test_short_words_match_word_starts_not_across_words(conn):
+    def row(n, he, en=""):
+        return {"number": n, "name_he": he, "name_en": en, "symbol": "", "kind": "fund"}
+    funds_list.refresh(conn, [row("1", "MORE BONDS PLUS"), row("2", "Gse Spot"), row("3", "S&P 500 index"),
+                              row("4", "קסם SP500 KTF"), row("5", "אינבסקו.חוץS&P500EW")])
+    funds_list.refresh(conn, [row("1", "MORE BONDS PLUS"), row("2", "Gse Spot"), row("3", "S&P 500 index"),
+                              row("4", "קסם SP500 KTF"), row("5", "אינבסקו.חוץS&P500EW"), row("6", "אינבסקו", "INV.FRFS&P 500")])
+    assert sorted(numbers(conn, "S&P")) == ["2", "3", "4", "5", "6"]  # 2: "Spot" starts with sp; 5 and 6 hold "s&p" as typed
+    assert sorted(numbers(conn, "s&p 500")) == ["3", "4", "5", "6"]
+    assert "1" not in numbers(conn, "S&P")  # "bondsplus" is a cross-word match
+    assert sorted(numbers(conn, "s&p500")) == ["3", "4", "5", "6"]
+
+
+def test_default_limit_is_fifty(conn):
+    funds_list.refresh(conn, [{"number": str(1000 + i), "name_he": f"קרן {i}", "name_en": "", "symbol": "", "kind": "fund"} for i in range(60)])
+    assert len(numbers(conn, "קרן")) == 50
 
 def test_isin_is_stored_and_added_to_an_old_table(conn):
     funds_list.refresh(conn, sources.parse_tase_list(HE, EN))
@@ -237,6 +254,6 @@ def test_two_letter_search_is_fast_on_a_full_list(conn):
     funds_list.refresh(conn, [_row(str(1000 + i), f"קרן נאמנות {i}", "fund" if i % 5 else "stock", f"IL{i:04d}", f"Fund {i}") for i in range(2500)])
     conn.execute("INSERT INTO fund_fees SELECT number, 0.5, 1.0, date('now') FROM fund_list WHERE kind = 'fund'")
     t = time.perf_counter()
-    assert len(funds_list.search(conn, "קר")) == 20
+    assert len(funds_list.search(conn, "קר")) == 50
     print("search seconds", time.perf_counter() - t)
     assert time.perf_counter() - t < 0.5
