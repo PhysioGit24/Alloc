@@ -28,7 +28,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   ₪5,000), step ₪100 kept for the number input but − / + buttons (44×44) step ₪500. Hide
   "Recalculate" when JS runs (`.js` class on `<html>` set by an existing static script; keep it for no-JS).
   Test: `/retirement` renders the number inputs; a GET with `monthly=4500` still works.
-- [ ] 4. **Major 4 and 9, headings and buttons.** `h2`: 15px/650 `var(--text)`; keep the
+- [x] 4. **Major 4 and 9, headings and buttons.** `h2`: 15px/650 `var(--text)`; keep the
   12px muted look as `.eyebrow` and switch the labels that sit above a number to it. One
   button scale: `.primary`/`.secondary` min-height 44px, 15px/600, radius 10px; full width
   below 640px for a form's submit; real `:disabled` (opacity .45, not-allowed). Check pages

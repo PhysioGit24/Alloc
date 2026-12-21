@@ -90,9 +90,9 @@ footer { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 40px 32px; c
 }
 
 /* ---- Type ------------------------------------------------------------------ */
-.eyebrow { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0; }
+.eyebrow { margin: 0; }
 h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin: 2px 0 20px; }
-h2 { font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 0 14px; }
+h2 { font-size: 15px; font-weight: 650; color: var(--text); margin: 0 0 12px; letter-spacing: -.005em; }
 h3 { font-size: 15px; font-weight: 700; margin: 20px 0 6px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 20px; }
 .page-head h1 { margin-bottom: 0; }
@@ -170,16 +170,16 @@ button {
 button.primary, a.button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
   background: var(--accent); color: var(--accent-text); border: 0; border-radius: 12px; padding: 0 20px; margin-top: 8px;
-  font-weight: 700; font-size: 15px; text-decoration: none;
+  font-weight: 600; font-size: 15px; text-decoration: none;
 }
 button.secondary, a.button.secondary {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
-  background: none; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 12px; padding: 0 18px; margin-top: 8px;
-  font-weight: 700; text-decoration: none;
+  background: none; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 12px; padding: 0 20px; margin-top: 8px;
+  font-weight: 600; font-size: 15px; text-decoration: none;
 }
 button.primary, button.secondary { transition: transform 140ms var(--ease-spring), background-color 110ms var(--ease-out), opacity 110ms var(--ease-out); }
 button.primary:active, button.secondary:active, a.button:active { transform: scale(0.96); }
-button.block, a.button.block { display: flex; width: 100%; min-height: 52px; font-size: 16px; }
+button.block, a.button.block { display: flex; width: 100%; }
 button.link { background: none; border: 0; color: var(--accent); padding: 0; text-decoration: underline; }
 button.link:active { opacity: 0.55; transform: none; }
 button.check {
@@ -518,7 +518,6 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 /* ---- Right to left (Hebrew) ----------------------------------------------- */
 /* Sides above are logical (start/end), so the layout mirrors by itself. These are the exceptions. */
 :lang(he) :is(h1, h2, .question, .hero-amount, .amount, .wallet-hero .big, .fund-total, .brand, .nav-group-title) { letter-spacing: 0; }
-:lang(he) h2 { font-size: 14px; text-transform: none; }   /* Hebrew has no capitals to make a 12px heading stand out */
 :lang(he) .nav-group-title { font-size: 12px; text-transform: none; }
 [dir="rtl"] svg.meter, [dir="rtl"] svg.drift { transform: scaleX(-1); }  /* bars fill from the right */
 [dir="rtl"] svg.chart { direction: ltr; }                                 /* time still runs left to right */
@@ -528,7 +527,8 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 *, *::before, *::after { border-radius: 0 !important; }
 input, select, textarea { font-size: 16px; border-color: var(--ctl); }  /* 16px keeps phones from zooming in */
 h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; margin: 2px 0 16px; }
-h2, .lbl { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+h2 { line-height: 1.3; }
+.lbl, .eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; }
 .cap { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
 .hero-amount, .fund-total { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.05; }
 .amount { font-size: 20px; font-weight: 600; }
@@ -537,14 +537,17 @@ a { color: var(--accent); }
 .up, .gain { color: var(--good); } .down, .loss { color: var(--bad); }
 .tri { width: 8px; height: 8px; display: inline-block; vertical-align: baseline; margin-inline-end: 3px; fill: currentColor; }
 .tri.dn { transform: rotate(180deg); }
-button.primary, a.button { background: var(--accent); color: var(--accent-text); font-size: 13px; font-weight: 700; min-height: 50px; }
-button.secondary, a.button.secondary { border: 1px solid var(--ctl); color: var(--text); font-size: 12px; }
+button.primary, a.button { background: var(--accent); color: var(--accent-text); }
+button.secondary, a.button.secondary { border: 1px solid var(--ctl); color: var(--text); }
 .ghost { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--ctl); background: none; color: var(--text);
   font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; }
 a.link { font-size: 12px; font-weight: 600; color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
 /* Press feedback: a quick settle under the finger. */
 button.primary, button.secondary, a.button, .ghost, .seg a, .seg button, .tabbar a { transition: transform 100ms ease-out, background-color 100ms ease-out; }
 :is(button.primary, button.secondary, a.button, .ghost, .seg a, .seg button):active { transform: scale(.97); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:disabled:active { transform: none; }
+@media (max-width: 640px) { form button.primary:not([type="button"]) { width: 100%; } }
 .treemap a rect, table.t tbody.fund { transition: filter 100ms ease-out; }
 .treemap a:active rect { filter: brightness(1.3); }
 

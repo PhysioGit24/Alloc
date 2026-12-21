@@ -17,7 +17,7 @@
 <div class="grid">
 {% for inst, tile in broker_tiles.items() %}
   <a class="card bucket" href="/accounts/broker/{{ inst | urlencode }}">
-    <h2>{{ inst }}</h2>
+    <h2 class="eyebrow">{{ inst }}</h2>
     <p class="amount">{{ tile.total|money }}</p>
     {% if tile.gl %}<p class="muted">{{ tile.gl.pct|pct }} {{ tile.gl.text|tr }}</p>{% endif %}
   </a>
