@@ -13,6 +13,15 @@ os.environ["FD_ORIGIN"] = "http://testserver"
 os.environ["FD_RP_ID"] = "testserver"
 
 
+@pytest.fixture(autouse=True)
+def no_tase_list(monkeypatch):
+    """Never fetch TASE's list in tests; tests that need it patch their own."""
+    from app import sources
+    def down():
+        raise sources.SourceError("no network in tests")
+    monkeypatch.setattr(sources, "fetch_tase_list", down)
+
+
 @pytest.fixture
 def conn(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "t.db"))

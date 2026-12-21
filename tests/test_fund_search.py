@@ -2,6 +2,8 @@ import pytest
 
 from app import funds_list, sources
 
+real_fetch = sources.fetch_tase_list  # conftest replaces it with a failing one
+
 HE = [
     {"Id": 1183441, "Name": "אינבסקו.חוץS&P500EW.UCITS", "Smb": "INV", "Type": 1, "SubTypeDesc": "קרן חוץ"},
     {"Id": 5100, "Name": "קסם מחקה ת\"א 125", "Smb": "KSM", "Type": 1, "SubTypeDesc": "קרן סל"},
@@ -25,7 +27,7 @@ def test_parse_keeps_and_classifies():
 def test_fetch_asks_both_languages(monkeypatch):
     urls = []
     monkeypatch.setattr(sources, "_get_json", lambda url, headers=None, body=None: urls.append(url) or (HE if "lang=0" in url else EN))
-    assert len(sources.fetch_tase_list()) == 4
+    assert len(real_fetch()) == 4
     assert sorted(u[-6:] for u in urls) == ["lang=0", "lang=1"]
 
 
@@ -76,3 +78,42 @@ def test_search_limit_and_order(loaded):
     assert len(numbers(loaded, "קס", limit=1)) == 1
     assert numbers(loaded, "ל")  == []  # one char
     assert numbers(loaded, "לאומי") == ["604611"]
+
+
+def test_search_endpoint_needs_sign_in(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
+    from fastapi.testclient import TestClient
+    from app import main
+    r = TestClient(main.create_app(), follow_redirects=False).get("/funds/search?q=abc")
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_search_endpoint_returns_matches(client):
+    funds_list.refresh(client.db, sources.parse_tase_list(HE, EN))
+    r = client.get("/funds/search", params={"q": "s&p 500"})
+    assert [m["number"] for m in r.json()] == ["1183441"]
+
+
+def test_search_endpoint_with_empty_list_and_failing_fetch(client, monkeypatch, capsys):
+    def down():
+        raise sources.SourceError("down")
+    monkeypatch.setattr(sources, "fetch_tase_list", down)
+    r = client.get("/funds/search", params={"q": "abc"})
+    assert r.status_code == 200 and r.json() == []
+    assert "down" in capsys.readouterr().err
+
+
+def test_search_endpoint_fills_an_empty_list_once(client, monkeypatch):
+    monkeypatch.setattr(sources, "fetch_tase_list", lambda: sources.parse_tase_list(HE, EN))
+    assert [m["number"] for m in client.get("/funds/search", params={"q": "קסם"}).json()] == ["5100"]
+
+
+def test_daily_survives_a_failing_tase_list(conn, monkeypatch):
+    from app import jobs
+    def down():
+        raise sources.SourceError("down")
+    monkeypatch.setattr(sources, "fetch_tase_list", down)
+    monkeypatch.setattr(sources, "fetch_fx", lambda: [])
+    jobs.daily(conn)
+    err = conn.execute("SELECT last_error FROM source_status WHERE source = 'TASE fund list'").fetchone()
+    assert err["last_error"] == "down"

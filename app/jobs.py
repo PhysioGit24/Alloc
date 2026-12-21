@@ -7,7 +7,7 @@ import argparse
 import sys
 from datetime import date, timedelta
 
-from . import alerts, db, estimates, logic, lookup, returns, sources
+from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources
 from .db import audit, now, transaction
 
 
@@ -129,6 +129,12 @@ def daily(conn) -> None:
     update_fx(conn)
     update_cpi(conn)
     update_accounts(conn)
+    try:
+        funds_list.refresh(conn)
+        _status(conn, "TASE fund list", None)
+    except sources.SourceError as exc:  # the dropdown keeps the old list
+        print(f"TASE fund list failed: {exc}", file=sys.stderr)
+        _status(conn, "TASE fund list", str(exc))
     fill_start_prices(conn)
     fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
