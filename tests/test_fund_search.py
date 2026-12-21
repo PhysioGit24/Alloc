@@ -179,7 +179,7 @@ def test_isin_is_stored_and_added_to_an_old_table(conn):
 
 
 def test_parse_maya_fees():
-    assert sources.parse_maya_fees({"managementFee": 0.7, "trusteeFee": 0.02, "variableFee": 0.0, "isInternational": True}) == (pytest.approx(0.72), True)
+    assert sources.parse_maya_fees({"managementFee": 0.7, "trusteeFee": 0.02, "variableFee": 0.0, "classification": {"major": 'מניות בחו"ל'}}) == (pytest.approx(0.72), True)
     assert sources.parse_maya_fees({"managementFee": 0.0, "trusteeFee": 0.02, "variableFee": None}) == (0.02, False)
     with pytest.raises(sources.SourceError):
         sources.parse_maya_fees({"name": "x"})
@@ -223,14 +223,11 @@ def test_search_ranks_by_cost(conn):
     assert set(funds_list.search(conn, "קרן")[0]) == {"number", "name_he", "name_en", "kind"}
 
 
-def test_fee_batch_guesses_abroad_for_etfs(conn, monkeypatch):
-    funds_list.refresh(conn, [
-        _row("21", "א", "etf", "IL1", "ATF ETF (4A) TA 125 IL"), _row("22", "ב", "etf", "IL2", "KSM ETF (0D) Money"),
-        _row("23", "ג", "etf", "IL3", "KSM ETF (4D) S&P 500"), _row("24", "ד", "fund", "IL4", "Mutual IL")])
-    monkeypatch.setattr(sources, "fetch_maya_fees", lambda n, k: (0.1, True))
-    funds_list.refresh_fees(conn, pause=0)
-    got = dict(conn.execute("SELECT number, abroad FROM fund_fees").fetchall())
-    assert got == {"21": 0, "22": 0, "23": 1, "24": 1}  # mutual funds keep Maya's isInternational
+def test_parse_maya_fees_abroad_comes_from_classification():
+    base = {"managementFee": 0.1, "trusteeFee": 0, "variableFee": 0, "isInternational": False}
+    assert sources.parse_maya_fees({**base, "classification": {"major": 'מניות בחו"ל'}})[1] is True
+    assert sources.parse_maya_fees({**base, "classification": {"major": "מניות בארץ"}})[1] is False
+    assert sources.parse_maya_fees(base)[1] is False
 
 
 def test_two_letter_search_is_fast_on_a_full_list(conn):

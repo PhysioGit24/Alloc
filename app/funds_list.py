@@ -1,5 +1,4 @@
 """TASE funds, ETFs and stocks stored locally, searched by name or number."""
-import re
 import sys
 import time
 
@@ -62,20 +61,15 @@ def search(conn, q: str, limit: int = 20) -> list[dict]:
 def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:
     """Yearly fees from Maya for Israeli-listed funds and ETFs, never-checked and oldest first."""
     due = conn.execute(
-        "SELECT l.number, l.kind, l.name_en FROM fund_list l LEFT JOIN fund_fees f ON f.number = l.number "
+        "SELECT l.number, l.kind FROM fund_list l LEFT JOIN fund_fees f ON f.number = l.number "
         "WHERE l.isin LIKE 'IL%' AND l.kind IN ('fund', 'etf') AND (f.checked IS NULL OR f.checked < date('now', '-30 days')) "
         "ORDER BY f.checked IS NOT NULL, f.checked LIMIT ?", (limit,)).fetchall()
     done = 0
-    for i, (number, kind, name_en) in enumerate(due):
+    for i, (number, kind) in enumerate(due):
         if i:
             time.sleep(pause)
         try:
             fee, abroad = sources.fetch_maya_fees(number, kind)
-            if kind == "etf":
-                # shortcut: name heuristic (Maya's ETF response has no flag); "IL" in the English name or a "(0x)" no-equity code
-                # means domestic. Upgrade if TASE exposes the underlying market.
-                code = re.search(r"\((\d)\w\)", name_en)
-                abroad = not re.search(r"\bIL\b", name_en) and not (code and code[1] == "0")
         except Exception as exc:  # one bad fund doesn't stop the batch
             print(f"Maya fees {number} failed: {exc}", file=sys.stderr)
             continue

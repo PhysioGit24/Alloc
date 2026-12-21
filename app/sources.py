@@ -229,7 +229,8 @@ def parse_maya_fees(data: dict) -> tuple[float, bool]:
         fee = sum(float(data[k] or 0) for k in ("managementFee", "trusteeFee", "variableFee"))
     except (TypeError, KeyError, ValueError) as exc:
         raise SourceError("Maya: unexpected fees response") from exc
-    return fee, bool(data.get("isInternational"))  # ETF responses lack it: treated as domestic
+    # isInternational is false even for S&P 500 funds; mixed funds ('אחר') get no drag, so they rank a little cheap
+    return fee, (data.get("classification") or {}).get("major") == 'מניות בחו"ל'
 
 
 def fetch_maya_fees(number: str, kind: str) -> tuple[float, bool]:
