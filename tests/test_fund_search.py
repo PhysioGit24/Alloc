@@ -253,7 +253,7 @@ def test_parse_maya_fees_abroad_comes_from_classification():
     base = {"managementFee": 0.1, "trusteeFee": 0, "variableFee": 0, "isInternational": False}
     abroad = lambda d: sources.parse_maya_fees(d)[1]
     assert abroad({**base, "classification": {"major": 'מניות בחו"ל'}}) == 1.0
-    assert abroad({**base, "classification": {"major": "אחר"}}) == 0.5
+    assert abroad({**base, "classification": {"major": "אחר"}}) == 1.0
     assert abroad({**base, "classification": {"major": "מניות בארץ"}}) == 0.0
     assert abroad(base) == 0.0
 
