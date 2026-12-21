@@ -111,3 +111,52 @@ def test_wrong_file_errors():
         brokers.parse_transactions(TITLES + [HOLD_HEAD], "excellence")
     with pytest.raises(BrokerFileError, match="holdings"):
         brokers.parse_holdings(tx_rows(BUY), "excellence")
+
+
+def T(symbol, date, action, units, amount, fee=0):
+    return brokers.Trade(symbol, "N" + symbol, date, action, units, amount, fee)
+
+
+def test_header_match_ignores_extra_spaces():
+    head = ["  שם   נייר", "מספר נייר "] + HOLD_HEAD[2:]
+    row = ["X", "1186063", "28,420", "85", "24,157", "24,157", "0", "0", "22,073.32"]
+    assert "1186063" in brokers.parse_holdings([head, row], "excellence")
+
+
+def test_held_lots_fifo():
+    trades = [T("1", "2024-01-01", "buy", 10, 9_000, 1_000), T("1", "2024-06-01", "buy", 10, 20_000),
+              T("1", "2024-07-01", "sell", 15, 30_000)]
+    assert brokers.held_lots(trades) == [brokers.Lot("2024-06-01", 5, 10_000, False)]
+
+
+def test_combine_estimated_before_lot():
+    held = {"1": brokers.Held("1", "N1", 100, 2000, 1500, 200_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 96_000)], held, "2024-03-01")
+    assert f.lots == [brokers.Lot("2024-02-29", 40, 54_000, True), brokers.Lot("2024-03-01", 60, 96_000, False)]
+    assert (f.units, f.cost, f.value, f.flags) == (100, 150_000, 200_000, [])
+
+
+def test_combine_estimated_falls_back_to_avg_cost():
+    held = {"1": brokers.Held("1", "N1", 100, 2000, 1500, 200_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 160_000)], held, "2024-03-01")
+    assert f.lots[0] == brokers.Lot("2024-02-29", 40, 60_000, True)
+    assert f.flags == ["estimate uses the broker's average cost"]
+
+
+def test_combine_more_history_than_holdings():
+    held = {"1": brokers.Held("1", "N1", 50, 2000, 1500, 100_000)}
+    (f,) = brokers.combine([T("1", "2024-03-01", "buy", 60, 96_000)], held, "2024-03-01")
+    assert f.flags == ["history shows more units than the holdings file"]
+    assert f.lots == [brokers.Lot("2024-03-01", 60, 96_000, False)]
+
+
+def test_combine_without_holdings():
+    trades = [T("1", "2024-03-01", "buy", 60, 96_000), T("1", "2024-04-01", "sell", 10, 20_000)]
+    (f,) = brokers.combine(trades, None, "2024-03-01")
+    assert (f.units, f.value, len(f.lots), f.cost) == (50, None, 1, 80_000)
+
+
+def test_combine_holdings_only_fund():
+    held = {"2": brokers.Held("2", "H", 10, 2000, 1500, 20_000)}
+    (f,) = brokers.combine([], held, "2024-03-01")
+    assert f.lots == [brokers.Lot("2024-02-29", 10, 15_000, True)] and f.trades == []

@@ -2,6 +2,7 @@
 import io
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -109,9 +110,10 @@ def _agorot(s: str) -> int:
 def _table(rows, cols: dict, kind: str):
     """Find the header row; return (column index per field, the rows below it)."""
     for i, row in enumerate(rows):
-        cells = [c.strip() for c in row]
-        if all(h in cells for h in cols.values()):
-            idx = {f: cells.index(h) for f, h in cols.items()}
+        cells = [" ".join(c.split()) for c in row]
+        heads = {f: " ".join(h.split()) for f, h in cols.items()}
+        if all(h in cells for h in heads.values()):
+            idx = {f: cells.index(h) for f, h in heads.items()}
             return idx, rows[i + 1:]
     raise BrokerFileError(f"This is not the {kind} file: its column headings were not found.")
 
@@ -160,3 +162,72 @@ def parse_holdings(rows, broker: str) -> dict[str, Held]:
         except ValueError:
             raise BrokerFileError(f"A holdings row could not be read: {g['name']}.") from None
     return out
+
+
+@dataclass
+class Lot:
+    date: str
+    units: float
+    cost: int  # agorot, fee included
+    estimated: bool
+
+
+@dataclass
+class FundPlan:
+    symbol: str
+    name: str
+    trades: list
+    lots: list
+    units: float
+    cost: int
+    value: int | None
+    flags: list
+
+
+def held_lots(trades: list[Trade]) -> list[Lot]:
+    """Purchases still held: each sell takes units from the oldest lots first."""
+    lots = []
+    for t in sorted(trades, key=lambda t: (t.date, t.action == "sell")):
+        if t.action == "buy":
+            lots.append(Lot(t.date, t.units, t.amount + t.fee, False))
+            continue
+        left = t.units
+        while left > 1e-9 and lots:
+            lot = lots[0]
+            take = min(left, lot.units)
+            lot.cost -= round(lot.cost * take / lot.units)
+            lot.units -= take
+            left -= take
+            if lot.units <= 1e-9:
+                lots.pop(0)
+    return lots
+
+
+def combine(trades, holdings, first_date) -> list[FundPlan]:
+    """One plan per fund from the trades and (optionally) the holdings file."""
+    by = {}
+    for t in trades:
+        by.setdefault(t.symbol, []).append(t)
+    for sym in holdings or {}:
+        by.setdefault(sym, [])
+    before = (date.fromisoformat(first_date) if first_date else date.today()) - timedelta(days=1)
+    plans = []
+    for sym, ts in by.items():
+        held = (holdings or {}).get(sym)
+        lots, flags = held_lots(ts), []
+        if sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
+            flags.append("sells exceed the purchases in the file")
+        if holdings is not None:
+            have = sum(lot.units for lot in lots)
+            gap = (held.units if held else 0) - have
+            if gap > 1e-9:
+                cost = round(held.cost_price * held.units) - sum(lot.cost for lot in lots)
+                if cost <= 0:
+                    cost = round(held.cost_price * gap)
+                    flags.append("estimate uses the broker's average cost")
+                lots.insert(0, Lot(before.isoformat(), gap, cost, True))
+            elif gap < -1e-9:
+                flags.append("history shows more units than the holdings file")
+        plans.append(FundPlan(sym, ts[0].name if ts else held.name, ts, lots, sum(lot.units for lot in lots),
+                              sum(lot.cost for lot in lots), held.value if held else None, flags))
+    return sorted(plans, key=lambda p: p.name)

@@ -73,15 +73,15 @@
 - `@dataclass FundPlan(symbol, name, trades: list[Trade], lots: list[Lot], units: float, cost: int, value: int | None, flags: list[str])`.
 - `combine(trades, holdings: dict[str, Held] | None, first_date: str | None) -> list[FundPlan]`, sorted by name.
 
-- [ ] Tests:
+- [x] Tests:
   - `test_held_lots_fifo`: buys 10@1000 (2024-01-01) and 10@2000 (2024-06-01), sell 15 → one lot of 5 units cost 10_000 dated 2024-06-01 (fees included in cost).
   - `test_combine_estimated_before_lot`: holdings 100 units, cost_price 1500; history buys 60 units costing 96_000 → an estimated lot dated the day before `first_date`, 40 units, cost `1500*100 - 96_000 = 54_000`, listed first.
   - `test_combine_estimated_falls_back_to_avg_cost`: if that residual is ≤ 0, the lot costs `cost_price * units` and the fund gets flag `"estimate uses the broker's average cost"`.
   - `test_combine_more_history_than_holdings`: history explains more units than held → flag `"history shows more units than the holdings file"`, lots from history kept.
   - `test_combine_without_holdings`: units = bought − sold, no estimated lot, value `None`.
   - `test_combine_holdings_only_fund`: a fund in holdings with no trades → one estimated lot at `cost_price * units`.
-- [ ] Run, fail; implement; run, pass.
-- [ ] Commit "Broker import: purchases still held, oldest sold first".
+- [x] Run, fail; implement; run, pass.
+- [x] Commit "Broker import: purchases still held, oldest sold first".
 
 ### Task 4: Saving
 
