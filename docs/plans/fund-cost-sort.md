@@ -35,4 +35,4 @@ cost % = management + trustee + variable fee
 3. [x] `fund_cost.py` with the IE table and the formula. Test: IE S&P 500 < IL tracker.
 4. [x] Search ordering (exact number match still first, cost before the LIMIT). Test:
        route returns the cheaper fund first; unknown cost and stocks last.
-5. [~] (CHANGELOG done; STATUS.md not in this branch) STATUS/CHANGELOG, review, PR, preview.
+5. [x] STATUS/CHANGELOG (STATUS.md is not in this repo), review, PR, preview.

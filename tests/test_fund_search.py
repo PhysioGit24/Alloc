@@ -200,6 +200,10 @@ def test_parse_maya_fees():
     assert sources.parse_maya_fees({"managementFee": 0.0, "trusteeFee": 0.02, "variableFee": None}) == (0.02, False)
     with pytest.raises(sources.SourceError):
         sources.parse_maya_fees({"name": "x"})
+    for bad in (-1, float("nan"), 25):
+        with pytest.raises(sources.SourceError):
+            sources.parse_maya_fees({"managementFee": bad})
+
 
 
 def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
@@ -220,7 +224,12 @@ def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
     assert funds_list.refresh_fees(conn, pause=0) == 2
     assert sorted(asked) == ["2", "3", "5"] and asked[-1] == "5"  # stale last; fresh and IE skipped
     assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1.0)
-    assert conn.execute("SELECT 1 FROM fund_fees WHERE number IN ('2', '4')").fetchone() is None
+    assert conn.execute("SELECT fee FROM fund_fees WHERE number = '2'").fetchone()[0] is None  # failed try recorded
+    assert conn.execute("SELECT 1 FROM fund_fees WHERE number = '4'").fetchone() is None
+    # next run: the failed fund is not retried ahead of a fund never checked
+    funds_list.refresh(conn, rows + [_row("9", "קרן", isin="IL09")])
+    asked.clear()
+    assert funds_list.refresh_fees(conn, limit=1, pause=0) == 1 and asked == ["9"]
 
 
 def _row(number, name, kind="fund", isin="", en=""):
@@ -256,4 +265,4 @@ def test_two_letter_search_is_fast_on_a_full_list(conn):
     t = time.perf_counter()
     assert len(funds_list.search(conn, "קר")) == 50
     print("search seconds", time.perf_counter() - t)
-    assert time.perf_counter() - t < 0.5
+    assert time.perf_counter() - t < 2

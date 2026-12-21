@@ -69,7 +69,7 @@ def search(conn, q: str, limit: int = 50) -> list[dict]:
         args + [key, key + "%"]).fetchall()
 
     def rank(r):  # exact number, then known cost cheapest first, then today's order (sort is stable)
-        c = fund_cost.cost(r["isin"], r["fee"], r["abroad"])
+        c = fund_cost.cost(r["isin"], r["fee"], r["abroad"] or 0)
         return (r["number"] != key, c is None, c or 0)
 
     rows.sort(key=rank)
@@ -88,10 +88,10 @@ def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:
             time.sleep(pause)
         try:
             fee, abroad = sources.fetch_maya_fees(number, kind)
-        except Exception as exc:  # one bad fund doesn't stop the batch
+        except Exception as exc:  # one bad fund doesn't stop the batch; record the try so it isn't retried first every run
             print(f"Maya fees {number} failed: {exc}", file=sys.stderr)
-            continue
+            fee, abroad = None, 0
         with transaction(conn):
             conn.execute("INSERT OR REPLACE INTO fund_fees VALUES (?, ?, ?, ?)", (number, fee, abroad, now()[:10]))
-        done += 1
+        done += fee is not None
     return done

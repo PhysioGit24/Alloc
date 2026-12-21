@@ -158,8 +158,8 @@ CREATE TABLE IF NOT EXISTS fund_list (
 );
 CREATE TABLE IF NOT EXISTS fund_fees (
     number TEXT PRIMARY KEY,
-    fee REAL NOT NULL,           -- percent per year: management + trustee + variable
-    abroad REAL NOT NULL,        -- share of the fund abroad, 0 to 1
+    fee REAL,                    -- percent per year: management + trustee + variable; NULL = last check failed
+    abroad REAL NOT NULL DEFAULT 0,  -- share of the fund abroad, 0 to 1
     checked TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS alerts (

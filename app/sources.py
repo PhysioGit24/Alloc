@@ -223,18 +223,20 @@ def parse_tase_list(he: list, en: list) -> list[dict]:
     return rows
 
 
-def parse_maya_fees(data: dict) -> tuple[float, bool]:
+def parse_maya_fees(data: dict) -> tuple[float, float]:
     """-> (yearly fee in percent, share abroad 0-1)"""
     try:
         fee = sum(float(data[k] or 0) for k in ("managementFee", "trusteeFee", "variableFee"))
     except (TypeError, KeyError, ValueError) as exc:
         raise SourceError("Maya: unexpected fees response") from exc
+    if not 0 <= fee < 20:  # also rejects NaN
+        raise SourceError(f"Maya: implausible fee {fee}")
     # isInternational is false even for S&P 500 funds; mixed funds ('אחר') are often about half abroad
     major = (data.get("classification") or {}).get("major")
     return fee, {'מניות בחו"ל': 1.0, "אחר": 0.5}.get(major, 0.0)
 
 
-def fetch_maya_fees(number: str, kind: str) -> tuple[float, bool]:
+def fetch_maya_fees(number: str, kind: str) -> tuple[float, float]:
     path = "etf" if kind == "etf" else "mutual"
     return parse_maya_fees(_get_json(f"https://maya.tase.co.il/api/v1/funds/{path}/{urllib.parse.quote(number)}", MAYA_HEADERS))
 
