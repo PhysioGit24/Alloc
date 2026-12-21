@@ -368,16 +368,25 @@ details.sub { margin: 8px 0; padding: 8px; border: 1px dashed var(--line); borde
   .tax-table td.minor { display: none; }  /* after the flex rule, which it must beat */
 }
 @media (max-width: 520px) { table.tracks th:nth-child(3), table.tracks td:nth-child(3) { display: none; } table.tracks { font-size: 14px; } }
-svg.drift { width: 140px; height: 18px; vertical-align: middle; }
+svg.drift { display: block; width: 100%; min-width: 120px; height: 8px; margin: 4px 0 6px; }
 svg.drift .track { fill: var(--line); }
-svg.drift .band { fill: var(--accent-soft); stroke: var(--good); stroke-width: 1; }
-svg.drift .target { stroke: var(--text); stroke-width: 1.5; }
-svg.drift .now.ok { fill: var(--good); } svg.drift .now.off { fill: var(--warn); }
+svg.drift .fill { fill: var(--accent); }
+svg.drift .target { stroke: var(--text); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .act { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: var(--surface-2); }
 .act.buy { color: var(--good); background: var(--good-soft); } .act.sell { color: var(--bad); background: var(--bad-soft); }
 table.calc input { min-width: 80px; max-width: 110px; }
 .plan + .plan { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
-@media (max-width: 520px) { table.calc th:nth-child(2), table.calc td:nth-child(2) { display: none; } table.calc { font-size: 14px; } svg.drift { width: 72px; } table.calc input { min-width: 56px; width: 64px; padding: 6px; } table.plan-table td:nth-child(4), table.plan-table th:nth-child(4) { display: none; } }
+@media (max-width: 520px) { table.calc th:nth-child(2), table.calc td:nth-child(2) { display: none; } table.calc { font-size: 14px; } table.calc input { min-width: 56px; width: 64px; padding: 6px; } table.plan-table td:nth-child(4), table.plan-table th:nth-child(4) { display: none; } }
+/* Phones: target and price sit under the fund's name, the bar below them. */
+@media (max-width: 640px) {
+  table.calc, table.calc tbody { display: block; }
+  table.calc thead { display: none; }
+  table.calc tr { display: flex; flex-wrap: wrap; column-gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.calc td { border: 0; padding: 2px 0; }
+  table.calc td:first-child { flex: 1 0 100%; font-weight: 600; }
+  table.calc td.stacked::before { content: attr(data-label) " "; color: var(--muted); font-size: 12px; }
+  table.calc td.now-cell { order: 1; flex: 1 0 100%; }
+}
 svg.chart.bars rect.bar { fill: var(--accent); }
 progress { width: 100%; height: 8px; accent-color: var(--accent); }
 

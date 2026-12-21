@@ -39,7 +39,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   month; drop the second), "After tax · With pension" removed (they're on Net worth), each
   change chunk `white-space: nowrap`; the ₪ glyph `.cur` at .62em muted (in the `money`
   filter only where it's used for hero-size numbers, via a `hero` flag or a macro).
-- [ ] 6. **Major 7, calculator "Now vs target".** 100%-wide 8px bar with a 2px target tick
+- [x] 6. **Major 7, calculator "Now vs target".** 100%-wide 8px bar with a 2px target tick
   and a text chip: "On target" / "+2.9 pts over" / "−3.1 pts under". No green text for state.
   Below 640px Target and Unit price stack under the fund name. Test: chip text for the three cases.
 - [ ] 7. **Major 8, tap targets.** Footer links/buttons, `details > summary`, fund-name links

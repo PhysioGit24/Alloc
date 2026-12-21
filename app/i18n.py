@@ -120,7 +120,7 @@ HE = {
     "Recorded {n} purchases. Units and balances are updated.": "נרשמו {n} קניות. היחידות והיתרות עודכנו.",
     ", counting the funds held in units": ", לפי הקרנות שמוחזקות ביחידות",
     "Add a fund": "הוספת קרן", "Edit funds": "עריכת קרנות", "Funds in {group}": "הקרנות ב{group}",
-    "on {amount} invested": "על {amount} שהושקעו", "On target": "ביעד", "Below": "מתחת ליעד", "Above": "מעל היעד",
+    "on {amount} invested": "על {amount} שהושקעו", "On target": "ביעד", "+{n} pts over": "+{n} נק׳ מעל היעד", "−{n} pts under": "−{n} נק׳ מתחת ליעד", "Below": "מתחת ליעד", "Above": "מעל היעד",
     "Updated daily. Latest prices: {date}": "מתעדכן כל יום. המחירים האחרונים: {date}", "No daily price:": "אין מחיר יומי:",
     "No funds here yet. {add}.": "עדיין אין כאן קרנות. {add}.", "Add one": "להוספת קרן",
     "against what you put in": "ביחס למה שהופקד", "since you bought or entered each fund": "מאז שכל קרן נקנתה או נוספה",
