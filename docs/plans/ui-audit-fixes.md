@@ -42,7 +42,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
 - [x] 6. **Major 7, calculator "Now vs target".** 100%-wide 8px bar with a 2px target tick
   and a text chip: "On target" / "+2.9 pts over" / "−3.1 pts under". No green text for state.
   Below 640px Target and Unit price stack under the fund name. Test: chip text for the three cases.
-- [ ] 7. **Major 8, tap targets.** Footer links/buttons, `details > summary`, fund-name links
+- [x] 7. **Major 8, tap targets.** Footer links/buttons, `details > summary`, fund-name links
   on Funds, session Exit: 44px minimum. All checkboxes 20×20 with `accent-color`.
 - [ ] 8. **Major 10, retirement chart.** 3–4 y-ticks via a nice-number step in `charts.py`,
   end-of-line labels "Strong ₪1.55M / Expected ₪1.17M / Cautious ₪886K" in place of the
