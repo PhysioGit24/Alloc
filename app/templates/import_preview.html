@@ -15,6 +15,7 @@
   {% for f in funds %}
   <section class="card">
     <label class="inline"><span><input type="checkbox" name="take_{{ f.symbol }}" checked> <strong><bdi>{{ f.name }}</bdi></strong> <span class="muted"><bdi>{{ f.symbol }}</bdi></span></span></label>
+    {% if not f.lots %}<p class="muted">{{ _('Sold: units will be 0.') }}</p>{% endif %}
     {% if f.acc %}
     <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }} → {{ f.units|units }}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }} → {{ f.cost|money }}.</p>
     {% else %}

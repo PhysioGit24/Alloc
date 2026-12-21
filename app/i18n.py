@@ -503,7 +503,7 @@ HE = {
         "אין קובץ יתרות, ולכן היחידות הן מה שהתנועות מסתכמות בו, ומכירות לא נבדקות.",
     "Skipped rows (not purchases or sales):": "שורות שדולגו (לא קניות או מכירות):",
     "foreign currency": "מטבע חוץ", "Owner of these funds": "הבעלים של הקרנות",
-    "Joint": "משותף", "Matches your fund": "תואם לקרן שלכם", "Invested": "הושקע",
+    "Sold: units will be 0.": "נמכרה: מספר היחידות יהיה 0.", "Joint": "משותף", "Matches your fund": "תואם לקרן שלכם", "Invested": "הושקע",
     "New fund. Goal": "קרן חדשה. ייעוד", "Emergency": "חירום", "Save these funds": "שמירת הקרנות",
     "Estimated: older than the file, at the broker's average cost": "הערכה: ישן יותר מהקובץ, לפי עלות ממוצעת של הברוקר",
     "Imported from the broker file. Check the funds below.": "הייבוא מקובץ הברוקר הושלם. כדאי לבדוק את הקרנות שלמטה.",

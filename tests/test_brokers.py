@@ -226,3 +226,40 @@ def test_gain_uses_imported_cost(conn):
     g = gains.of(200_000, a)
     assert g["basis"] == 150_000 and g["gain"] == 50_000
     assert tax.fund_tax(conn, a, 200_000, "2026-12-21")["cost"] == 150_000
+
+
+@pytest.mark.parametrize("bad", ["inf", "nan", "1e999"])
+def test_non_finite_numbers_are_a_friendly_error(bad):
+    row = BUY[:5] + [bad] + BUY[6:]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_transactions(tx_rows(row), "excellence")
+    hrow = ["X", "1186063", "28,420", bad, "24,157", "24,157", "0", "0", "22,073.32"]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_holdings(TITLES + [HOLD_HEAD, hrow], "excellence")
+
+
+def test_impossible_date_is_a_friendly_error():
+    row = BUY[:3] + ["31/02/2026", "31/02/2026"] + BUY[5:]
+    with pytest.raises(BrokerFileError):
+        brokers.parse_transactions(tx_rows(row), "excellence")
+
+
+def test_save_fully_sold_fund_zeroes_existing(conn):
+    conn.execute("INSERT INTO accounts (name, bucket, symbol, shares, invested, tracked_units, tracked_basis, tracked_since, "
+                 "invested_date) VALUES ('Mine','long_term','1183441',5,100,5,100,'2024-01-01','2024-01-01')")
+    plan = brokers.FundPlan("1183441", "Fund", [T("1183441", "2024-01-01", "buy", 5, 100),
+                                                T("1183441", "2024-02-01", "sell", 5, 120)], [], 0, 0, 0, [])
+    _save(conn, plan)
+    a = conn.execute("SELECT shares, invested, tracked_units, tracked_basis FROM accounts").fetchone()
+    assert tuple(a) == (0, 0, 0, 0)
+
+
+def test_reimport_with_other_first_date_keeps_one_estimated_lot(conn):
+    def plan(day):
+        p = _plan()
+        p.lots.insert(0, brokers.Lot(day, 10, 5_000, True))
+        return p
+    _save(conn, plan("2023-12-31"))
+    _save(conn, plan("2020-01-01"))
+    rows = conn.execute("SELECT date FROM trades WHERE estimated = 1").fetchall()
+    assert [r["date"] for r in rows] == ["2020-01-01"]

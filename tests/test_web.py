@@ -138,3 +138,13 @@ def test_import_too_large(client):
     big = b"x" * (5 * 1024 * 1024 + 1)
     r = _import_upload(client, {"transactions": ("t.xlsx", big)})
     assert r.status_code == 303 and "5+MB" in r.headers["location"]
+
+
+def test_import_bad_date_and_huge_upload_are_friendly(client):
+    from test_brokers import TX_HEAD, make_xlsx
+    row = ["A", "1159094", "ק/רצף", "31/02/2026", "31/02/2026", "1", "1", "1", "0", "0", "0", "1", "1", "0"]
+    r = _import_upload(client, {"transactions": ("t.xlsx", make_xlsx([TX_HEAD, row]))})
+    assert r.status_code == 303 and "_err=" in r.headers["location"]
+    r = client.post("/accounts/import", data={"broker": "excellence"}, files=_import_files(),
+                    headers={"Content-Length": str(20 * 1024 * 1024)}, follow_redirects=False)
+    assert r.status_code == 303 and "5+MB" in r.headers["location"]

@@ -1,6 +1,7 @@
 """Broker file import: stdlib xlsx reader, parsing, FIFO and saving."""
 import io
 import json
+import math
 import re
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
@@ -107,7 +108,10 @@ BROKERS = {
 
 
 def _num(s: str) -> float:
-    return float(s.replace(",", "").strip() or 0)
+    n = float(s.replace(",", "").strip() or 0)
+    if not math.isfinite(n):
+        raise ValueError(s)
+    return n
 
 
 def _agorot(s: str) -> int:
@@ -146,8 +150,8 @@ def parse_transactions(rows, broker: str):
             if _num(g["rate"]) != 1:
                 skipped["foreign currency"] = skipped.get("foreign currency", 0) + 1
                 continue
-            d, m, y = g["date"].split("/")
-            trades.append(Trade(g["symbol"], g["name"], f"{y}-{m}-{d}", kind, abs(_num(g["units"])),
+            day = datetime.strptime(g["date"], "%d/%m/%Y").date().isoformat()
+            trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])),
                                 abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
         except ValueError:
             raise BrokerFileError("A row in the transactions file could not be read.") from None
@@ -259,6 +263,8 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             if not pick:
                 continue
             acc = match_account(conn, f.symbol, f.name)
+            if acc is None and not f.lots:
+                continue  # fully sold and never entered here
             if acc is None:
                 ira = pick["bucket"] == "ira"
                 conn.execute(
@@ -271,6 +277,10 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             # identical trades on one day are kept by count: add only what is not stored yet
             rows = [(t.date, t.action, t.units, t.amount, t.fee, 0) for t in f.trades]
             rows += [(lot.date, "buy", lot.units, lot.cost, 0, 1) for lot in f.lots if lot.estimated]
+            for lot in f.lots:  # a re-import with another date range replaces the estimated lot
+                if lot.estimated:
+                    conn.execute("DELETE FROM trades WHERE account_id = ? AND estimated = 1 AND NOT "
+                                 "(date = ? AND units = ? AND amount = ?)", (acc["id"], lot.date, lot.units, lot.cost))
             seen = {}
             for r in rows:
                 key = r[:4]
@@ -282,7 +292,10 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                  (acc["id"], *r, broker, now()))
                     done["trades"] += 1
-            if f.lots:
+            if not f.lots:  # sold out
+                conn.execute("UPDATE accounts SET shares = 0, invested = 0, tracked_units = 0, tracked_basis = 0 "
+                             "WHERE id = ?", (acc["id"],))
+            else:
                 since = date.fromordinal(round(sum(date.fromisoformat(lot.date).toordinal() * lot.units
                                                    for lot in f.lots) / f.units)).isoformat()
                 conn.execute("UPDATE accounts SET shares = ?, invested = ?, invested_date = ?, tracked_since = ?, "
@@ -334,6 +347,8 @@ def add_routes(app, conn, current_user, render) -> None:
 
     @app.post("/accounts/import")
     async def import_upload(request: Request, user=Depends(current_user)):
+        if int(request.headers.get("content-length") or 0) > 2 * MAX_FILE + 1024 * 1024:
+            return back("The file is larger than 5 MB.")
         form = await request.form()
         broker = str(form.get("broker", ""))
         if broker not in BROKERS:
@@ -347,6 +362,8 @@ def add_routes(app, conn, current_user, render) -> None:
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))
+        except ValueError:
+            return back("This Excel file could not be read.")
         if not plans:
             return back("No purchases or holdings were found in the files.")
         draft = {"broker": broker, "on": date.today().isoformat(), "saved_at": datetime.now().isoformat(),
@@ -384,7 +401,7 @@ def add_routes(app, conn, current_user, render) -> None:
             if form.get(f"take_{f['symbol']}"):
                 bucket = str(form.get(f"bucket_{f['symbol']}", ""))
                 choices[f["symbol"]] = {"bucket": bucket if bucket in BUCKET_CHOICES else "long_term", "owner": owner}
-        done = save_import(conn, user["name"], d["broker"], plans, choices, d["on"])
+        done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat())
         drop(user)
         return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
 
