@@ -153,7 +153,14 @@ CREATE TABLE IF NOT EXISTS fund_list (
     name_en TEXT NOT NULL,
     symbol TEXT NOT NULL,
     kind TEXT NOT NULL,
-    search TEXT NOT NULL
+    search TEXT NOT NULL,
+    isin TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS fund_fees (
+    number TEXT PRIMARY KEY,
+    fee REAL NOT NULL,           -- percent per year: management + trustee + variable
+    abroad INTEGER NOT NULL,
+    checked TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY,
@@ -262,6 +269,7 @@ DEFAULT_SETTINGS = {
 
 # Columns added after the first release: (table, column, definition).
 MIGRATIONS = [
+    ("fund_list", "isin", "TEXT NOT NULL DEFAULT ''"),
     ("accounts", "price_source", "TEXT NOT NULL DEFAULT ''"),  # '' | yahoo | gemelnet | pensianet
     ("accounts", "symbol", "TEXT NOT NULL DEFAULT ''"),        # ticker or fund id at that source
     ("accounts", "currency", "TEXT NOT NULL DEFAULT 'ILS'"),   # currency the source quotes in

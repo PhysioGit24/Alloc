@@ -219,8 +219,22 @@ def parse_tase_list(he: list, en: list) -> list[dict]:
             continue
         number = str(r["Id"])
         rows.append({"number": number, "name_he": r["Name"], "name_en": names.get(number, ""),
-                     "symbol": r.get("Smb") or "", "kind": kind})
+                     "symbol": r.get("Smb") or "", "kind": kind, "isin": r.get("ISIN") or ""})
     return rows
+
+
+def parse_maya_fees(data: dict) -> tuple[float, bool]:
+    """-> (yearly fee in percent, invests abroad)"""
+    try:
+        fee = sum(float(data[k] or 0) for k in ("managementFee", "trusteeFee", "variableFee"))
+    except (TypeError, KeyError, ValueError) as exc:
+        raise SourceError("Maya: unexpected fees response") from exc
+    return fee, bool(data.get("isInternational"))  # ETF responses lack it: treated as domestic
+
+
+def fetch_maya_fees(number: str, kind: str) -> tuple[float, bool]:
+    path = "etf" if kind == "etf" else "mutual"
+    return parse_maya_fees(_get_json(f"https://maya.tase.co.il/api/v1/funds/{path}/{urllib.parse.quote(number)}", MAYA_HEADERS))
 
 
 def fetch_tase_list() -> list[dict]:

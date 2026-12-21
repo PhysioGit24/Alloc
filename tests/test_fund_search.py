@@ -5,7 +5,7 @@ from app import funds_list, sources
 real_fetch = sources.fetch_tase_list  # conftest replaces it with a failing one
 
 HE = [
-    {"Id": 1183441, "Name": "אינבסקו.חוץS&P500EW.UCITS", "Smb": "INV", "Type": 1, "SubTypeDesc": "קרן חוץ"},
+    {"Id": 1183441, "Name": "אינבסקו.חוץS&P500EW.UCITS", "Smb": "INV", "Type": 1, "SubTypeDesc": "קרן חוץ", "ISIN": "IE00B3YCGJ38"},
     {"Id": 5100, "Name": "קסם מחקה ת\"א 125", "Smb": "KSM", "Type": 1, "SubTypeDesc": "קרן סל"},
     {"Id": 604611, "Name": "לאומי", "Smb": "LUMI", "Type": 1, "SubTypeDesc": "מניות"},
     {"Id": 5000, "Name": "מגדל כספית", "Smb": None, "Type": 4, "SubTypeDesc": "קרנות נאמנות"},
@@ -20,6 +20,7 @@ def test_parse_keeps_and_classifies():
     assert {n: r["kind"] for n, r in rows.items()} == {
         "1183441": "etf", "5100": "etf", "604611": "stock", "5000": "fund"}
     assert rows["1183441"]["name_en"] == "Invesco S&P500 EW UCITS"
+    assert rows["1183441"]["isin"] == "IE00B3YCGJ38" and rows["5100"]["isin"] == ""
     assert rows["5000"]["name_en"] == "" and rows["5000"]["symbol"] == ""
     assert rows["604611"]["name_he"] == "לאומי" and rows["604611"]["symbol"] == "LUMI"
 
@@ -165,3 +166,13 @@ def test_short_named_plain_fund_comes_before_long_leveraged_ones(conn):
     funds_list.refresh(conn, rows)
     found = numbers(conn, "s&p500")
     assert found[0] == "5124482" and len(found) == 20
+
+
+def test_isin_is_stored_and_added_to_an_old_table(conn):
+    funds_list.refresh(conn, sources.parse_tase_list(HE, EN))
+    assert conn.execute("SELECT isin FROM fund_list WHERE number = '1183441'").fetchone()[0] == "IE00B3YCGJ38"
+    conn.execute("DROP TABLE fund_list")
+    conn.execute("CREATE TABLE fund_list (number TEXT PRIMARY KEY, name_he TEXT, name_en TEXT, symbol TEXT, kind TEXT, search TEXT)")
+    from app import db
+    db.init(conn)
+    assert "isin" in {r[1] for r in conn.execute("PRAGMA table_info(fund_list)")}

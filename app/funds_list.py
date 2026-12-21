@@ -28,9 +28,9 @@ def refresh(conn, rows=None) -> int:
     with transaction(conn):
         conn.execute("DELETE FROM fund_list")
         conn.executemany(
-            "INSERT OR REPLACE INTO fund_list VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO fund_list VALUES (?, ?, ?, ?, ?, ?, ?)",
             [(r["number"], r["name_he"], r["name_en"], r["symbol"], r["kind"],
-              normalise(r["name_he"] + r["name_en"] + r["number"] + r["symbol"] + _old_names(r))) for r in rows])
+              normalise(r["name_he"] + r["name_en"] + r["number"] + r["symbol"] + _old_names(r)), r.get("isin", "")) for r in rows])
     return len(rows)
 
 
