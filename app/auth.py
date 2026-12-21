@@ -5,6 +5,7 @@ New people are added only with a one-time invite code created on the server
 """
 import base64
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -294,4 +295,8 @@ def session_user(request: Request) -> dict | None:
 
 
 def _ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    if not request.client:
+        return ""
+    # Keyed hash: the same address still counts toward the rate limit, but no address is stored.
+    key = request.app.state.secret_key.encode()
+    return hmac.new(key, request.client.host.encode(), hashlib.sha256).hexdigest()[:16]

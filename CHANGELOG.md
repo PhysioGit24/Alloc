@@ -10,6 +10,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Units the history doesn't explain become one estimated, older purchase at the broker's average cost. Gain and tax use the imported cost
 - Psagot is next. Sells are read as `מ/רצף`, which is unconfirmed against a real file
 
+### Find a fund by name
+
+- On the add-fund form, typing part of a fund's name (Hebrew or English), number or symbol opens a dropdown of matching TASE funds, ETFs and stocks; picking one fills in its number and runs the usual lookup. The list is kept on the server and refreshed by the daily job. Old manager names still work: Psagot and Excellence find the IBI, Phoenix and KSM funds that replaced them
+- Search results are ranked by estimated yearly cost, cheapest first (management, trustee and variable fees plus dividend tax drag, with an exact fund-number match still first). Israeli funds' fees come from Maya in the daily job; Irish ETFs use a dated table of TERs. Funds with no known cost, and stocks, come last. No cost is shown
+
 ### Pounds and euros
 
 - Funds priced in pounds or euros convert to shekels correctly. London funds quoted in pence (GBp) are turned into pounds, and agorot and cents into shekels and dollars or euros, before any conversion, so prices are no longer 100 times too high

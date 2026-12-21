@@ -89,6 +89,8 @@ That's all: prices update by themselves once a day, and your data stays in a Doc
 - The server asks public sources for prices, so those sites see which funds it asks about, but not your units or amounts.
 - Phone notifications are off unless you set them up, and never contain amounts or account names.
 
+See [PRIVACY.md](PRIVACY.md) for the full list and its limits.
+
 ## Data sources
 
 Bank of Israel, the Central Bureau of Statistics and data.gov.il (Gemel-Net, Pensia-Net) publish open data. Yahoo Finance and Tel Aviv Stock Exchange prices come from the addresses behind their websites, which can change without notice. Check their terms before using this for anything beyond your own household. The index weights on the Exposure page are typed in from fund factsheets and dated in `app/makeup.py`.
