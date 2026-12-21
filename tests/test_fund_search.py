@@ -5,7 +5,7 @@ from app import funds_list, sources
 real_fetch = sources.fetch_tase_list  # conftest replaces it with a failing one
 
 HE = [
-    {"Id": 1183441, "Name": "אינבסקו.חוץS&P500EW.UCITS", "Smb": "INV", "Type": 1, "SubTypeDesc": "קרן חוץ"},
+    {"Id": 1183441, "Name": "אינבסקו.חוץS&P500EW.UCITS", "Smb": "INV", "Type": 1, "SubTypeDesc": "קרן חוץ", "ISIN": "IE00B3YCGJ38"},
     {"Id": 5100, "Name": "קסם מחקה ת\"א 125", "Smb": "KSM", "Type": 1, "SubTypeDesc": "קרן סל"},
     {"Id": 604611, "Name": "לאומי", "Smb": "LUMI", "Type": 1, "SubTypeDesc": "מניות"},
     {"Id": 5000, "Name": "מגדל כספית", "Smb": None, "Type": 4, "SubTypeDesc": "קרנות נאמנות"},
@@ -20,6 +20,7 @@ def test_parse_keeps_and_classifies():
     assert {n: r["kind"] for n, r in rows.items()} == {
         "1183441": "etf", "5100": "etf", "604611": "stock", "5000": "fund"}
     assert rows["1183441"]["name_en"] == "Invesco S&P500 EW UCITS"
+    assert rows["1183441"]["isin"] == "IE00B3YCGJ38" and rows["5100"]["isin"] == ""
     assert rows["5000"]["name_en"] == "" and rows["5000"]["symbol"] == ""
     assert rows["604611"]["name_he"] == "לאומי" and rows["604611"]["symbol"] == "LUMI"
 
@@ -183,3 +184,85 @@ def test_short_words_match_word_starts_not_across_words(conn):
 def test_default_limit_is_fifty(conn):
     funds_list.refresh(conn, [{"number": str(1000 + i), "name_he": f"קרן {i}", "name_en": "", "symbol": "", "kind": "fund"} for i in range(60)])
     assert len(numbers(conn, "קרן")) == 50
+
+def test_isin_is_stored_and_added_to_an_old_table(conn):
+    funds_list.refresh(conn, sources.parse_tase_list(HE, EN))
+    assert conn.execute("SELECT isin FROM fund_list WHERE number = '1183441'").fetchone()[0] == "IE00B3YCGJ38"
+    conn.execute("DROP TABLE fund_list")
+    conn.execute("CREATE TABLE fund_list (number TEXT PRIMARY KEY, name_he TEXT, name_en TEXT, symbol TEXT, kind TEXT, search TEXT)")
+    from app import db
+    db.init(conn)
+    assert "isin" in {r[1] for r in conn.execute("PRAGMA table_info(fund_list)")}
+
+
+def test_parse_maya_fees():
+    assert sources.parse_maya_fees({"managementFee": 0.7, "trusteeFee": 0.02, "variableFee": 0.0, "classification": {"major": 'מניות בחו"ל'}}) == (pytest.approx(0.72), True)
+    assert sources.parse_maya_fees({"managementFee": 0.0, "trusteeFee": 0.02, "variableFee": None}) == (0.02, False)
+    with pytest.raises(sources.SourceError):
+        sources.parse_maya_fees({"name": "x"})
+    for bad in (-1, float("nan"), 25):
+        with pytest.raises(sources.SourceError):
+            sources.parse_maya_fees({"managementFee": bad})
+
+
+
+def test_fee_batch_skips_fresh_rows_and_survives_a_failure(conn, monkeypatch):
+    rows = [{"number": n, "name_he": f"קרן {n}", "name_en": "", "symbol": "", "kind": "fund", "isin": i}
+            for n, i in (("1", "IL01"), ("2", "IL02"), ("3", "IL03"), ("4", "IE04"), ("5", "IL05"))]
+    funds_list.refresh(conn, rows)
+    conn.execute("INSERT INTO fund_fees VALUES ('1', 0.5, 0, date('now'))")  # fresh
+    conn.execute("INSERT INTO fund_fees VALUES ('5', 0.5, 0, date('now', '-40 days'))")  # stale
+    asked = []
+
+    def fake(number, kind):
+        asked.append(number)
+        if number == "2":
+            raise sources.SourceError("down")
+        return 0.72, True
+
+    monkeypatch.setattr(sources, "fetch_maya_fees", fake)
+    assert funds_list.refresh_fees(conn, pause=0) == 2
+    assert sorted(asked) == ["2", "3", "5"] and asked[-1] == "5"  # stale last; fresh and IE skipped
+    assert conn.execute("SELECT fee, abroad FROM fund_fees WHERE number = '3'").fetchone()[:] == (0.72, 1.0)
+    assert conn.execute("SELECT fee FROM fund_fees WHERE number = '2'").fetchone()[0] is None  # failed try recorded
+    assert conn.execute("SELECT 1 FROM fund_fees WHERE number = '4'").fetchone() is None
+    # next run: the failed fund is not retried ahead of a fund never checked
+    funds_list.refresh(conn, rows + [_row("9", "קרן", isin="IL09")])
+    asked.clear()
+    assert funds_list.refresh_fees(conn, limit=1, pause=0) == 1 and asked == ["9"]
+
+
+def _row(number, name, kind="fund", isin="", en=""):
+    return {"number": number, "name_he": name, "name_en": en, "symbol": "", "kind": kind, "isin": isin}
+
+
+def test_search_ranks_by_cost(conn):
+    funds_list.refresh(conn, [
+        _row("11", "קרן יקרה", isin="IL01"), _row("12", "קרן זולה", isin="IL02"), _row("13", "קרן לא ידועה", isin="IL03"),
+        _row("14", "קרן אירית", "etf", "IE00B3YCGJ38"), _row("15", "קרן מניה", "stock"), _row("1", "קרן מספר"),
+    ])
+    conn.execute("INSERT INTO fund_fees VALUES ('11', 1.5, 1, date('now')), ('12', 0.3, 0, date('now'))")
+    assert numbers(conn, "קרן", limit=3) == ["14", "12", "11"]  # cost sorts before the limit
+    r = numbers(conn, "קרן")
+    assert r[:3] == ["14", "12", "11"] and r[-1] == "15" and set(r[3:]) == {"1", "13", "15"}
+    assert numbers(conn, "11")[0] == "11" and numbers(conn, "12")[0] == "12"
+    assert set(funds_list.search(conn, "קרן")[0]) == {"number", "name_he", "name_en", "kind"}
+
+
+def test_parse_maya_fees_abroad_comes_from_classification():
+    base = {"managementFee": 0.1, "trusteeFee": 0, "variableFee": 0, "isInternational": False}
+    abroad = lambda d: sources.parse_maya_fees(d)[1]
+    assert abroad({**base, "classification": {"major": 'מניות בחו"ל'}}) == 1.0
+    assert abroad({**base, "classification": {"major": "אחר"}}) == 1.0
+    assert abroad({**base, "classification": {"major": "מניות בארץ"}}) == 0.0
+    assert abroad(base) == 0.0
+
+
+def test_two_letter_search_is_fast_on_a_full_list(conn):
+    import time
+    funds_list.refresh(conn, [_row(str(1000 + i), f"קרן נאמנות {i}", "fund" if i % 5 else "stock", f"IL{i:04d}", f"Fund {i}") for i in range(2500)])
+    conn.execute("INSERT INTO fund_fees SELECT number, 0.5, 1.0, date('now') FROM fund_list WHERE kind = 'fund'")
+    t = time.perf_counter()
+    assert len(funds_list.search(conn, "קר")) == 50
+    print("search seconds", time.perf_counter() - t)
+    assert time.perf_counter() - t < 2

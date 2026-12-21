@@ -136,6 +136,10 @@ def daily(conn) -> None:
     except Exception as exc:  # the dropdown keeps the old list
         print(f"TASE fund list failed: {exc}", file=sys.stderr)
         _status(conn, "TASE fund list", str(exc))
+    try:
+        funds_list.refresh_fees(conn)
+    except Exception as exc:
+        print(f"fund fees failed: {exc}", file=sys.stderr)
     fill_start_prices(conn)
     fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
