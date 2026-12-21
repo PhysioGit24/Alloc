@@ -133,10 +133,8 @@ Files: templates, Hebrew translations, `tests/test_web.py` where copy is asserte
 - Full test suite (`python -m pytest -q`), independent review, PR, preview on 8090 with demo
   data (per the preview rule), then your OK and merge. Update `STATUS.md` and the test count.
 
-## Open questions
+## Decisions (Eshed, 2026-12-21)
 
-- Withdrawals (step 17): a negative allocation on the session is the smallest change.
-  The alternative is a separate "withdrawal" entry outside sessions. I recommend the
-  first, because it keeps one place for each month's money decisions.
-- Treemap (step 12): move it to Funds (recommended), or remove it altogether?
-- The ×3 thresholds for "unreachable" and "more than usual" are guesses. Fine to start with?
+- Withdrawals: a negative allocation on that month's session.
+- Treemap: moves to the Funds page.
+- The ×3 thresholds for "unreachable" and "more than usual" are fine to start with.
