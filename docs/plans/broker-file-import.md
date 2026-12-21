@@ -122,3 +122,17 @@
 
 - [x] Add an entry: "Import funds and every purchase from an Excellence export file". Note that Psagot is next and sells are read as `מ/רצף`, unconfirmed.
 - [x] Commit "Changelog: broker file import".
+
+### Task 7: Free cash (added 2026-12-21 at Eshed's request)
+
+Excellence shows no cash balance, so it is worked out from the transactions file.
+
+**Files:** Modify `app/brokers.py`, templates `import_preview.html`, `app/i18n.py`; tests in `tests/test_brokers.py`, `tests/test_web.py`.
+
+**Interfaces:**
+- `parse_transactions` also returns (or the draft carries) `cash: int` agorot: for each ILS row, buy → −(amount + fee); sell → +(amount − fee); every other row (deposit, transfer, interest, fee, tax shield) → its שווי כולל בשקלים with the file's own sign. Foreign-rate rows are left out.
+- `save_import(..., cash: int | None, cash_bucket: str)`: when cash is not None and ticked, find or create one account named `"<Broker name> cash"` (institution = broker name, no price source, `exposure_market='cash'`, `exposure_currency='ILS'`, chosen goal and the file's owner) and add one entered snapshot of the cash dated the confirm date, skipped if the same balance on the same date already exists.
+
+- [ ] Tests: `test_cash_from_transactions` with the spec's sample rows (transfer +20,000, three buys with fees, ד.טפול −15, ריבית 0.44, מגן מס 3.75) → `20000 − (10650+7.46) − (2993.98+3) − (6617.10+4.63) − 15 + 0.44 + 3.75` in agorot; `test_cash_sell_adds_back`; `test_save_cash_account_once` (two imports → one account, two snapshots only when the balance differs); web test that the preview shows the cash box and confirm saves the typed (edited) value.
+- [ ] Preview: "Free cash" row with an editable amount (parsed with `logic.parse_money`), a tick box, a goal dropdown (default emergency... use short term? → default `emergency`), and the note "Worked out from the file. Right only if the file starts on the day the account opened." The skipped-rows note says these rows count toward cash.
+- [ ] Full suite passes; commit "Broker import: free cash from the transactions file".
