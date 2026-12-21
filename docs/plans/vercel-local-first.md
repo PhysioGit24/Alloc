@@ -10,9 +10,10 @@ Decisions so far (Eshed, 2026-12-21):
   phone day to day, laptop for onboarding. The encrypted sync copy is also the backup.
 - If every device is lost, the data is lost unless there's a backup or the recovery code.
 - Google Play comes later.
+- Times assume Claude writes the code; Eshed's reviews and phone testing set the pace.
 - Work goes one phase at a time, and each phase gets its own OK before code.
 
-## Phase 1: shared daily price feed (about 1 week)
+## Phase 1: shared daily price feed (1 to 2 days)
 
 Files: new `app/feed.py`, `app/jobs.py` (new `feed` command), `app/sources.py`
 (bulk fetchers only where needed), new `.github/workflows/feed.yml`,
@@ -46,13 +47,13 @@ Files: new `app/feed.py`, `app/jobs.py` (new `feed` command), `app/sources.py`
   browser, measure first and repeat load on a mid-range Android. Under about 3 s
   repeat load means keep Python; otherwise port to TypeScript. Report to Eshed.
 
-## Phase 3: local app with encrypted storage (4 to 8 weeks)
+## Phase 3: local app with encrypted storage (1 to 2 weeks)
 
 - [ ] 8. Plan in detail after the spike: local SQLite in OPFS, data key wrapped by
   passkey PRF or passphrase, 24-word recovery code, encrypted backup file,
   setup warning about loss.
 
-## Phase 4: sync between devices and partners (3 to 5 weeks)
+## Phase 4: sync between devices and partners (about 1 week)
 
 - [ ] 9. Plan in detail after phase 3: blind relay on Vercel (ciphertext only, random
   household ID, no accounts), QR pairing for a new device or partner, append-only
