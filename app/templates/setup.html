@@ -116,6 +116,7 @@
 <h1 class="question">{{ _('Add the funds you already hold') }}</h1>
 <p class="muted">{{ _("Type each fund's TASE number or ticker and how many units you have. You can also do this later.") }}</p>
 {% if split and funds %}<p class="muted">{{ _("Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.") }}</p>{% endif %}
+<p><a class="button secondary" href="/accounts/import">{{ _('Import from broker file') }}</a></p>
 {% for key, label in PARTS.items() %}
 <section class="card">
   <div class="row-head"><span class="name"><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ label|tr }}</span>{% if split %}<span class="muted">{{ _('{n}% of your split', n=split[key]) }}</span>{% endif %}</div>

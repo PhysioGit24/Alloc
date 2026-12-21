@@ -112,9 +112,9 @@
 - `GET /accounts/import/preview`: per fund a checkbox (`take_<symbol>`), goal select for new funds (`bucket_<symbol>`, default long term), matched fund name or "New", old → new units and invested for matched funds, the lots table (estimated ones labelled), flags; one owner select for the file; skipped counts. Draft older than a day or missing → redirect to the form.
 - `POST /accounts/import/confirm` → `save_import`, delete the draft, redirect to `/accounts` with a done message. `POST /accounts/import/cancel` → delete the draft.
 
-- [ ] Tests in `test_web.py`: `test_import_flow` (upload synthetic files → preview lists both funds → confirm → accounts exist, draft setting gone); `test_import_bad_file` (non-xlsx → 303 to form with `_err`, no 500); `test_import_no_account_number_stored` (after upload and after confirm, `123-456789` appears in no row of `settings`, `audit_log`, `accounts`, `trades`); `test_import_too_large` (5 MB + 1 byte → error).
-- [ ] Run, fail; implement; run the whole suite (`/home/slimpad/finance_dashboard/.venv/bin/python -m pytest -q`), all pass including `test_i18n.py`.
-- [ ] Commit "Broker import: upload, preview and confirm pages".
+- [x] Tests in `test_web.py`: `test_import_flow` (upload synthetic files → preview lists both funds → confirm → accounts exist, draft setting gone); `test_import_bad_file` (non-xlsx → 303 to form with `_err`, no 500); `test_import_no_account_number_stored` (after upload and after confirm, `123-456789` appears in no row of `settings`, `audit_log`, `accounts`, `trades`); `test_import_too_large` (5 MB + 1 byte → error).
+- [x] Run, fail; implement; run the whole suite (`/home/slimpad/finance_dashboard/.venv/bin/python -m pytest -q`), all pass including `test_i18n.py`.
+- [x] Commit "Broker import: upload, preview and confirm pages".
 
 ### Task 6: Docs
 

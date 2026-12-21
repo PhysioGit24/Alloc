@@ -82,3 +82,59 @@ def test_after_one_approval_the_other_partner_lands_on_approve(client):
     client.switch("Partner")
     r = client.get("/session/2026-10")
     assert 'action="/session/2026-10/approve"' in r.text and "Waiting for the other partner" in r.text
+
+
+# ---- broker file import ------------------------------------------------------
+
+def _import_files(extra_title="חשבון: 123-456789"):
+    from test_brokers import HOLD_HEAD, TX_HEAD, make_xlsx
+    titles = [["דוח"], [extra_title]]
+    buy = lambda sym, name, units, amt: [name, sym, "ק/רצף", "12/10/2025", "12/10/2025", units, "100", "1", "0", "0", "0",
+                                         amt, amt, "5"]
+    tx = make_xlsx(titles + [TX_HEAD, buy("1159094", "Fund A", "30", "300"), buy("1183441", "Fund B", "10", "100")])
+    hold = make_xlsx(titles + [HOLD_HEAD, ["Fund A", "1159094", "1,000", "40", "400", "400", "0", "0", "900"],
+                               ["Fund B", "1183441", "1,100", "10", "110", "110", "0", "0", "1,000"]])
+    return {"transactions": ("t.xlsx", tx), "holdings": ("h.xlsx", hold)}
+
+
+def _import_upload(client, files=None):
+    return client.post("/accounts/import", data={"broker": "excellence"}, files=files or _import_files(),
+                       follow_redirects=False)
+
+
+def test_import_flow(client):
+    r = _import_upload(client)
+    assert r.status_code == 303 and r.headers["location"] == "/accounts/import/preview"
+    page = client.get("/accounts/import/preview").text
+    assert "Fund A" in page and "Fund B" in page and "Estimated" in page
+    assert client.db.execute("SELECT COUNT(*) FROM settings WHERE key LIKE 'broker_import:%'").fetchone()[0] == 1
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on", "take_1183441": "on", "owner": "Alex",
+                    "bucket_1159094": "ira"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/accounts")
+    rows = client.db.execute("SELECT symbol, bucket, portfolio, owner FROM accounts ORDER BY symbol").fetchall()
+    assert [tuple(x) for x in rows if x["symbol"] in ("1159094", "1183441")] == \
+        [("1159094", "long_term", "ira", "Alex"), ("1183441", "long_term", "", "Alex")]
+    assert client.db.execute("SELECT COUNT(*) FROM settings WHERE key LIKE 'broker_import:%'").fetchone()[0] == 0
+
+
+def test_import_bad_file(client):
+    r = _import_upload(client, {"transactions": ("t.xlsx", b"not a zip")})
+    assert r.status_code == 303 and "_err=" in r.headers["location"]
+    holdings_as_tx = {"transactions": _import_files()["holdings"]}
+    r = _import_upload(client, holdings_as_tx)
+    assert r.status_code == 303 and "transactions" in r.headers["location"]
+
+
+def test_import_no_account_number_stored(client):
+    _import_upload(client)
+    client.get("/accounts/import/preview")
+    client.post("/accounts/import/confirm", data={"take_1159094": "on"}, follow_redirects=False)
+    for table in ("settings", "audit_log", "accounts", "trades"):
+        dump = " ".join(str(tuple(r)) for r in client.db.execute(f"SELECT * FROM {table}"))
+        assert "123-456789" not in dump and "456789" not in dump.replace("1159094", "")
+
+
+def test_import_too_large(client):
+    big = b"x" * (5 * 1024 * 1024 + 1)
+    r = _import_upload(client, {"transactions": ("t.xlsx", big)})
+    assert r.status_code == 303 and "5+MB" in r.headers["location"]

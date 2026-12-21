@@ -1,10 +1,15 @@
 """Broker file import: stdlib xlsx reader, parsing, FIFO and saving."""
 import io
+import json
 import re
-from dataclasses import dataclass
-from datetime import date, timedelta
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
+from urllib.parse import urlencode
 
-from .db import audit, now, transaction
+from fastapi import Depends, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from .db import audit, get_setting, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -145,7 +150,7 @@ def parse_transactions(rows, broker: str):
             trades.append(Trade(g["symbol"], g["name"], f"{y}-{m}-{d}", kind, abs(_num(g["units"])),
                                 abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
         except ValueError:
-            raise BrokerFileError(f"A transactions row could not be read: {g['name']}.") from None
+            raise BrokerFileError("A row in the transactions file could not be read.") from None
     return trades, skipped, min((t.date for t in trades), default=None)
 
 
@@ -162,7 +167,7 @@ def parse_holdings(rows, broker: str) -> dict[str, Held]:
             out[g["symbol"]] = Held(g["symbol"], g["name"], _num(g["units"]), round(_num(g["price"])),
                                     round(_num(g["cost_price"])), _agorot(g["value"]))
         except ValueError:
-            raise BrokerFileError(f"A holdings row could not be read: {g['name']}.") from None
+            raise BrokerFileError("A row in the holdings file could not be read.") from None
     return out
 
 
@@ -290,3 +295,100 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                              "VALUES (?, ?, ?, 'entered', ?)", (acc["id"], on, f.value, now()))
         audit(conn, user, "broker_imported", {"broker": broker, "funds": done["funds"], "trades": done["trades"]})
     return done
+
+
+MAX_FILE = 5 * 1024 * 1024
+BUCKET_CHOICES = ("long_term", "short_term", "emergency", "ira")
+
+
+def add_routes(app, conn, current_user, render) -> None:
+    def key(user) -> str:
+        return f"broker_import:{user['name']}"
+
+    def back(error: str) -> RedirectResponse:
+        return RedirectResponse(f"/accounts/import?{urlencode({'_err': error})}", status_code=303)
+
+    def draft_of(user):
+        raw = get_setting(conn, key(user))
+        d = json.loads(raw) if raw else None
+        if d and datetime.fromisoformat(d["saved_at"]) > datetime.now() - timedelta(days=1):
+            return d
+        return None
+
+    def drop(user) -> None:
+        with transaction(conn):
+            conn.execute("DELETE FROM settings WHERE key = ?", (key(user),))
+
+    async def read_file(form, field: str):
+        f = form.get(field)
+        if f is None or not hasattr(f, "read"):
+            return None
+        data = await f.read(MAX_FILE + 1)
+        if len(data) > MAX_FILE:
+            raise BrokerFileError("The file is larger than 5 MB.")
+        return read_xlsx(data) if data else None
+
+    @app.get("/accounts/import", response_class=HTMLResponse)
+    def import_page(request: Request, user=Depends(current_user)):
+        return render(request, "import.html", user, brokers=BROKERS, error=request.query_params.get("_err", "")[:300])
+
+    @app.post("/accounts/import")
+    async def import_upload(request: Request, user=Depends(current_user)):
+        form = await request.form()
+        broker = str(form.get("broker", ""))
+        if broker not in BROKERS:
+            return back("Choose a broker.")
+        try:
+            tx = await read_file(form, "transactions")
+            if tx is None:
+                return back("Attach the transactions file.")
+            hold = await read_file(form, "holdings")
+            trades, skipped, first = parse_transactions(tx, broker)
+            plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
+        except BrokerFileError as exc:
+            return back(str(exc))
+        if not plans:
+            return back("No purchases or holdings were found in the files.")
+        draft = {"broker": broker, "on": date.today().isoformat(), "saved_at": datetime.now().isoformat(),
+                 "skipped": skipped, "has_holdings": hold is not None, "funds": [asdict(p) for p in plans]}
+        with transaction(conn):
+            set_setting(conn, key(user), json.dumps(draft, ensure_ascii=False))
+        return RedirectResponse("/accounts/import/preview", status_code=303)
+
+    @app.get("/accounts/import/preview", response_class=HTMLResponse)
+    def import_preview(request: Request, user=Depends(current_user)):
+        d = draft_of(user)
+        if d is None:
+            return RedirectResponse("/accounts/import", status_code=303)
+        funds = []
+        for f in d["funds"]:
+            acc = match_account(conn, f["symbol"], f["name"])
+            funds.append({**f, "acc": acc})
+        owners = ["joint", *[r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id")]]
+        return render(request, "import_preview.html", user, d=d, funds=funds, owners=owners,
+                      broker=BROKERS[d["broker"]]["name"])
+
+    @app.post("/accounts/import/confirm")
+    async def import_confirm(request: Request, user=Depends(current_user)):
+        d = draft_of(user)
+        if d is None:
+            return RedirectResponse("/accounts/import", status_code=303)
+        form = await request.form()
+        owners = {"joint", *[r["name"] for r in conn.execute("SELECT name FROM users")]}
+        owner = str(form.get("owner", "joint"))
+        owner = owner if owner in owners else "joint"
+        plans, choices = [], {}
+        for f in d["funds"]:
+            plans.append(FundPlan(**{**f, "trades": [Trade(**t) for t in f["trades"]],
+                                     "lots": [Lot(**lot) for lot in f["lots"]]}))
+            if form.get(f"take_{f['symbol']}"):
+                bucket = str(form.get(f"bucket_{f['symbol']}", ""))
+                choices[f["symbol"]] = {"bucket": bucket if bucket in BUCKET_CHOICES else "long_term", "owner": owner}
+        done = save_import(conn, user["name"], d["broker"], plans, choices, d["on"])
+        drop(user)
+        return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
+
+    @app.post("/accounts/import/cancel")
+    def import_cancel(user=Depends(current_user)):
+        drop(user)
+        return RedirectResponse("/accounts/import", status_code=303)
