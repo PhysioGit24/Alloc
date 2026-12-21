@@ -11,7 +11,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
 
 ## Steps
 
-- [ ] 1. **Critical 1, Net worth tax table on phones.** Below 640px each fund row becomes a
+- [x] 1. **Critical 1, Net worth tax table on phones.** Below 640px each fund row becomes a
   stacked block: name on its own line, then Value, Gain/loss and After tax with `data-label`
   captions; Cost and Method hidden; the per-fund note becomes a 12px muted `.row-note` under
   the row. Test: `/networth` HTML has `data-label` on the cells. Check at 375px: no column

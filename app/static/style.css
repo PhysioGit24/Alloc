@@ -350,6 +350,17 @@ svg.chart .label.middle { text-anchor: middle; } svg.chart .label.end { text-anc
 }
 details.sub { margin: 8px 0; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
 .scroll { overflow-x: auto; }
+/* Net worth's tax table on phones: each fund is a block with captioned lines. */
+@media (max-width: 640px) {
+  .tax-table, .tax-table tbody, .tax-table tr, .tax-table td { display: block; }
+  .tax-table thead, .tax-table td.minor { display: none; }
+  .tax-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tax-table td { border: 0; padding: 2px 0; }
+  .tax-table td:first-child { font-weight: 600; }
+  .tax-table td:first-child .row-note { font-weight: 400; }
+  .tax-table td.num { display: flex; justify-content: space-between; gap: 12px; }
+  .tax-table td.num::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+}
 @media (max-width: 520px) { table.tracks th:nth-child(3), table.tracks td:nth-child(3) { display: none; } table.tracks { font-size: 14px; } }
 svg.drift { width: 140px; height: 18px; vertical-align: middle; }
 svg.drift .track { fill: var(--line); }

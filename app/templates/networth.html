@@ -20,23 +20,23 @@
 <section class="card">
   <h2>{{ _('After-tax net worth (estimate)') }}</h2>
   {% set pension_value %}<strong>{{ tax_summary.pension_value|money }}</strong>{% endset %}<p class="muted">{{ _("Pension ({amount}) is excluded above - it's paid as an annuity and taxed differently, not as a lump sum. IRA is never taxed. Keren Hishtalmut is counted as tax-free (see each fund's note below). Dividends aren't estimated here: accumulating funds pay none, and distributing funds already have tax withheld at source.", amount=pension_value) }}</p>
-  <div class="scroll"><table>
+  <div class="scroll"><table class="tax-table">
     <thead><tr><th>{{ _('Fund') }}</th><th class="num">{{ _('Value') }}</th><th class="num">{{ _('Cost') }}</th><th>{{ _('Method') }}</th>
       <th class="num">{{ _('Gain/loss') }}</th><th class="num">{{ _('Taxable gain / loss') }}</th><th class="num">{{ _('After tax (alone)') }}</th></tr></thead>
     <tbody>
     {% for r in tax_summary.rows %}
     <tr>
-      <td><bdi>{{ r.account.name }}</bdi>{% if r.note %}<br><span class="muted">{{ r.note|tr }}</span>{% endif %}</td>
-      <td class="num">{{ r.value|money }}</td>
-      <td class="num">{{ r.cost|money if r.cost is not none else '—' }}</td>
-      <td>{{ _({'ils_cpi': 'Shekel (CPI)', 'foreign_fx': 'Foreign currency', 'ira': 'IRA'}.get(r.method, '—')) }}</td>
-      <td class="num">{{ r.nominal_gain|money if r.nominal_gain is defined else '—' }}</td>
-      <td class="num">
+      <td data-label="{{ _('Fund') }}"><bdi>{{ r.account.name }}</bdi>{% if r.note %}<div class="row-note">{{ r.note|tr }}</div>{% endif %}</td>
+      <td class="num" data-label="{{ _('Value') }}">{{ r.value|money }}</td>
+      <td class="num minor" data-label="{{ _('Cost') }}">{{ r.cost|money if r.cost is not none else '—' }}</td>
+      <td class="minor" data-label="{{ _('Method') }}">{{ _({'ils_cpi': 'Shekel (CPI)', 'foreign_fx': 'Foreign currency', 'ira': 'IRA'}.get(r.method, '—')) }}</td>
+      <td class="num" data-label="{{ _('Gain/loss') }}">{{ r.nominal_gain|money if r.nominal_gain is defined else '—' }}</td>
+      <td class="num minor" data-label="{{ _('Taxable gain / loss') }}">
         {% if r.taxable_gain %}<span class="state below">{{ r.taxable_gain|money }}</span>
         {% elif r.deductible_loss %}<span class="state ok">{{ (-r.deductible_loss)|money }}</span>
         {% else %}—{% endif %}
       </td>
-      <td class="num">{{ r.after_tax|money }}</td>
+      <td class="num" data-label="{{ _('After tax (alone)') }}">{{ r.after_tax|money }}</td>
     </tr>
     {% endfor %}
     </tbody>
