@@ -597,6 +597,19 @@ main.trade { max-width: 720px; }
 .theme-toggle { display: grid; }
 :lang(he) :is(.seg a, .seg button, .tabbar a, .lbl, h2, .link, .ghost, .mark, .status) { letter-spacing: 0; }
 
+/* What if?: a wide slider with a big thumb, and − amount + under each money one. */
+input[type="range"] { appearance: none; -webkit-appearance: none; height: 44px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--ctl); }
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--ctl); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 0; border-radius: 50%; background: var(--accent); }
+input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--accent); }
+.whatif-money { margin: 10px 0; }
+.whatif-money label { margin: 0; }
+.whatif-stepper { display: flex; justify-content: center; gap: 8px; }
+.whatif-stepper input { width: 112px; text-align: end; }
+.whatif-stepper button.secondary { width: 44px; min-height: 44px; padding: 0; margin: 0; font-size: 20px; }
+.js .whatif-submit, html:not(.js) .whatif-stepper { display: none; }
+
 /* Today's map: drawn on the server, each tile a link to its fund. */
 svg.treemap { display: block; width: 100%; height: auto; aspect-ratio: 358 / 240; }
 /* A 2px page-coloured stroke is the gap between tiles. */

@@ -122,7 +122,8 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
         "factor": factor, "pension_balance": pension_balance, "savings_balance": savings_balance,
         # The sliders reach past the present plan, whatever it is.
         "max_years": max(60, proj["years"]), "min_rate": min(0, math.floor(expected_rate * 100)), "max_rate": max(8, math.ceil(expected_rate * 100)),
-        "max_savings": max(20_000, math.ceil(monthly_savings / 100_000) * 1_000),
+        # Twice the plan, ₪5,000 at least, in the buttons' ₪500 steps; never short of the asked amount.
+        "max_savings": math.ceil(max(500_000, 2 * default_monthly_savings, monthly_savings) / 50_000) * 500,
         "max_pension": max(20_000, math.ceil(monthly_pension / 100_000) * 1_000),
         "total": total, "monthly_income": round(total / factor),
         "current_plan_total": current_plan_total, "difference": total - current_plan_total,

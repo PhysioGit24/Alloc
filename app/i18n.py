@@ -361,8 +361,8 @@ HE = {
         "במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי), התרחיש הצפוי מספיק לבערך {amount} בחודש, {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
     "Try different assumptions - this never changes your saved Settings. Pension balance {pension}, long-term + IRA savings {savings}, today.":
         "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
-    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings (₪):": "חיסכון חודשי לטווח ארוך ו־IRA (₪):",
-    "Monthly pension + Hishtalmut deposits (₪):": "הפקדות חודשיות לפנסיה והשתלמות (₪):", "Real annual return:": "תשואה שנתית ריאלית:",
+    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings:": "חיסכון חודשי לטווח ארוך ו־IRA:",
+    "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
     "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
     "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(annuity estimate, balance ÷ {factor})": "(הערכת קצבה, יתרה ÷ {factor})",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",

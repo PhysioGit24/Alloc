@@ -10,7 +10,7 @@ function futureValue(balance, monthly, years, rate) {
 }
 
 function fmtMoney(agorot) {
-  return '₪' + Math.round(agorot / 100).toLocaleString();
+  return '₪' + Math.round(agorot / 100).toLocaleString('he-IL');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -24,8 +24,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // A slider snaps to its steps. Until it's moved, count with the exact number behind it.
   const read = (el) => parseFloat(el.dataset.exact ?? el.value);
 
-  function recompute(event) {
-    delete event.target.dataset.exact;
+  const numbers = form.querySelectorAll('input[type=number]');
+
+  function recompute() {
     const years = parseInt(form.age.value, 10);
     const monthlySavings = Math.round(read(form.monthly) * 100);
     const monthlyPension = Math.round(read(form.pension_monthly) * 100);
@@ -37,10 +38,34 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('whatif-difference').textContent = '\u2066' + (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference)) + '\u2069';
     document.getElementById('whatif-income').textContent = fmtMoney(Math.round(total / factor));
     document.getElementById('age-value').textContent = years;
-    document.getElementById('monthly-value').textContent = Math.round(read(form.monthly));
-    document.getElementById('pension-monthly-value').textContent = Math.round(read(form.pension_monthly));
+    document.getElementById('monthly-value').textContent = fmtMoney(monthlySavings);
+    document.getElementById('pension-monthly-value').textContent = fmtMoney(monthlyPension);
     document.getElementById('rate-value').textContent = Math.round(read(form.rate) * 10) / 10;
+    // Never rewrite the box someone is typing in.
+    numbers.forEach((n) => { if (n !== document.activeElement) n.value = Math.round(read(form[n.dataset.for])); });
   }
 
-  form.querySelectorAll('input[type=range]').forEach((el) => el.addEventListener('input', recompute));
+  // An exact amount for a money slider, which may be off its steps or past its end.
+  function setAmount(slider, value) {
+    const amount = Math.min(Math.max(value, 0), 100000);  // the server's limit
+    if (amount > Number(slider.max)) slider.max = amount;
+    slider.value = amount;
+    slider.dataset.exact = amount;
+    recompute();
+  }
+
+  form.querySelectorAll('input[type=range]').forEach((el) => el.addEventListener('input', () => {
+    delete el.dataset.exact;
+    recompute();
+  }));
+  numbers.forEach((n) => {
+    n.disabled = false;
+    n.addEventListener('input', () => { if (n.value !== '') setAmount(form[n.dataset.for], Number(n.value)); });
+    n.addEventListener('change', recompute);
+  });
+  form.querySelectorAll('button[data-step]').forEach((b) => b.addEventListener('click', () => {
+    setAmount(form[b.dataset.for], read(form[b.dataset.for]) + Number(b.dataset.step));
+  }));
+  // The numbers are already live, and submitting would snap them to the slider's steps.
+  form.addEventListener('submit', (event) => event.preventDefault());
 });

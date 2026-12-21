@@ -22,7 +22,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   64×48; always a sign and arrow in the text ("▼ 0.6%"); moves under ±0.25% use the neutral
   fill; darker `--down-1`/lighter `--up-1` steps so up and down differ in lightness too; 1px
   inner edge. Test: overview has no `.treemap`, `/funds` has it; a tile with −0.6% shows "▼".
-- [ ] 3. **Critical 3, What if? sliders.** `accent-color: var(--accent)`, 44px hit area,
+- [x] 3. **Critical 3, What if? sliders.** `accent-color: var(--accent)`, 44px hit area,
   28px thumb (webkit and moz). Next to each money slider a number input kept in sync both
   ways (in `whatif.js`), the label formatted "₪4,000". Savings slider max = max(2× the plan,
   ₪5,000), step ₪100 kept for the number input but − / + buttons (44×44) step ₪500. Hide

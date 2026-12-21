@@ -1,4 +1,5 @@
 const THEME_KEY = 'fd-theme';
+document.documentElement.classList.add('js');
 
 // Dark is the default; "auto" follows the device.
 function applyTheme(choice) {
