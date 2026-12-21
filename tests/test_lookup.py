@@ -335,7 +335,7 @@ def test_accounts_row_shows_own_name_number_share_and_total_only(client, monkeyp
     r = client.post("/accounts", data={**form, "name": "איילון קרן כספית"}, follow_redirects=False)
     assert r.headers["location"] == "/accounts?g=emergency"
     page = client.get("/accounts?g=emergency").text
-    assert "איילון קרן כספית" in page and "5117700</bdi> · 100% of this bucket" in page and "₪12,100" in page
+    assert "איילון קרן כספית" in page and "5117700</bdi> · </span>100% of this bucket" in page and "₪12,100" in page
     assert "units ×" not in page and "Update balances" not in page and "Elsewhere" not in page
     assert f'href="/accounts/{a}/edit"' in page
 

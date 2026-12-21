@@ -98,7 +98,8 @@
     <a href="/retirement">{{ _('Reset to our plan') }}</a>
   </form>
   <p>{{ _('Projected total at retirement:') }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
-  <p>{{ _('Estimated monthly pension income') }} <span class="muted">{{ _('(annuity estimate, balance ÷ {factor})', factor=whatif.factor|round(0)|int) }}</span>: <strong id="whatif-income">{{ whatif.monthly_income|money }}</strong></p>
+  <p>{{ _('Estimated monthly pension income') }}: <strong id="whatif-income">{{ whatif.monthly_income|money }}</strong></p>
+  <div class="row-note">{{ _('(annuity estimate, balance ÷ {factor})', factor=whatif.factor|round(0)|int) }}</div>
   <p class="muted"><span id="whatif-difference">{{ whatif.difference|money(sign=True) }}</span> {{ _('vs. your current plan ({amount}).', amount=whatif.current_plan_total|money) }}</p>
 </section>
 <script src="/static/whatif.js"></script>

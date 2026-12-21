@@ -12,8 +12,8 @@
     <tr><td><bdi>{{ i.item.name }}</bdi> <span class="muted">{{ _('owed') if i.item.kind == 'liability' else '' }}{% if i.date %} · {{ i.date|date_label }}{% endif %}</span></td>
         <td class="num">{{ (-i.value if i.item.kind == 'liability' else i.value)|money }}</td></tr>
     {% endfor %}
-    <tr><th>{{ _('Net worth') }}</th><th class="num">{{ nw.net|money }}</th></tr>
-    <tr><td>{{ _('After tax, without pension') }} <span class="muted">{{ _('(estimate, not tax advice)') }}</span></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
+    <tr class="total-row"><th>{{ _('Net worth') }}</th><th class="num">{{ nw.net|money }}</th></tr>
+    <tr><td>{{ _('After tax, without pension') }}<div class="row-note">{{ _('(estimate, not tax advice)') }}</div></td><td class="num">{{ net_worth_after_tax|money }}</td></tr>
   </tbody></table>
 </section>
 

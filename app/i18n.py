@@ -206,9 +206,8 @@ HE = {
     "Nothing was saved.": "שום דבר לא נשמר.",
     "Emergency fund: the minimum months can't be above the maximum.": "קרן חירום: המינימום לא יכול להיות גבוה מהמקסימום.",
     # Calculator
-    "Dynamic investment calculator": "מחשבון השקעות",
-    "The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.":
-        "המחשבון מכניס כסף חדש לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות. בטווח הארוך ובטווח הקצר רק קונים, כך ששום דבר לא נמכר ואין אירוע מס. ב־IRA אפשר לאזן גם במכירה.",
+    "What to buy": "מה לקנות",
+    "New money goes to the funds furthest below target, in whole units.": "כסף חדש הולך לקרנות שהכי רחוקות מתחת ליעד, ביחידות שלמות.",
     "Try an amount": "לנסות סכום", "Portfolio": "תיק", "Amount to invest (₪, 0 to only rebalance)": "סכום להשקעה (₪, 0 רק לאיזון)",
     "Calculate": "חישוב",
     "You already recorded a plan for this amount in the last day. This is a new plan on top of it.":
@@ -473,7 +472,7 @@ HE = {
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
     "Hishtalmut / IRA": "השתלמות / IRA", "1W": "שבוע", "1M": "חודש", "1Y": "שנה",
     "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
-    "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.",
+    "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}", "New goal": "יעד חדש", "Per month": "בחודש",
     "Months left": "חודשים שנותרו", "From": "מקור",

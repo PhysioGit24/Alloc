@@ -48,7 +48,7 @@ goal statuses, the one retirement model, the goals what-if slider, the session a
   end-of-line labels "Strong ₪1.55M / Expected ₪1.17M / Cautious ₪886K" in place of the
   sentence legend. Light theme band: `fill: var(--accent); fill-opacity: .12` with 1px edges
   `stroke: var(--accent-2)` at .5. Test in `test_charts.py`: ticks count and labels present.
-- [ ] 9. **Polish 11–18.** No border on nested cards (24px gaps instead); Net worth total row
+- [x] 9. **Polish 11–18.** No border on nested cards (24px gaps instead); Net worth total row
   bold 16px with a top rule; overview chart hint "Hover the chart…" on hover devices;
   long muted parentheticals moved to `.row-note`; Accounts row meta drops the ticker below
   400px; `th { white-space: nowrap }`; Calculator title "What to buy" with a one-line intro

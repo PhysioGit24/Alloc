@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Calculator') }}{% endblock %}
 {% block content %}
-<h1>{{ _('Dynamic investment calculator') }}</h1>
-<p class="muted">{{ _('The calculator puts new money into the funds furthest below target, in whole units. Long-term and short-term are buy only, so nothing is sold and no tax is triggered; the IRA can also rebalance by selling.') }}</p>
+<h1>{{ _('What to buy') }}</h1>
+<p class="muted">{{ _('New money goes to the funds furthest below target, in whole units.') }}</p>
 
 <form method="get" action="/calculator" class="card stack">
   <h2>{{ _('Try an amount') }}</h2>
+  <label>{{ _('Amount to invest (₪, 0 to only rebalance)') }} <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ amount_text }}"></label>
   <label>{{ _('Portfolio') }}
     <select name="portfolio">{% for k, l in CALC_PORTFOLIOS.items() %}<option value="{{ k }}" {% if k == chosen %}selected{% endif %}>{{ l|tr }}</option>{% endfor %}</select></label>
-  <label>{{ _('Amount to invest (₪, 0 to only rebalance)') }} <input name="amount" inputmode="decimal" {{ MONEY_RULE }} value="{{ amount_text }}"></label>
   <button class="primary">{{ _('Calculate') }}</button>
 </form>
 
