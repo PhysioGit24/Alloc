@@ -117,7 +117,7 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
   can sell" (long-term), "Locked" (Hishtalmut until its unlock date via
   `projection.hishtalmut_liquidity`, IRA, pension), with the unlock year where known.
   Server-rendered SVG via `charts.py`. Test: the three totals add up to net worth.
-- [ ] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
+- [x] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
   existing `owner` column. No new totals, and no amounts next to names in push or audit
   (privacy promise). Test: an account with an owner shows the badge.
 - [ ] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the

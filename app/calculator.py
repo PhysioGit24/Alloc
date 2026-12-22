@@ -36,6 +36,7 @@ class Fund:
     kind: str = "account"       # "account" (a plain account) or "holding" (a fund inside a multi-fund account)
     symbol: str = ""            # ticker or fund number, for display only
     unpriced: bool = False      # has a ticker but no price was ever found, and holds nothing: maybe a typo
+    owner: str = ""             # accounts.owner: a user's name or "joint"
 
     @property
     def real_id(self) -> int:

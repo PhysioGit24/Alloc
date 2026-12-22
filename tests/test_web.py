@@ -419,3 +419,14 @@ def test_liquidity_bar_adds_up_to_net_worth(client):
     for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
                  f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
         assert text in bar, text
+
+
+def test_rows_show_who_owns_the_fund(client):
+    for name, owner in (("Hers", "Dana Levi"), ("Ours", "joint")):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, owner, institution) VALUES (?, 'long_term', ?, 'Bank')",
+                                (name, owner)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    for path in ("/accounts", "/accounts/goal/long_term", "/accounts/broker/Bank", "/funds", "/networth"):
+        page = client.get(path).text
+        assert 'title="Dana Levi">DL</span>' in page and 'title="Joint">Joint</span>' in page, path

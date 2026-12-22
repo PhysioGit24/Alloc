@@ -110,14 +110,14 @@ def _build_funds(conn, matches) -> list[calculator.Fund]:
                 out.append(calculator.Fund(
                     h["id"] + calculator.HOLDING_ID_OFFSET, f"{acc['name']} – {h['name']}", value,
                     h["target_pct"] or 0.0, price, kind="holding", symbol=h["symbol"],
-                    unpriced=_unpriced(h, value, price),
+                    unpriced=_unpriced(h, value, price), owner=acc["owner"],
                 ))
         else:
             value = values.get(acc["id"], (0, False))[0]
             price = market_price(conn, acc) or acc["unit_price"]
             out.append(calculator.Fund(
                 acc["id"], acc["name"], value, acc["target_pct"] or 0.0, price, symbol=acc["symbol"],
-                unpriced=_unpriced(acc, value, price)))
+                unpriced=_unpriced(acc, value, price), owner=acc["owner"]))
     return out
 
 
