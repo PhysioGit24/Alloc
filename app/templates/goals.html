@@ -4,7 +4,7 @@
 {% block content %}
 {% from "_ui.html" import meter, assumptions with context %}
 {% set STATUS = {'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'past_due': 'Date passed', 'unreachable': 'Not reachable', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'} %}
-<header class="topbar"><h1>{{ _('Goals') }}</h1><a class="ghost" href="#add-goal">+ {{ _('New goal') }}</a></header>
+<header class="topbar"><h1>{{ _('Goals') }}</h1></header>
 <div class="sec">
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if pending %}
@@ -21,6 +21,10 @@
   {% with goal=pending, confirm=true %}{% include "_goal_form.html" %}{% endwith %}
 </section>
 {% endif %}
+<details class="card" id="add-goal"{% if error or not plans %} open{% endif %}>
+  <summary><strong>+ {{ _('New goal') }}</strong></summary>
+  {% with goal=none %}{% include "_goal_form.html" %}{% endwith %}
+</details>
 {% if plans %}
 {% set late = plans|selectattr('status', 'in', ['past_due', 'unreachable'])|list|length %}
 <div class="stats">
@@ -91,9 +95,5 @@
   {% with goal=g %}{% include "_goal_form.html" %}{% endwith %}
 </details>
 {% endfor %}
-<section class="card" id="add-goal">
-  <h2>{{ _('Add a goal') }}</h2>
-  {% with goal=none %}{% include "_goal_form.html" %}{% endwith %}
-</section>
 </div>
 {% endblock %}

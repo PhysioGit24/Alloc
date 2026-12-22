@@ -27,7 +27,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const numbers = form.querySelectorAll('input[type=number]');
 
+  // The server draws the chart, so ask it again once the sliders settle.
+  const chart = document.getElementById('whatif-chart');
+  let timer, latest = 0;
+  function redraw() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const mine = ++latest;
+      const query = new URLSearchParams({ age: form.age.value, monthly: read(form.monthly),
+        pension_monthly: read(form.pension_monthly), rate: read(form.rate) });
+      const response = await fetch('/retirement?' + query);
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const fresh = page.getElementById('whatif-chart');  // missing if signed out meanwhile
+      if (!response.ok || !fresh || mine !== latest) return;
+      chart.replaceChildren(...fresh.childNodes);
+      chart.querySelectorAll('.chart-box').forEach(readChart);
+    }, 200);
+  }
+
   function recompute() {
+    redraw();
     const years = parseInt(form.age.value, 10);
     const monthlySavings = Math.round(read(form.monthly) * 100);
     const monthlyPension = Math.round(read(form.pension_monthly) * 100);
