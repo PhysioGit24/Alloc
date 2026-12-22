@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Your passkeys') }}{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+<h1>{{ _('Your passkeys') }}</h1>
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
+{% include "_recovery_notice.html" %}
+{% if made %}
+<section class="card stack">
+  <p>{{ _("A one-time link for {name}. Open it on the new device. It is shown only now.", name=made.name) }}</p>
+  <code class="link-text" dir="ltr">{{ made.url }}</code>
+  <button type="button" hidden data-copy="{{ made.url }}" data-done="{{ _('Copied') }}" data-failed="{{ _('Copy failed: select the link by hand') }}">{{ _('Copy link') }}</button>
+</section>
+<script src="/static/copy.js"></script>
+{% endif %}
+{% for p in passkeys %}
+<section class="card stack">
+  <form method="post" action="/passkeys/{{ p.id }}/label" class="stack">
+    <label>{{ _('Name') }} <input name="label" maxlength="60" value="{{ p.label or '' }}" placeholder="{{ _('Passkey') }}"></label>
+    <button>{{ _('Save') }}</button>
+  </form>
+  {% if p.id == current %}<p><strong>{{ _('Used for this sign-in') }}</strong></p>{% endif %}
+  <p class="muted">{{ _('Added {date}', date=p.created_at[:10]|date_label) }} ·
+    {% if p.last_used_at %}{{ _('Last used {date}', date=p.last_used_at[:10]|date_label) }}{% else %}{{ _('Not used to sign in yet') }}{% endif %}</p>
+  <form method="post" action="/passkeys/{{ p.id }}/remove"><button>{{ _('Remove') }}</button></form>
+</section>
+{% endfor %}
+<form method="post" action="/passkeys/add" class="card stack">
+  <p class="muted">{{ _('The link works once, for 15 minutes.') }}</p>
+  <button class="primary">{{ _('Add a passkey on another device') }}</button>
+</form>
+{% for o in others %}
+<form method="post" action="/passkeys/recover/{{ o.id }}" class="card stack">
+  <p class="muted">{{ _("If {name} can't sign in, make a link that works once, for 24 hours. They will see that you did.", name=o.name) }}</p>
+  <button>{{ _('Make a recovery link for {name}', name=o.name) }}</button>
+</form>
+{% endfor %}
+{% endblock %}

@@ -45,11 +45,21 @@ This assumes the server setup guide was followed.
 | Someone on the internet | No public port: the app is reachable only through Tailscale. Behind that, a passkey. | Someone who takes over your Tailscale account reaches the sign-in page, not the data. |
 | A device on the same network | The app listens on `127.0.0.1`, so the home network can't reach it. The Tailscale rule limits who can. | Tailscale's default rule allows everyone in your network. Remove it, or the example rule limits nothing. |
 | A stolen disk | The database is in the LUKS volume, and backups are encrypted. | The restic password file sits outside that volume, so a thief who also gets the backup can read it. With automatic TPM unlock, stealing the whole machine is enough. |
-| A lost laptop or phone | A passkey needs the device's own unlock. Sessions end within 12 hours. | The app has no screen for removing a passkey. Remove the device from Tailscale, and the passkey from your passkey provider. |
+| A lost laptop or phone | A passkey needs the device's own unlock. Sessions end within 12 hours. | Remove its passkey under Settings, Your passkeys: that signs the device out at once. Also remove the device from Tailscale. |
 
 **Out of scope:** someone with root or Docker access to the server, malware on a device you're signed in on, a compromised passkey provider, and one household member hiding things from the other (both see everything).
 
 > **This app follows the rules and targets you set. It is not investment, tax or pension advice.** The calculator, tax figures and projections are estimates based on what you type and on public data that can be late or wrong. Check anything that matters before you act on it.
+
+## Lost every device
+
+A signed-in member can make a recovery link for the other one (Settings, Your passkeys). If nobody can sign in, create a one-time link on the server, then open it on the new device:
+
+```bash
+docker compose exec app python -m app.cli invite <name>
+```
+
+Then remove the lost devices' passkeys under Settings, Your passkeys.
 
 ## What it does
 

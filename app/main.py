@@ -371,7 +371,7 @@ def create_app() -> FastAPI:
         as_of = pm.prices_as_of(conn)
 
         return render(
-            request, "overview.html", user,
+            request, "overview.html", user, notice=recovery_notice(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
@@ -1429,6 +1429,88 @@ def create_app() -> FastAPI:
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
         return render(request, "settings.html", user, values=values)
+
+    # ---- passkeys ------------------------------------------------------------
+
+    def recovery_notice(user) -> str:
+        """The day the other member made a recovery link for this person, until they dismiss it."""
+        return db.get_setting(conn, f"recovery_notice:{user['id']}") or ""
+
+    def own_passkey(user, passkey_id: int):
+        row = conn.execute("SELECT * FROM credentials WHERE id = ? AND user_id = ?", (passkey_id, user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404, "There is nothing at this address.")
+        return row
+
+    @app.get("/passkeys", response_class=HTMLResponse)
+    def passkeys_page(request: Request, user=Depends(current_user)):
+        return render(
+            request, "passkeys.html", user,
+            passkeys=conn.execute("SELECT * FROM credentials WHERE user_id = ? ORDER BY id", (user["id"],)).fetchall(),
+            current=auth.current_passkey(request),
+            others=conn.execute("SELECT * FROM users WHERE id != ? ORDER BY id", (user["id"],)).fetchall(),
+            notice=recovery_notice(user),
+            made=request.session.pop("invite_link", None),  # shown once, never in a URL
+            error=request.query_params.get("error"),
+        )
+
+    @app.post("/passkeys/{passkey_id}/label")
+    def passkey_rename(passkey_id: int, user=Depends(current_user), label: str = Form("")):
+        own_passkey(user, passkey_id)
+        with transaction(conn):
+            conn.execute("UPDATE credentials SET label = ? WHERE id = ?", (label.strip()[:60], passkey_id))
+            audit(conn, user["name"], "passkey_renamed")
+        return RedirectResponse("/passkeys", status_code=303)
+
+    @app.post("/passkeys/{passkey_id}/remove")
+    def passkey_remove(request: Request, passkey_id: int, user=Depends(current_user)):
+        own_passkey(user, passkey_id)
+        if conn.execute("SELECT COUNT(*) c FROM credentials WHERE user_id = ?", (user["id"],)).fetchone()["c"] < 2:
+            return RedirectResponse(f"/passkeys?{_err(ValueError('Add another first.'))}", status_code=303)
+        current = auth.current_passkey(request)
+        with transaction(conn):
+            # A sign-in from before passkeys were recorded may be the lost device's, so it ends too.
+            conn.execute("DELETE FROM login_sessions WHERE user_id = ? AND (credential_id = ? OR credential_id IS NULL)",
+                         (user["id"], passkey_id))
+            # Nor may a link the lost device made for itself outlive it.
+            conn.execute("UPDATE invites SET used = 1 WHERE user_name = ?", (user["name"],))
+            conn.execute("DELETE FROM credentials WHERE id = ?", (passkey_id,))
+            audit(conn, user["name"], "passkey_removed")
+        if current in (passkey_id, None):
+            request.session.clear()
+            return RedirectResponse("/login", status_code=303)
+        return RedirectResponse("/passkeys", status_code=303)
+
+    def show_link(request: Request, name: str, hours: float):
+        code = auth.create_invite(conn, name, hours)
+        request.session["invite_link"] = {"name": name, "url": f"{auth.origin()}/register?code={code}"}
+
+    # shortcut: link only, add a QR when a dependency-free encoder is worth it
+    @app.post("/passkeys/add")
+    def passkey_add_link(request: Request, user=Depends(current_user)):
+        show_link(request, user["name"], 0.25)
+        with transaction(conn):
+            audit(conn, user["name"], "device_link_created")
+        return RedirectResponse("/passkeys", status_code=303)
+
+    @app.post("/passkeys/recover/{member_id}")
+    def passkey_recovery_link(request: Request, member_id: int, user=Depends(current_user)):
+        member = conn.execute("SELECT * FROM users WHERE id = ? AND id != ?", (member_id, user["id"])).fetchone()
+        if not member:
+            raise HTTPException(404, "There is nothing at this address.")
+        show_link(request, member["name"], 24)
+        with transaction(conn):
+            db.set_setting(conn, f"recovery_notice:{member_id}", db.now()[:10])
+            audit(conn, user["name"], "recovery_link_created")
+        alerts.ping("A recovery link was created")
+        return RedirectResponse("/passkeys", status_code=303)
+
+    @app.post("/passkeys/notice/dismiss")
+    def recovery_notice_dismiss(user=Depends(current_user)):
+        with transaction(conn):
+            db.set_setting(conn, f"recovery_notice:{user['id']}", "")
+            audit(conn, user["name"], "recovery_notice_dismissed")
+        return RedirectResponse("/passkeys", status_code=303)
 
     @app.post("/settings/language")
     def language_save(user=Depends(current_user), language: str = Form(...)):

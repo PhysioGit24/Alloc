@@ -4,6 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- Passkeys can be listed, renamed and removed (removing one signs that device out), added on another device with a one-time link, and recovered by the other member of the household
 - A "not investment, tax or pension advice" disclaimer: ticked once in setup, and shown on the split, buy, add-fund and Settings screens
 
 ### Import from a broker file

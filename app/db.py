@@ -311,6 +311,9 @@ MIGRATIONS = [
     ("transfers", "applied", "TEXT"),                          # JSON of what ticking it changed, to undo exactly
     ("transfers", "holding_id", "INTEGER REFERENCES holdings(id)"),  # the fund, when it sits inside a multi-fund account
     ("users", "language", "TEXT NOT NULL DEFAULT 'en'"),     # en | he, each person's own (app/i18n.py)
+    ("credentials", "label", "TEXT DEFAULT ''"),              # "Chrome on Android", editable by its owner
+    ("credentials", "last_used_at", "TEXT"),
+    ("login_sessions", "credential_id", "INTEGER"),           # credentials.id that started the sign-in
 ]
 
 
