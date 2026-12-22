@@ -1,5 +1,6 @@
 """First-time setup: a draft until it's finished, then goals, settings, accounts and funds."""
 import json
+import re
 from datetime import date
 
 import pytest
@@ -224,3 +225,12 @@ def test_setup_does_not_advance_without_the_tick(fresh):
     assert setting(fresh, "setup_done") is None
     post(fresh, "goals")
     assert 'name="understood"' not in fresh.get("/setup?step=goals").text
+
+
+def test_a_refused_split_stays_in_its_boxes(fresh):
+    where = post(fresh, "split", stocks="70", bonds="20", cash="5")
+    page = fresh.get(where).text
+    assert "adds up to 95%" in page
+    for key, value in (("stocks", 70), ("bonds", 20), ("cash", 5)):
+        assert re.search(rf'name="{key}"[^>]*value="{value}"', page)
+    assert '"split"' not in (setting(fresh, "setup_draft") or "")

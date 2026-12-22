@@ -14,6 +14,10 @@
 </div>
 {% endif %}
 
+{% if setup_open %}
+<p class="year-card"><a href="/setup">{{ _('Continue setup') }} ›</a></p>
+{% endif %}
+
 {% if year_card %}
 <p class="year-card"><a href="/year/{{ year_card }}">{{ _('Your {year} in review is ready.', year=year_card) }} ›</a></p>
 {% endif %}

@@ -80,12 +80,12 @@
       <span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span>
       <label for="part_{{ key }}">{{ label|tr }}</label>
       <button type="button" class="step-btn" data-by="-5" data-for="part_{{ key }}" aria-label="{{ _('Less {what}', what=label|tr|lower) }}" hidden>−</button>
-      <input id="part_{{ key }}" name="{{ key }}" inputmode="numeric" maxlength="3" data-part data-fall="{{ BAD_YEAR[key] }}" placeholder="0" value="{{ split[key] if split else '' }}">
+      <input id="part_{{ key }}" name="{{ key }}" inputmode="numeric" maxlength="3" data-part data-fall="{{ BAD_YEAR[key] }}" placeholder="0" value="{{ request.query_params.get(key, split[key] if split else '') }}">
       <span aria-hidden="true">%</span>
       <button type="button" class="step-btn" data-by="5" data-for="part_{{ key }}" aria-label="{{ _('More {what}', what=label|tr|lower) }}" hidden>+</button>
     </div>
     {% endfor %}
-    <p class="split-total" data-split-total role="status">{% if split %}{{ _('Adds up to 100%') }}{% endif %}</p>
+    <p class="split-total" data-split-total role="status">{% if split and not error %}{{ _('Adds up to 100%') }}{% endif %}</p>
   </section>
   <section class="card" data-bad-year {% if bad_year is none %}hidden{% endif %}>
     {% set pct %}<span data-bad-year-pct>{{ bad_year if bad_year is not none else 0 }}</span>{% endset %}<p><strong>{{ _('In an example bad year, about {pct}% down', pct=pct) }}</strong></p>

@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import logic
+from . import logic, setup
 from .db import audit, get_setting, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
@@ -444,6 +444,8 @@ def add_routes(app, conn, current_user, render) -> None:
         done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
                            cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
+        if setup.is_open(conn):  # imported from inside first-time setup: carry on there
+            return RedirectResponse("/setup?step=funds", status_code=303)
         return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
 
     @app.post("/accounts/import/cancel")

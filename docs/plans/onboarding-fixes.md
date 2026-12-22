@@ -20,11 +20,11 @@ entry in `app/i18n.py`. Never word anything as advice. Tests go next to the feat
 
 ## Steps
 
-- [ ] 1. **Import inside setup.** When `setup.is_open(conn)` is true (draft open, not done), a confirmed
+- [x] 1. **Import inside setup.** When `setup.is_open(conn)` is true (draft open, not done), a confirmed
   broker import redirects to `/setup?step=funds` instead of Accounts. Overview shows a
   "Continue setup ›" banner linking to `/setup` while a draft exists and setup isn't done.
   Test: import with an open draft lands on setup step funds; Overview shows the banner, and not after finish.
-- [ ] 2. **Keep the typed split.** When `read_split` raises, the three typed numbers come back in the
+- [x] 2. **Keep the typed split.** When `read_split` raises, the three typed numbers come back in the
   boxes with the error (store them in the draft or the redirect, whichever is smaller).
   Test: post 70/20/5, the page shows the error and the values 70, 20, 5.
 - [ ] 3. **Day-one wording.** "New household" = no approved session yet, or no price run yet (pick the one

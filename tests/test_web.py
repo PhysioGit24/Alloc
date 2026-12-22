@@ -454,3 +454,15 @@ def test_overview_points_to_net_worth_for_assets_and_debts(client):
     assert "Savings only." not in client.get("/").text
     client.post("/networth", data={"name": "Mortgage", "kind": "liability", "value": "100"})
     assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of
+
+
+def test_import_inside_setup_returns_to_setup(client):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    client.post("/setup/goals", data={"understood": "1"}, follow_redirects=False)
+    _import_upload(client)
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on"}, follow_redirects=False)
+    assert r.headers["location"] == "/setup?step=funds"
+    assert 'href="/setup">Continue setup' in client.get("/").text
+    client.post("/setup/finish", follow_redirects=False)
+    assert 'href="/setup">Continue setup' not in client.get("/").text

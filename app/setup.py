@@ -236,8 +236,8 @@ def summary(draft: dict) -> list[tuple[str, str, str]]:
 
 
 def add_routes(app, conn, current_user, render, new_account) -> None:
-    def go(step: str, error: str = "") -> RedirectResponse:
-        query = urlencode({"step": step, **({"error": error} if error else {})})
+    def go(step: str, error: str = "", typed: dict | None = None) -> RedirectResponse:
+        query = urlencode({"step": step, **({"error": error} if error else {}), **(typed or {})})
         return RedirectResponse(f"/setup?{query}", status_code=303)
 
     def draft_or_none() -> dict | None:
@@ -341,6 +341,7 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
                     raise ValueError(UNDERSTOOD)
                 answers["understood"] = True
         except ValueError as exc:
-            return go(step, str(exc))
+            # A refused split goes back into its boxes; it's never saved in the draft.
+            return go(step, str(exc), {k: str(form.get(k, ""))[:10] for k in PARTS} if step == "split" else None)
         _save(conn, {**draft, **answers})
         return go("review" if form.get("then") == "review" else ORDER[ORDER.index(step) + 1])

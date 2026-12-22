@@ -384,7 +384,7 @@ def create_app() -> FastAPI:
             ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
-            year_card=year_module.offered_year(date.today()),
+            year_card=year_module.offered_year(date.today()), setup_open=setup.is_open(conn),
         )
 
     @app.get("/more", response_class=HTMLResponse)
