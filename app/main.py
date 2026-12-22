@@ -289,7 +289,8 @@ def create_app() -> FastAPI:
 
     @app.get("/register", response_class=HTMLResponse)
     def register_page(request: Request, code: str = ""):
-        return templates.TemplateResponse(request, "register.html", {"user": None, "code": code})
+        return templates.TemplateResponse(request, "register.html", {
+            "user": None, "code": code, "valid": auth._valid_invite(conn, code) is not None})
 
     # ---- overview ------------------------------------------------------------
 
@@ -366,6 +367,20 @@ def create_app() -> FastAPI:
             changes = [{"label": None, "since": since, "amount": ours - value}] if ours != value else []
         else:
             changes = history.changes(timeline, ours, date.today())[-1:]
+        year_card = year_module.offered_year(date.today())
+        if year_card and not year_module.has_data(conn, year_card):
+            year_card = None
+        # Whoever didn't finish (or skip) setup is told once who did.
+        set_up_by = conn.execute("SELECT user FROM audit_log WHERE action IN ('setup_finished', 'setup_skipped') "
+                                 "ORDER BY id DESC LIMIT 1").fetchone()
+        welcome = None
+        if (set_up_by and set_up_by["user"] != user["name"] and not db.get_setting(conn, f"welcomed:{user['id']}")
+                # Someone who has done more than sign in already knows the app.
+                and not conn.execute("SELECT 1 FROM audit_log WHERE user = ? AND action NOT IN "
+                                     "('passkey_registered', 'login', 'logout')", (user["name"],)).fetchone()):
+            welcome = set_up_by["user"]
+            with transaction(conn):
+                db.set_setting(conn, f"welcomed:{user['id']}", date.today().isoformat())
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
         as_of = pm.prices_as_of(conn)
 
@@ -384,7 +399,7 @@ def create_app() -> FastAPI:
             ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
-            year_card=year_module.offered_year(date.today()),
+            year_card=year_card, setup_open=setup.is_open(conn), welcome=welcome,
         )
 
     @app.get("/more", response_class=HTMLResponse)
@@ -471,12 +486,13 @@ def create_app() -> FastAPI:
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
             approvers=approvers, plan=logic.plan_fingerprint(conn, session),
-            transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
+            transfers=[{**dict(t), **logic.transfer_fund(conn, t), "description": logic.isolate_transfer(t["description"])}
                        for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
                                       "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY name").fetchall(),
             error=request.query_params.get("error"), funds_to_update=funds_to_update,
             split_buckets=SESSION_ALLOC_BUCKETS,
+            new_household=not conn.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone(),
         )
 
     @app.post("/session/{month}/balances")
@@ -497,6 +513,8 @@ def create_app() -> FastAPI:
     async def session_plan(request: Request, month: str, user=Depends(current_user)):
         session = logic.get_or_create_session(conn, _month(month))
         form = await request.form()
+        if form.get("choice") == "suggested":
+            return session_apply_suggestion(month, user)
         try:
             try:
                 typed = str(form.get("savings_amount") or "")

@@ -1,3 +1,4 @@
+import json
 import re
 import pytest
 import sqlite3
@@ -454,3 +455,126 @@ def test_overview_points_to_net_worth_for_assets_and_debts(client):
     assert "Savings only." not in client.get("/").text
     client.post("/networth", data={"name": "Mortgage", "kind": "liability", "value": "100"})
     assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of
+
+
+def test_import_inside_setup_returns_to_setup(client, monkeypatch):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    client.post("/setup/goals", data={"understood": "1"}, follow_redirects=False)
+    _import_upload(client)
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on"}, follow_redirects=False)
+    assert r.headers["location"] == "/setup?step=funds"
+    assert 'href="/setup">Continue setup' in client.get("/").text
+    for step in ("funds", "review"):
+        page = client.get(f"/setup?step={step}").text
+        assert "Already added from your broker file" in page and "Fund A" in page
+    client.post("/setup/accounts", data={"has_broker": "1"})
+    assert "Investment account (already added from your broker file)" in plain(client.get("/setup?step=review").text)
+    monkeypatch.setattr("app.lookup.lookup", lambda conn, q, bucket="": {"found": False})
+    r = client.post("/setup/funds", data={"symbol": "1159094", "kind": "stocks", "units": "5"})
+    assert "1159094 was already added from your broker file." in plain(r.text)
+    # One typed before the file was imported is dropped rather than saved twice.
+    typed = {"symbol": "1159094", "kind": "stocks", "place": "long_term", "units": 5.0, "source": "maya", "name": "Typed",
+             "found": True, "currency": "ILS", "market": "", "exposure_currency": ""}
+    draft = json.loads(client.db.execute("SELECT value FROM settings WHERE key = 'setup_draft'").fetchone()[0])
+    client.db.execute("UPDATE settings SET value = ? WHERE key = 'setup_draft'", (json.dumps({**draft, "funds": [typed]}),))
+    client.db.commit()
+    client.post("/setup/finish", follow_redirects=False)
+    assert 'href="/setup">Continue setup' not in client.get("/").text
+    assert client.db.execute("SELECT COUNT(*) FROM accounts WHERE symbol = '1159094'").fetchone()[0] == 1
+
+
+def test_split_step_continue_and_first_session_buy_step(client):
+    month = f"{date.today():%Y-%m}"
+    client.post("/accounts", data={"name": "Fund X", "bucket": "long_term", "target_pct": "50"})
+    client.post(f"/session/{month}/plan", data={"savings_amount": "1000"})
+    page = client.get(f"/session/{month}?step=split").text
+    assert 'value="long_term"' in page and ">Continue</button>" in page
+    r = client.post(f"/session/{month}/plan", data={"savings_amount": "1000", "choice": "long_term",
+                    "alloc_short_term": "0", "next": "buy"}, follow_redirects=False)
+    assert r.headers["location"] == f"/session/{month}?step=buy"
+    buy = client.get(r.headers["location"]).text
+    assert 'href="/accounts/goal/long_term">Edit targets' in buy
+    assert "within its band" not in buy and "outside the" not in buy
+    client.db.execute("INSERT INTO sessions (month, status, approved_at, created_at) VALUES ('2020-01', 'approved', '2020-01-02', '2020-01-02')")
+    client.db.commit()
+    buy = client.get(f"/session/{month}?step=buy").text
+    assert "within its band" in buy or "outside the" in buy
+
+
+def test_negative_free_cash_is_unticked_and_saves(client):
+    from test_brokers import TX_HEAD, make_xlsx
+    buy = ["A", "1159094", "ק/רצף", "12/10/2025", "12/10/2025", "3", "1", "1", "0", "0", "0", "300", "300", "0"]
+    _import_upload(client, {"transactions": ("t.xlsx", make_xlsx([TX_HEAD, buy]))})
+    page = plain(client.get("/accounts/import/preview").text)
+    assert 'name="cash_take" >' in page and 'name="cash_amount" value="0"' in page
+    assert "so the cash can't be worked out" in page.replace("&#39;", "'")
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on", "cash_amount": "0"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/accounts?imported=1")
+
+
+def test_setup_funds_searches_by_name_and_refuses_free_text(client, monkeypatch):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    page = client.get("/setup?step=funds").text
+    assert 'data-lookup="setup"' in page and 'aria-controls="fund-matches-stocks"' in page
+    monkeypatch.setattr("app.lookup.lookup", lambda conn, q, bucket="": {"found": False})
+    r = client.post("/setup/funds", data={"symbol": "S&P 500", "kind": "stocks", "units": "5"})
+    assert "Pick a fund from the suggestions" in r.text and "add it once more" not in r.text
+
+
+def test_year_card_needs_data_in_that_year(client, monkeypatch):
+    monkeypatch.setattr("app.year.offered_year", lambda today: 2020)
+    client.post("/accounts", data={"name": "A", "bucket": "long_term", "balance": "100"})
+    assert "in review is ready" not in client.get("/").text
+    client.db.execute("INSERT INTO sessions (month, status, created_at) VALUES ('2020-01', 'draft', 'x')")
+    client.db.commit()
+    assert "in review is ready" in client.get("/").text
+
+
+def test_no_session_alert_for_a_month_before_the_household(conn):
+    from app import alerts
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', '2026-10-02')")
+    assert "session:2026-09" not in alerts.evaluate(conn, date(2026, 10, 9))
+    assert "session:2026-10" in alerts.evaluate(conn, date(2026, 11, 9))
+
+
+def test_dead_invite_says_so_on_load(client):
+    from app import auth
+    page = plain(client.get("/register?code=nope").text)
+    assert "Ask the person who invited you for a new link." in page and 'id="register"' not in page
+    code = auth.create_invite(client.db, "Alex")
+    assert 'id="register"' in client.get(f"/register?code={code}").text
+
+
+def test_partner_is_welcomed_once(client):
+    client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('x', 'Alex', 'setup_finished')")
+    client.db.commit()
+    assert "set up this app" not in client.get("/").text
+    client.switch("Partner")
+    assert "<bdi>Alex</bdi> set up this app" in client.get("/").text
+    assert "set up this app" not in client.get("/").text
+
+
+def test_hebrew_names_are_isolated_and_setup_says_to_tick(client):
+    client.post("/accounts", data={"name": "קרן כספית", "bucket": "long_term"})
+    assert "\u2068קרן כספית\u2069" in client.get("/").text
+    assert "<bdi>קרן כספית</bdi>" in client.get(f"/session/{date.today():%Y-%m}?step=balances").text
+    client.db.execute("DELETE FROM accounts")
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    assert "Tick “I understand” to continue." in client.get("/setup?step=goals").text
+
+
+def test_no_welcome_for_someone_already_using_the_app(client):
+    client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('x', 'Alex', 'setup_finished'), "
+                      "('x', 'Partner', 'login'), ('x', 'Partner', 'plan_saved')")
+    client.db.commit()
+    client.switch("Partner")
+    assert "set up this app" not in client.get("/").text
+
+
+def test_hebrew_fund_in_a_transfer_is_isolated():
+    from app import logic
+    assert logic.isolate_transfer("Buy 5 units of קרן 1") == "Buy 5 units of \u2068קרן 1\u2069"
+    assert logic.isolate_transfer("Invest in Long-term savings") == "Invest in Long-term savings"

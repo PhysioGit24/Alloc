@@ -73,6 +73,7 @@
     }
 
     function showUnitsValue() {
+      if (!unitsValue) return; // first-time setup has no "≈ today" line
       const n = parseFloat(form.elements.shares.value.replace(/,/g, ''));
       const on = unitPrice && n > 0 && !units.hidden;
       unitsValue.textContent = on ? t('{n} units ≈ {amount} today', { n: n, amount: money(n * unitPrice / 100, 'ILS') }) : '';
@@ -120,7 +121,8 @@
         const resp = await fetch('/funds/lookup?' + params, { credentials: 'same-origin', signal: pending.signal });
         const data = await resp.json();
         if (!data.found) {
-          show(t("Couldn't find {q}. Check the number, or type a name and add it anyway.", { q: q }), 'warn');
+          show(t(form.dataset.lookup === 'setup' ? "Couldn't find {q}. Check the number or ticker."
+            : "Couldn't find {q}. Check the number, or type a name and add it anyway.", { q: q }), 'warn');
           unitPrice = null;
           showName(true);
           mode(true);
@@ -233,7 +235,7 @@
     symbol.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); }
     });
-    form.elements.shares.addEventListener('input', showUnitsValue);
+    if (unitsValue) form.elements.shares.addEventListener('input', showUnitsValue);
 
     // Fields that only matter for some buckets (target %, the Hishtalmut opening date).
     function toggle() {

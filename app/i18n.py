@@ -36,6 +36,10 @@ HE = {
     # Disclaimer
     "This app follows the rules and targets you set. It is not investment, tax or pension advice.":
         "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה.",
+    "This invite code is invalid or has expired.": "קוד ההזמנה לא תקין או שפג תוקפו.",
+    "Ask the person who invited you for a new link.": "בקשו קישור חדש ממי שהזמין אתכם.",
+    "this month's session": "הפגישה של החודש",
+    "{name} set up this app. A good first step is {session}.": "{name} הגדירו את האפליקציה. צעד ראשון טוב הוא {session}.",
     "I understand": "הבנתי", "Tick “I understand” to continue.": "כדי להמשיך, סמנו ״הבנתי״.",
     # Language setting
     "Language": "שפה", "Each of you picks your own.": "השפה נשמרת בנפרד לכל חשבון.", "Save language": "שמירת השפה",
@@ -96,7 +100,7 @@ HE = {
     "{amount} on {date}": "{amount} ב־{date}", "no balance yet": "אין עדיין יתרה", "Save and continue": "שמירה והמשך",
     "Skip": "דילוג", "How much can you put aside this month?": "כמה תוכלו לשים בצד החודש?", "Back": "חזרה",
     "Continue": "המשך", "Where should {amount} go?": "לאן ילכו {amount}?",
-    "Suggested by your priority rules": "הצעה לפי כללי העדיפות שלכם", "Use this split": "לבחור בחלוקה הזו",
+    "Suggested for your goals": "הצעה לפי היעדים שלכם",
     "All to long-term savings": "הכול לחיסכון לטווח ארוך", "Default": "ברירת מחדל", "default": "ברירת מחדל",
     "Keeps everything in the buy-only portfolio.": "הכול נשאר בתיק של קנייה בלבד.",
     "Set your own split": "חלוקה משלכם",
@@ -419,6 +423,7 @@ HE = {
         "חמישה שלבים קצרים: היעדים, היחס שלכם לעליות וירידות, החלוקה, החשבונות והקרנות.",
     "You can skip any step and change every answer later. Setup never moves any money.":
         "אפשר לדלג על כל שלב ולשנות כל תשובה אחר כך. ההגדרה אף פעם לא מזיזה כסף.",
+    "Already added from your broker file": "כבר נוספו מקובץ בית ההשקעות",
     "Continue setup": "להמשיך בהגדרה", "Start": "להתחיל", "Skip setup, I'll add things myself": "לדלג על ההגדרה ולהוסיף לבד",
     "What are you saving for?": "בשביל מה אתם חוסכים?",
     "Most people save for several things at once, so pick as many as you like. Amounts and years are optional.":
@@ -451,8 +456,6 @@ HE = {
     "Study fund, usually through work": "בדרך כלל דרך העבודה", "Your pension fund": "קרן הפנסיה שלכם",
     "Balance today (₪)": "היתרה היום (₪)", "Later": "אחר כך", "Counts toward": "נספר לטובת",
     "Add the funds you already hold": "הוסיפו את הקרנות שכבר יש לכם",
-    "Type each fund's TASE number or ticker and how many units you have. You can also do this later.":
-        "הקלידו את מספר הקרן בבורסה או את הטיקר, וכמה יחידות יש לכם. אפשר גם אחר כך.",
     "Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.":
         "היעד של כל קרן מתחיל מהחלק של הסוג שלה בחלוקה, שמתחלק שווה בין הקרנות מאותו סוג. אפשר לשנות יעדים אחר כך בעריכת הקרנות.",
     "{n}% of your split": "{n}% מהחלוקה שלכם", "{n} units": "{n} יחידות", "target {n}%": "יעד {n}%",
@@ -465,6 +468,10 @@ HE = {
     "Use whole percentages, such as 60.": "השתמשו באחוזים שלמים, כמו 60.",
     "It needs to be 100%, or leave it empty to skip.": "צריך להגיע ל־100%, או להשאיר ריק ולדלג.",
     "Choose what kind of fund it is and where it's held.": "בחרו את סוג הקרן ואיפה היא מוחזקת.",
+    "Pick a fund from the suggestions, or type its number or ticker.": "בחרו קרן מההצעות, או הקלידו מספר או טיקר.",
+    "The file starts after the account opened, so the cash can't be worked out.": "הקובץ מתחיל אחרי פתיחת החשבון, ולכן אי אפשר לחשב את המזומן.",
+    "Find each fund by name, TASE number or ticker, and type how many units you have. You can also do this later.":
+        "מוצאים כל קרן לפי שם, מספר בבורסה או טיקר, ומקלידים כמה יחידות יש. אפשר גם לעשות את זה אחר כך.",
     "Type the fund's number or ticker.": "הקלידו את המספר או הטיקר של הקרן.",
     "That's the most setup can take. Add the rest from Accounts.": "זה המקסימום להגדרה הראשונית. את השאר אפשר להוסיף בעמוד החשבונות.",
     "If it's right, add it once more and we'll keep it.": "אם הוא נכון, הוסיפו אותו שוב והוא יישמר.",
@@ -534,6 +541,8 @@ HE = {
     "This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.":
         "הפקודות נשמרות ביומן ההחלטות, ואחרי האישור, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
     # Importing a broker file
+    "Funds from your broker file start without a target. Set them on Edit funds after setup.":
+        "לקרנות מקובץ בית ההשקעות אין עדיין יעד. קובעים אותו בעריכת קרנות אחרי ההגדרה.",
     "Import from broker file": "ייבוא מקובץ של הברוקר",
     "Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.":
         "הורידו מאתר הברוקר את התנועות (תנועות היסטוריות), ואם אפשר גם את היתרות (יתרות מקוונות). תראו הכול לפני ששומרים משהו. הקבצים נקראים ונזרקים, ומספר החשבון והשם שלכם לא נקראים בכלל.",
@@ -606,6 +615,7 @@ JS = {
     "{r}% last month": "{r}% בחודש שעבר",
     "Couldn't look it up right now. Type a name and add it anyway.": "אי אפשר לחפש כרגע. אפשר להקליד שם ולהוסיף בכל זאת.",
     "{n} units ≈ {amount} today": "{n} יחידות ≈ {amount} היום",
+    "Couldn't find {q}. Check the number or ticker.": "לא מצאנו את {q}. כדאי לבדוק את המספר או הטיקר.",
     "Couldn't find {q}. It will be added under this number.": "לא מצאנו את {q}. היא תתווסף תחת המספר הזה.",
     " · {price} a unit": " · {price} ליחידה",
     " · no daily price, so leave units empty": " · אין מחיר יומי, אז השאירו את היחידות ריקות",
@@ -634,6 +644,7 @@ PATTERNS = [
     ("since {date}", "מאז {date}"),
     ("{source} hasn't updated since {since}, so estimates use the last good data.",
      "{source} לא התעדכן מאז {since}, אז ההערכות מבוססות על הנתונים התקינים האחרונים."),
+    ("Prices arrive overnight for {name}.", "המחירים של {name} יגיעו במהלך הלילה."),
     ("No price found for {name}.", "לא נמצא מחיר עבור {name}."),
     ("Check its number or ticker.", "כדאי לבדוק את המספר או הטיקר."),
     ("{name}'s latest price is from {date}, so its value may be out of date.",
@@ -686,6 +697,8 @@ PATTERNS = [
     ("{label}: the year should be {year} or later.", "{label}: השנה צריכה להיות {year} או מאוחר יותר."),
     ("{goal} ({amount} by {year})", "{goal} ({amount} עד {year})"), ("{goal} (by {year})", "{goal} (עד {year})"),
     ("{goal} ({amount})", "{goal} ({amount})"),
+    ("{account} (already added from your broker file)", "{account} (כבר נוספו מקובץ בית ההשקעות)"),
+    ("{symbol} was already added from your broker file.", "{symbol} כבר נוספה מקובץ בית ההשקעות."),
     ("{account} (nothing to save until you add its funds)", "{account} (אין מה לשמור עד שמוסיפים קרנות)"),
     ("Yes, expenses of {amount} a month", "כן, הוצאות של {amount} בחודש"), ("Up to {n}%", "עד {n}%"), ("{n} added", "נוספו {n}"),
     ("{part} {n}%", "{part} {n}%"),

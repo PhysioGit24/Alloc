@@ -176,6 +176,8 @@ def test_a_ticker_without_any_price_gets_no_money_and_an_alert(client):
     acc = fund(client.db, name="TYPO", symbol="999", price=None, target=50)
     page = client.get("/calculator?amount=1000").text
     assert "no price was ever found for TYPO" in page and "</span> TYPO</td>" not in page
+    assert "Prices arrive overnight for TYPO" in alerts.evaluate(client.db)[f"price:{acc}"][1]
+    client.db.execute("INSERT INTO source_status (source, last_ok) VALUES ('maya 999', ?)", (date.today().isoformat(),))
     assert "No price found for TYPO" in alerts.evaluate(client.db)[f"price:{acc}"][1]
 
 

@@ -81,7 +81,7 @@ def test_apply_suggestion_route(client):
     client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "25000"})
     client.post("/session/2026-10/plan", data={"savings_amount": "8000"})
     page = client.get("/session/2026-10").text
-    assert "Suggested by your priority rules" in page and "Use this split" in page
+    assert "Suggested for your goals" in page
     client.post("/session/2026-10/apply-suggestion")
     rows = dict(client.db.execute("SELECT bucket, amount FROM allocations").fetchall())
     assert rows == {"emergency": 5000_00, "long_term": 3000_00}

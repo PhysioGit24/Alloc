@@ -14,6 +14,15 @@
 </div>
 {% endif %}
 
+{% if welcome %}
+{% set who %}<bdi>{{ welcome }}</bdi>{% endset %}{% set session_link %}<a href="/session">{{ _("this month's session") }}</a>{% endset %}
+<p class="year-card">{{ _('{name} set up this app. A good first step is {session}.', name=who, session=session_link) }}</p>
+{% endif %}
+
+{% if setup_open %}
+<p class="year-card"><a href="/setup">{{ _('Continue setup') }} ›</a></p>
+{% endif %}
+
 {% if year_card %}
 <p class="year-card"><a href="/year/{{ year_card }}">{{ _('Your {year} in review is ready.', year=year_card) }} ›</a></p>
 {% endif %}

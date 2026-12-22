@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### First-time setup and day one
+
+- First-time setup: a broker import from inside it returns to setup and lists the imported funds without adding them twice, funds can be searched by name, a refused split stays in its boxes, and a skipped setup can be reopened while nothing is entered
+- Day one reads better: prices "arrive overnight" for a new fund, no band lines before the first approved month, no alerts or year review for time before the app was used, and the split step has a Continue button
+- The other person gets a one-time welcome, a dead invite link says what to do, and a negative free cash from a broker file is left unticked with the reason
+
 ### Monthly session
 
 - One approval now locks a month; it no longer takes both of you

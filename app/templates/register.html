@@ -2,12 +2,19 @@
 {% block title %}{{ _('Create passkey') }} · {{ APP_NAME }}{% endblock %}
 {% block content %}
 <section class="card narrow">
+  {% if not valid %}
+  <p class="error" role="alert">{{ _('This invite code is invalid or has expired.') }}</p>
+  <p>{{ _('Ask the person who invited you for a new link.') }}</p>
+  {% else %}
   <h1>{{ _('Create your passkey') }}</h1>
   <p>{{ _('This links your device to the app. You will use Face ID, a fingerprint or your device PIN to sign in.') }}</p>
   <input type="hidden" id="code" value="{{ code }}">
   <button type="button" id="register" class="primary">{{ _('Create passkey') }}</button>
   <p id="msg" class="error" role="alert"></p>
+  {% endif %}
 </section>
+{% if valid %}
 <script src="/static/webauthn.js"></script>
 <script src="/static/register.js"></script>
+{% endif %}
 {% endblock %}

@@ -41,7 +41,11 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             continue
         day = conn.execute("SELECT MAX(date) d FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'",
                            (acc["price_source"], acc["symbol"])).fetchone()["d"]
-        if not day:
+        tried = conn.execute("SELECT 1 FROM source_status WHERE source = ?",
+                             (f"{acc['price_source']} {acc['symbol']}",)).fetchone()
+        if not day and not tried:  # added since the last price run
+            found[f"price:{acc['id']}"] = ("stale", f"Prices arrive overnight for {acc['name']}.")
+        elif not day:
             found[f"price:{acc['id']}"] = ("stale", f"No price found for {acc['name']}. Check its number or ticker.")
         elif date.fromisoformat(day[:10]) < today - timedelta(days=STALE_PRICE_DAYS):
             found[f"price:{acc['id']}"] = ("stale", f"{acc['name']}'s latest price is from {logic.fmt_date_label(day)}, so its value may be out of date.")
@@ -68,7 +72,8 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
     if today.day >= SESSION_DUE_DAY:
         prev = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         row = conn.execute("SELECT status FROM sessions WHERE month = ?", (prev,)).fetchone()
-        set_up_since = get_setting(conn, "setup_done")[:7] > prev  # a new household had no session then
+        since = get_setting(conn, "setup_done") or conn.execute("SELECT MIN(created_at) FROM users").fetchone()[0] or ""
+        set_up_since = since[:7] > prev  # a new household had no session then
         if not set_up_since and (not row or row["status"] != "approved"):
             found[f"session:{prev}"] = ("stale", f"{logic.fmt_month_label(prev, short=True)}'s session isn't approved yet.")
 
@@ -150,6 +155,9 @@ def display(conn, today: date | None = None) -> list[dict]:
         listed = ", ".join(names[:-1]) + f" and {names[-1]}" if len(names) > 1 else "".join(names)
         out.append({"kind": "stale", "href": "/session?step=balances",
                     "message": f"{len(stale)} balances need updating: {listed}."})
+    for r in conn.execute("SELECT DISTINCT name FROM accounts"):
+        for a in out:
+            a["message"] = logic.isolate(a["message"], r["name"])
     return out
 
 

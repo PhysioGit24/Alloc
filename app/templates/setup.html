@@ -5,6 +5,15 @@
   {% if request.query_params.get('from') == 'review' %}<input type="hidden" name="then" value="review">{% endif %}
   <div class="step-nav"><a class="back" href="/setup{% if back != 'welcome' %}?step={{ back }}{% endif %}">{{ _('Back') }}</a><button class="primary block">{{ _(label) }}</button></div>
 {% endmacro %}
+{% macro already() %}
+{% if imported %}
+<section class="card">
+  <h3>{{ _('Already added from your broker file') }}</h3>
+  <ul class="lines">{% for a in imported %}<li><div class="main"><strong><bdi>{{ a.name }}</bdi></strong><span class="muted">{{ _('{n} units', n=a.shares|units) }}</span></div></li>{% endfor %}</ul>
+  <p class="muted">{{ _('Funds from your broker file start without a target. Set them on Edit funds after setup.') }} <a href="/accounts/goal/{{ imported[0].portfolio or imported[0].bucket }}">{{ _('Edit funds') }}</a></p>
+</section>
+{% endif %}
+{% endmacro %}
 {% block content %}
 {% if number %}
 <p class="eyebrow">{{ _('Step {n} of {total}', n=number, total=steps|length) }}</p>
@@ -55,6 +64,7 @@
   {% if not draft.understood %}
   <div id="disclaimer">{% include "_disclaimer.html" %}</div>
   <label class="choice option"><input type="checkbox" name="understood" value="1" required aria-describedby="disclaimer"><span class="title">{{ _('I understand') }}</span></label>
+  <p class="muted">{{ _('Tick “I understand” to continue.') }}</p>
   {% endif %}
   {{ nav('Continue') }}
 </form>
@@ -80,12 +90,12 @@
       <span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span>
       <label for="part_{{ key }}">{{ label|tr }}</label>
       <button type="button" class="step-btn" data-by="-5" data-for="part_{{ key }}" aria-label="{{ _('Less {what}', what=label|tr|lower) }}" hidden>−</button>
-      <input id="part_{{ key }}" name="{{ key }}" inputmode="numeric" maxlength="3" data-part data-fall="{{ BAD_YEAR[key] }}" placeholder="0" value="{{ split[key] if split else '' }}">
+      <input id="part_{{ key }}" name="{{ key }}" inputmode="numeric" maxlength="3" data-part data-fall="{{ BAD_YEAR[key] }}" placeholder="0" value="{{ request.query_params.get(key, split[key] if split else '') }}">
       <span aria-hidden="true">%</span>
       <button type="button" class="step-btn" data-by="5" data-for="part_{{ key }}" aria-label="{{ _('More {what}', what=label|tr|lower) }}" hidden>+</button>
     </div>
     {% endfor %}
-    <p class="split-total" data-split-total role="status">{% if split %}{{ _('Adds up to 100%') }}{% endif %}</p>
+    <p class="split-total" data-split-total role="status">{% if split and not error %}{{ _('Adds up to 100%') }}{% endif %}</p>
   </section>
   <section class="card" data-bad-year {% if bad_year is none %}hidden{% endif %}>
     {% set pct %}<span data-bad-year-pct>{{ bad_year if bad_year is not none else 0 }}</span>{% endset %}<p><strong>{{ _('In an example bad year, about {pct}% down', pct=pct) }}</strong></p>
@@ -118,9 +128,10 @@
 
 {% elif step == 'funds' %}
 <h1 class="question">{{ _('Add the funds you already hold') }}</h1>
-<p class="muted">{{ _("Type each fund's TASE number or ticker and how many units you have. You can also do this later.") }}</p>
+<p class="muted">{{ _("Find each fund by name, TASE number or ticker, and type how many units you have. You can also do this later.") }}</p>
 {% if split and funds %}<p class="muted">{{ _("Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.") }}</p>{% endif %}
 <p><a class="button secondary" href="/accounts/import">{{ _('Import from broker file') }}</a></p>
+{{ already() }}
 {% for key, label in PARTS.items() %}
 <section class="card">
   <div class="row-head"><span class="name"><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ label|tr }}</span>{% if split %}<span class="muted">{{ _('{n}% of your split', n=split[key]) }}</span>{% endif %}</div>
@@ -130,17 +141,23 @@
       <form method="post" action="/setup/funds"><button class="link" name="remove" value="{{ f.place }}:{{ f.symbol }}" aria-label="{{ _('Remove {name}', name=f.name) }}">{{ _('Remove') }}</button></form></li>
     {% endfor %}
   </ul>
-  <form method="post" action="/setup/funds" class="fund-add">
+  <form method="post" action="/setup/funds" class="fund-add" data-lookup="setup">
     <input type="hidden" name="kind" value="{{ key }}">
-    <label class="grow">{{ _('Number or ticker') }} <input name="symbol" required maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    <label class="grow">{{ _('Fund name, number or ticker') }}
+      <span class="symbol-box">
+        <input name="symbol" required maxlength="40" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fund-matches-{{ key }}" autocomplete="off" spellcheck="false">
+        <ul id="fund-matches-{{ key }}" class="fund-matches" role="listbox" hidden></ul>
+        <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
+      </span></label>
     <label>{{ _('Units') }} <input name="units" required inputmode="decimal" {{ NUMBER_RULE }}></label>
     {% if places|length > 1 %}<label>{{ _('Held in') }} <select name="place">{% for p in places %}<option value="{{ p }}">{{ PLACES[p]|tr }}</option>{% endfor %}</select></label>
     {% else %}<input type="hidden" name="place" value="{{ places[0] }}">{% endif %}
     <button class="secondary">{{ _('Add') }}</button>
+    <p class="lookup-result" data-lookup-result aria-live="polite"></p>
   </form>
 </section>
 {% endfor %}
-<div class="step-nav"><a class="back" href="/setup?step=accounts">{{ _('Back') }}</a><a class="button block" href="/setup?step=review">{{ _('Continue' if funds else 'Skip for now') }}</a></div>
+<div class="step-nav"><a class="back" href="/setup?step=accounts">{{ _('Back') }}</a><a class="button block" href="/setup?step=review">{{ _('Continue' if funds or imported else 'Skip for now') }}</a></div>
 
 {% else %}
 <h1 class="question">{{ _('Check your setup') }}</h1>
@@ -150,6 +167,7 @@
   <a class="line" href="/setup?step={{ edit }}&amp;from=review"><span><small class="muted">{{ name|tr }}</small><br><strong>{% for item in value.split(', ') %}{{ item|tr }}{{ ', ' if not loop.last }}{% endfor %}</strong></span></a>
   {% endfor %}
 </section>
+{{ already() }}
 <form method="post" action="/setup/finish"><div class="step-nav"><a class="back" href="/setup?step=funds">{{ _('Back') }}</a><button class="primary block">{{ _('Finish setup') }}</button></div></form>
 {% endif %}
 {% endblock %}

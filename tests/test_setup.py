@@ -1,5 +1,6 @@
 """First-time setup: a draft until it's finished, then goals, settings, accounts and funds."""
 import json
+import re
 from datetime import date
 
 import pytest
@@ -105,7 +106,7 @@ def test_every_step_can_be_skipped(fresh):
 def test_skip_setup(fresh):
     post(fresh, "skip")
     assert fresh.get("/", follow_redirects=False).status_code == 200
-    assert fresh.get("/setup", follow_redirects=False).headers["location"] == "/"
+    assert fresh.get("/setup", follow_redirects=False).status_code == 200  # nothing entered: still a way back
 
 
 @pytest.mark.parametrize("step,data,message", [
@@ -224,3 +225,51 @@ def test_setup_does_not_advance_without_the_tick(fresh):
     assert setting(fresh, "setup_done") is None
     post(fresh, "goals")
     assert 'name="understood"' not in fresh.get("/setup?step=goals").text
+
+
+def test_a_refused_split_stays_in_its_boxes(fresh):
+    where = post(fresh, "split", stocks="70", bonds="20", cash="5")
+    page = fresh.get(where).text
+    assert "adds up to 95%" in page
+    for key, value in (("stocks", 70), ("bonds", 20), ("cash", 5)):
+        assert re.search(rf'name="{key}"[^>]*value="{value}"', page)
+    assert '"split"' not in (setting(fresh, "setup_draft") or "")
+
+
+def test_skipped_setup_can_be_reopened_while_nothing_is_entered(fresh):
+    fresh.post("/setup/skip", follow_redirects=False)
+    assert 'href="/setup">Continue setup' in fresh.get("/").text
+    assert fresh.get("/setup", follow_redirects=False).status_code == 200
+    assert post(fresh, "goals", goal_car="1") == "/setup?step=comfort"
+    # Leaving again doesn't send anyone back to setup.
+    assert fresh.get("/", follow_redirects=False).status_code == 200
+    fresh.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Old', 'long_term')")
+    fresh.db.commit()
+    assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200
+
+
+def import_one(client, bucket="long_term"):
+    from test_web import _import_upload
+    _import_upload(client)
+    return client.post("/accounts/import/confirm", data={"take_1159094": "on", "bucket_1159094": bucket},
+                       follow_redirects=False).headers["location"]
+
+
+def test_a_fund_in_the_ira_and_at_the_broker_is_kept_twice(fresh):
+    post(fresh, "accounts", has_broker="1", has_ira="1")
+    add(fresh, "1159094", place="ira")
+    add(fresh, "1159094", place="ira")  # not found by the stub: taken the second time
+    import_one(fresh)
+    page = fresh.get("/setup?step=funds").text
+    assert 'value="ira:1159094"' in page
+    assert 'href="/accounts/goal/long_term"' in page and "start without a target" in page
+    assert "start without a target" in fresh.get("/setup?step=review").text
+    post(fresh, "goals")
+    assert post(fresh, "finish") == "/"
+    rows = fresh.db.execute("SELECT portfolio FROM accounts WHERE symbol = '1159094' ORDER BY portfolio").fetchall()
+    assert [r["portfolio"] for r in rows] == ["", "ira"]
+
+
+def test_import_before_any_saved_step_stays_in_setup(fresh):
+    assert import_one(fresh) == "/setup?step=funds"
+    assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200
