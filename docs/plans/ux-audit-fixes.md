@@ -43,7 +43,7 @@ Files: `app/projection.py`, `app/templates/retirement.html`, `app/static/whatif.
 `app/templates/_ui.html` (new assumptions partial), `app/templates/overview.html`,
 `app/templates/goals.html`, `tests/test_projection.py`, `tests/test_web.py`.
 
-- [ ] 6. `projection.retirement`: return two parts that add up. `pension_income` (pension
+- [x] 6. `projection.retirement`: return two parts that add up. `pension_income` (pension
   and Hishtalmut balance ÷ conversion factor) plus `savings_income` (long-term and IRA at a
   4% withdrawal rate). Stop dividing liquid savings by the annuity factor. Test: the total
   equals the sum of the parts. Savings use 4%, pension uses the factor.

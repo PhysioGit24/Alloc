@@ -97,7 +97,7 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
     JavaScript - app/static/whatif.js mirrors this same future_value() math only
     to update the numbers live while dragging). Never writes to settings."""
     totals = estimates.bucket_totals(conn)
-    pension_balance = totals.get("pension", (0, False))[0]
+    pension_balance = sum(totals.get(b, (0, False))[0] for b in ("pension", "hishtalmut"))
     savings_balance = totals.get("long_term", (0, False))[0]  # already includes IRA (same bucket internally)
     expected_rate = proj["scenarios"][1]["rate"]  # "Expected", whichever basis produced it
     default_monthly_savings = planner.recent_monthly(conn, "long_term")
@@ -125,7 +125,8 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
         # Twice the plan, ₪5,000 at least, in the buttons' ₪500 steps; never short of the asked amount.
         "max_savings": math.ceil(max(500_000, 2 * default_monthly_savings, monthly_savings) / 50_000) * 500,
         "max_pension": max(20_000, math.ceil(monthly_pension / 100_000) * 1_000),
-        "total": total, "monthly_income": round(total / factor),
+        "total": total, "income": projection.retirement_income(pension_total, savings_total, factor),
+        "withdrawal_rate": projection.WITHDRAWAL_RATE,
         "current_plan_total": current_plan_total, "difference": total - current_plan_total,
     }
 

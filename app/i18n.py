@@ -37,7 +37,7 @@ HE = {
     "Year-end summary": "סיכום שנה", "Your {year} in review is ready.": "הסיכום של {year} מוכן.",
     "What you saved, what it earned and what's taxed.": "כמה חסכתם, כמה זה הרוויח ומה חייב במס.",
     "See {year}": "לסיכום {year}",
-    "Pension at retirement, expected": "הפנסיה בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
+    "At retirement, expected": "בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
     "What if?": "מה אם?", "Savings, without pension": "חיסכון, בלי פנסיה",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
@@ -362,7 +362,7 @@ HE = {
     "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings:": "חיסכון חודשי לטווח ארוך ו־IRA:",
     "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
     "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
-    "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(annuity estimate, balance ÷ {factor})": "(הערכת קצבה, יתרה ÷ {factor})",
+    "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
     # Year-end
     "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",

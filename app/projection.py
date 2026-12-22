@@ -8,6 +8,15 @@ from .db import get_setting
 SCENARIOS = [("Cautious", 0.02), ("Expected", 0.04), ("Strong", 0.06)]
 FULL_HISTORY_YEARS = 30  # a fund's own record counts in full only once it is this long
 HISHTALMUT_LOCK_YEARS = 6
+WITHDRAWAL_RATE = 0.04  # a year, from liquid savings in retirement
+
+
+def retirement_income(pension_balance: int, savings_balance: int, factor: float) -> dict:
+    """Monthly income in retirement. Only pension and Hishtalmut turn into an annuity; liquid
+    savings are drawn down at WITHDRAWAL_RATE. app/static/whatif.js mirrors this."""
+    pension = round(pension_balance / factor)
+    savings = round(savings_balance * WITHDRAWAL_RATE / 12)
+    return {"pension_income": pension, "savings_income": savings, "total": pension + savings}
 
 
 def _fund_annual_yield(conn, acc) -> float | None:
@@ -94,10 +103,14 @@ def future_value(balance: int, monthly: int, years: int, rate: float) -> int:
 
 
 def retirement(conn, values: dict | None = None) -> dict:
+    from . import planner  # here, because planner imports this module
+
     totals = estimates.bucket_totals(conn, values=values)
-    balance = totals.get("pension", (0, False))[0]
+    balance = sum(totals.get(b, (0, False))[0] for b in ("pension", "hishtalmut"))
+    savings = totals.get("long_term", (0, False))[0]  # IRA is in this bucket
+    savings_monthly = planner.recent_monthly(conn, "long_term")
     years = int(get_setting(conn, "years_to_retirement") or 0)
-    monthly = int(get_setting(conn, "pension_monthly_contribution") or 0)
+    monthly = sum(int(get_setting(conn, k) or 0) for k in ("pension_monthly_contribution", "hishtalmut_monthly"))
     factor = float(get_setting(conn, "pension_conversion_factor") or 200)
     inflation = float(get_setting(conn, "assumed_inflation_pct") or 2.5) / 100
 
@@ -113,19 +126,22 @@ def retirement(conn, values: dict | None = None) -> dict:
 
     rows = []
     for name, rate in scenarios:
-        fv = future_value(balance, monthly, years, rate)
-        rows.append({"name": name, "rate": rate, "balance": fv, "monthly_pension": round(fv / factor)})
+        pension_fv = future_value(balance, monthly, years, rate)
+        savings_fv = future_value(savings, savings_monthly, years, rate)
+        rows.append({"name": name, "rate": rate, "balance": pension_fv + savings_fv,
+                     **retirement_income(pension_fv, savings_fv, factor)})
     # What an extra 500 a month changes, in whichever scenario is "Expected".
     extra = future_value(0, 500_00, years, scenarios[1][1])
     # Year-by-year path per scenario, for the band chart on the Retirement page.
     chart_series = {
-        name: [(str(y), future_value(balance, monthly, y, rate)) for y in range(years + 1)]
+        name: [(str(y), future_value(balance, monthly, y, rate) + future_value(savings, savings_monthly, y, rate))
+               for y in range(years + 1)]
         for name, rate in scenarios
     } if years > 0 else None
     # The Trinity Study's well-known 4%-withdrawal-rate heuristic, applied to the
     # Expected scenario - a plain-language sufficiency check, not a simulation.
     expenses = int(get_setting(conn, "monthly_expenses") or 0)
-    safe_monthly = round(rows[1]["balance"] * 0.04 / 12)
+    safe_monthly = rows[1]["total"]
     sufficiency = {
         "safe_monthly": safe_monthly, "expenses": expenses,
         "pct": round(safe_monthly / expenses * 100) if expenses else None,

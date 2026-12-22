@@ -20,9 +20,9 @@
 
 <section class="hero" aria-label="{{ _('Net worth') }}">
   {% if chosen_range == 'retire' and proj and chart %}
-    <h1 class="lbl">{{ _('Pension at retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</h1>
+    <h1 class="lbl">{{ _('At retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</h1>
     <p class="hero-amount" id="hero">{{ hero_money(proj.scenarios[1].balance) }}</p>
-    <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].monthly_pension|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
+    <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].total|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
   {% else %}
     <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
     <p class="hero-amount" id="hero">{{ hero_money(hero_total) }}</p>
