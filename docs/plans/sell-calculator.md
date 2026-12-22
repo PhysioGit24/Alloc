@@ -89,10 +89,10 @@ Case B using one averaged lot gives 211 units, two short. That is why real lots 
 ### PR 1: Fix the tax base
 Files: `app/tax.py`, `app/db.py`, account form and routes, Settings, `app/i18n.py`, `tests/test_tax.py`
 
-- [ ] 0. Reproduce findings 1 to 3 as failing tests.
-- [ ] 1. Add `accounts.tax_currency` (additive, default empty). `foreign_fx` uses it, falling back to `currency` only when that isn't ILS. If neither gives a foreign currency, return "tax currency missing" instead of using 1.0.
-- [ ] 2. Add a small dated table of verified tax indexes by TASE number, with the source link. Start with the two funds above. Suggest the value; never change a saved choice silently.
-- [ ] 3. Ask about any other Irish fund: "Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya."
+- [x] 0. Reproduce findings 1 to 3 as failing tests.
+- [x] 1. Add `accounts.tax_currency` (additive, default empty). `foreign_fx` uses it, falling back to `currency` only when that isn't ILS. If neither gives a foreign currency, return "tax currency missing" instead of using 1.0.
+- [x] 2. Add a small dated table of verified tax indexes by TASE number, with the source link. Start with the two funds above. Suggest the value; never change a saved choice silently.
+- [x] 3. Ask about any other Irish fund: "Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya."
 - [ ] 4. Replace `cpi_at(day)` with "last published before the day": from the 16th, last month's index; until the 15th, the month before. CBS sometimes publishes a day early, so the 15th can be one month off. Accept and document that.
 - [ ] 5. Check that the CBS request returns history back to the oldest lot. A missing index must show as an estimate.
 - [ ] 6. Split surtax into its 3% and 2% parts. Ask each person for other taxable income this year; without it, show "can't estimate surtax".

@@ -242,14 +242,11 @@ def test_gains_by_owner_splits_joint_and_keeps_others_separate(conn):
 
 # ---- sell-calculator PR 1: findings 1-3, xfail until the named step fixes them --
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="sell-calculator PR 1 step 1")
 def test_foreign_fx_on_ils_quoted_fund_uses_tax_currency(conn):
     conn.executemany("INSERT INTO fx (date, currency, rate) VALUES (?, 'USD', ?)",
                      [("2024-01-01", 3.00), ("2026-01-01", 3.60)])
-    cols = {r["name"] for r in conn.execute("PRAGMA table_info(accounts)")}
-    extra = {"tax_currency": "USD"} if "tax_currency" in cols else {}
     acc_id = add(conn, "TASE 1159250", "long_term", currency="ILS", symbol="1159250",
-                 tax_method="foreign_fx", invested=10_000_00, invested_date="2024-01-01", **extra)
+                 tax_method="foreign_fx", invested=10_000_00, invested_date="2024-01-01", tax_currency="USD")
     acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
     r = tax.fund_tax(conn, acc, value=15_000_00, today="2026-01-01")
     assert r["taxable_gain"] == 3_000_00
@@ -268,3 +265,37 @@ def test_surtax_counts_other_income():
     # 700,000 salary + 100,000 gain, threshold 721,560: 3% of 78,440. No 2% part.
     due = tax.surtax_amount({"Alex": 100_000_00}, 721_560_00, other_income={"Alex": 700_000_00})
     assert due == 2_353_20
+
+
+def test_ils_quoted_fund_ignores_quoted_currency_rate_and_needs_a_tax_currency(conn):
+    conn.executemany("INSERT INTO fx (date, currency, rate) VALUES (?, 'USD', ?)",
+                     [("2024-01-01", 3.00), ("2026-01-01", 3.60)])
+    # Units bought on a known day: tracked_fx is the shekel's 1.0 and must not be used as the dollar rate.
+    acc_id = add(conn, "Tracked", "long_term", currency="ILS", tax_method="foreign_fx", tax_currency="USD",
+                 shares=1, invested_date="2024-01-01", tracked_since="2024-01-01",
+                 tracked_basis=10_000_00, tracked_fx=1.0)
+    get = lambda: conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    assert tax.fund_tax(conn, get(), value=15_000_00, today="2026-01-01")["taxable_gain"] == 3_000_00
+    conn.execute("UPDATE accounts SET tax_currency = ''")
+    r = tax.fund_tax(conn, get(), value=15_000_00, today="2026-01-01")
+    assert r["note"] == "tax currency missing" and r["taxable_gain"] == 0
+
+
+def test_fund_screen_suggests_tax_index_and_saves_only_the_choice(client):
+    client.db.execute("INSERT INTO accounts (name, bucket, currency, price_source, symbol, tax_method) "
+                      "VALUES ('iShares', 'long_term', 'ILS', 'maya', '1159250', 'ils_cpi'), "
+                      "('Other', 'long_term', 'ILS', 'maya', '1111111', 'foreign_fx')")
+    client.db.commit()
+    saved = lambda: tuple(client.db.execute("SELECT tax_method, tax_currency FROM accounts WHERE id = 1").fetchone())
+    page = client.get("/accounts/1/edit").text
+    assert "tax annex says: USD" in page and 'value="CPI" selected' in page
+    assert saved() == ("ils_cpi", "")  # looking never changes a saved choice
+    assert "Is the tax index CPI" in client.get("/accounts/2/edit").text
+    client.post("/accounts/1/set", data={"field": "tax_index", "value": "USD"})
+    assert saved() == ("foreign_fx", "USD")
+    client.post("/accounts/1/set", data={"field": "name", "value": "Renamed"})
+    assert saved() == ("foreign_fx", "USD")
+    assert client.post("/accounts/1/set", data={"field": "tax_index", "value": "ILS"}).status_code == 400
+    client.db.execute("UPDATE accounts SET tax_method = '' WHERE id = 1")
+    client.db.commit()
+    assert 'value="USD" selected' in client.get("/accounts/1/edit").text  # nothing saved: prefilled

@@ -27,6 +27,13 @@ from .db import get_setting
 
 SURTAX_RATE = 0.05
 
+# Tax index by TASE number, read from the fund's tax annex: (index, annex, last checked).
+# Only ever a suggestion - never written over a saved choice.
+VERIFIED_TAX_INDEX = {
+    "1159250": ("USD", "https://mayafiles.tase.co.il/rpdf/1244001-1245000/P1244042-01.pdf", "2026-12-22"),
+    "1183441": ("CPI", "https://mayafiles.tase.co.il/rpdf/1428001-1429000/P1428719-01.pdf", "2026-12-22"),
+}
+
 
 def ils_cpi_tax(cost: int, nominal_gain: int, inflation_pct: float) -> dict:
     """cost, nominal_gain in agorot. inflation_pct = cpi_now / cpi_then - 1 (can be
@@ -103,13 +110,19 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
         return out
 
     # foreign_fx
-    currency = estimates.in_major_units(account["currency"] or "USD", 0)[0]
+    quoted = estimates.in_major_units(account["currency"] or "USD", 0)[0]
+    currency = account["tax_currency"] or quoted
+    if currency == "ILS":
+        out["note"] = "tax currency missing"
+        return out
+    # tracked_fx and invested_fx are in the quoted currency, so useless for another tax currency.
+    from_date, same = from_date and currency == quoted, currency == quoted
     rate_now = estimates.fx_rate(conn, currency, today)
     rate_then = (account["tracked_fx"] if from_date else None) or estimates.fx_rate(conn, currency, invested_date)
     if rate_now is None or rate_then is None:
         out["note"] = "rate missing"
         return out
-    invested_fx = None if from_date else account["invested_fx"]
+    invested_fx = None if from_date or not same else account["invested_fx"]
     if not invested_fx:
         invested_fx = invested / rate_then
         out["approx_fx"] = True

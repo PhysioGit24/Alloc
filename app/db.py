@@ -295,6 +295,7 @@ MIGRATIONS = [
     ("accounts", "invested", "INTEGER"),                       # agorot, cost basis typed in; for gain/loss vs current value
     ("accounts", "tax_method", "TEXT NOT NULL DEFAULT ''"),    # '' | ils_cpi | foreign_fx - see app/tax.py
     ("accounts", "invested_date", "TEXT"),                     # purchase date (or weighted average); for CPI/FX lookup
+    ("accounts", "tax_currency", "TEXT NOT NULL DEFAULT ''"),  # foreign_fx: the currency the fund's tax is linked to
     ("accounts", "invested_fx", "INTEGER"),                    # cost basis in the fund's own currency (foreign_fx method)
     ("accounts", "exposure_market", "TEXT NOT NULL DEFAULT ''"),    # us_large|us_tech|global|israel|emerging|gold|crypto|bonds|cash|other
     ("accounts", "exposure_currency", "TEXT NOT NULL DEFAULT ''"),  # USD|ILS|EUR|other
