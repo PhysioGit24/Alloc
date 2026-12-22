@@ -53,8 +53,8 @@
   </section>
   {% endfor %}
   {% if not draft.understood %}
-  {% include "_disclaimer.html" %}
-  <label class="choice option"><input type="checkbox" name="understood" value="1" required><span class="title">{{ _('I understand') }}</span></label>
+  <div id="disclaimer">{% include "_disclaimer.html" %}</div>
+  <label class="choice option"><input type="checkbox" name="understood" value="1" required aria-describedby="disclaimer"><span class="title">{{ _('I understand') }}</span></label>
   {% endif %}
   {{ nav('Continue') }}
 </form>
