@@ -128,7 +128,7 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 
 Files: templates, Hebrew translations, `tests/test_web.py` where copy is asserted.
 
-- [ ] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
+- [x] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
   return" and calculator titles), in English and Hebrew.
 - [ ] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
   the README's first-time steps.

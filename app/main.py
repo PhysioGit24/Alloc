@@ -822,7 +822,7 @@ def create_app() -> FastAPI:
         else:
             hero_note, meter = f"{len(wallet_funds)} fund{'s' if len(wallet_funds) != 1 else ''}.", None
         if group == "long_term":
-            hero_note = "Buy only, so selling never triggers tax. " + hero_note
+            hero_note = "We only ever suggest buying here, so you won't owe tax from this plan. " + hero_note
         elif group == "ira":
             hero_note = "Not taxed; rebalancing by selling is allowed. " + hero_note
 

@@ -103,7 +103,7 @@
 </form>
 {% endif %}
 <form method="post" action="/session/{{ m }}/plan">
-  <label for="savings_amount" class="question">{{ _('How much is left to invest this month?') }}</label>
+  <label for="savings_amount" class="question">{{ _('How much can you put aside this month?') }}</label>
   <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" {{ MONEY_RULE }} required autocomplete="off"
          placeholder="₪0" value="{{ (session.savings_amount|money_input or '0') if saved else usual|money_input }}">
   {% if goals_need or last %}<p class="muted">{% if goals_need %}{{ _('Your goals need {amount}', amount=goals_need|money) }}{% endif %}{{ ' · ' if goals_need and last }}{% if last %}{{ _('last month {amount}', amount=last.savings_amount|money) }}{% endif %}</p>{% endif %}

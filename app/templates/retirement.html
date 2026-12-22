@@ -96,17 +96,19 @@
         <button type="button" class="secondary" data-for="pension_monthly" data-step="500" aria-label="+₪500">+</button>
       </div>
     </div>
-    <label>{{ _('Real annual return:') }} <span id="rate-value">{{ (whatif.rate * 100)|round(1) }}</span>%
+    <label>{{ _('Growth after inflation:') }} <span id="rate-value">{{ (whatif.rate * 100)|round(1) }}</span>% {{ _('a year') }}
       <input type="range" name="rate" min="{{ whatif.min_rate }}" max="{{ whatif.max_rate }}" step="0.1" data-exact="{{ whatif.rate * 100 }}" value="{{ (whatif.rate * 100)|round(1) }}"></label>
     <button class="primary whatif-submit">{{ _('Recalculate') }}</button>
     <a href="/retirement">{{ _('Reset to our plan') }}</a>
   </form>
   {% set chip_rate %}<span id="whatif-chip-rate">{{ '%g'|format((whatif.rate * 100)|round(1)) }}</span>{% endset %}{{ assumptions(chip_rate) }}
-  <p>{{ _('Projected total at retirement:') }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
+  <p>{{ _("What you'd have at retirement (in today's shekels):") }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
   <p>{{ _('A month in retirement') }}: <strong id="whatif-income">{{ whatif.income.total|money }}</strong></p>
   {% set p %}<span id="whatif-pension-income">{{ whatif.income.pension_income|money }}</span>{% endset %}{% set sv %}<span id="whatif-savings-income">{{ whatif.income.savings_income|money }}</span>{% endset %}<p>{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=p, savings=sv) }}</p>
   <div class="row-note">{{ _('(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)', factor=whatif.factor|round(0)|int, rate=(whatif.withdrawal_rate * 100)|round(0)|int) }}</div>
-  <p class="muted"><span id="whatif-difference">{{ whatif.difference|money(sign=True) }}</span> {{ _('vs. your current plan ({amount}).', amount=whatif.current_plan_total|money) }}</p>
+  <p class="muted"><span id="whatif-difference">{{ whatif.difference|abs|money }}</span>
+    <span id="whatif-more"{{ ' hidden' if whatif.difference < 0 }}>{{ _('more than your current plan ({amount}).', amount=whatif.current_plan_total|money) }}</span>
+    <span id="whatif-less"{{ ' hidden' if whatif.difference >= 0 }}>{{ _('less than your current plan ({amount}).', amount=whatif.current_plan_total|money) }}</span></p>
 </section>
 <script src="/static/whatif.js"></script>
 {% endblock %}

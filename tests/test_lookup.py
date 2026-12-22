@@ -222,7 +222,7 @@ def test_session_opens_on_balances_for_typed_in_funds(client):
     assert "First, today&#39;s balances" in page and f'name="acc_{acc}"' in page and "Priced" not in page.split("First, today")[1]
     r = client.post("/session/2026-10/balances", data={f"acc_{acc}": "30,000"}, follow_redirects=False)
     assert r.headers["location"] == "/session/2026-10?step=amount"
-    assert "How much is left to invest" in client.get("/session/2026-10").text  # balances done, so it moves on
+    assert "How much can you put aside" in client.get("/session/2026-10").text  # balances done, so it moves on
 
 
 def test_add_several_funds_at_once(client, monkeypatch):
