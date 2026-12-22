@@ -131,6 +131,7 @@ def test_alerts_open_and_close(conn):
     enter(conn, "2026-10", {acc: 100}, "2026-10-17")
     conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x')")
     s = logic.get_or_create_session(conn, "2026-09")
+    logic.save_plan(conn, s, 0, {}, {}, "", "A")
     logic.approve(conn, s, 1, "A")  # the only user approves, so the month locks
     alerts.refresh(conn, today)
     assert conn.execute("SELECT key FROM alerts WHERE resolved_at IS NULL").fetchall() == []

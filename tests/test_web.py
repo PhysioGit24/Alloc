@@ -1,3 +1,4 @@
+import re
 import pytest
 import sqlite3
 from datetime import date
@@ -36,7 +37,7 @@ def test_full_monthly_session(client):
     r = client.post("/session/2026-10/plan", data={"savings_amount": "8000", "alloc_short_term": "6000", "alloc_long_term": "", "notes": "Top up short-term"}, follow_redirects=False)
     assert r.status_code == 303 and "error" not in r.headers["location"]
 
-    client.post("/session/2026-10/approve")
+    client.approve("2026-10")
     r = client.get("/session/2026-10")
     assert "This month is locked" in r.text
     assert "Move to Short-term savings" in r.text and "₪6,000" in r.text
@@ -80,10 +81,10 @@ def test_an_open_month_with_one_approval_can_be_approved_again(client):
     _old_approval(client)
     r = client.get("/session/2026-10")  # lands on approve, with the button even for who approved before
     assert 'action="/session/2026-10/approve"' in r.text and "Waiting for" not in r.text
-    client.post("/session/2026-10/approve")
+    client.approve("2026-10")
     assert "This month is locked" in client.get("/session/2026-10").text
     client.switch("Partner")  # an approve sheet left open on the other phone
-    assert "This month is locked" in client.post("/session/2026-10/approve").text
+    assert "This month is locked" in client.approve("2026-10").text
 
 
 def _old_approval(client):
@@ -245,7 +246,7 @@ def test_withdrawal_saved_approved_and_locked(client):
     client.post(plan, data=data)
     assert client.db.execute(count).fetchone()[0] == 0  # an old approval doesn't carry over to a changed plan
     assert TOOK_OUT in client.get("/session/2026-10?step=approve").text
-    client.post("/session/2026-10/approve")
+    client.approve("2026-10")
     assert [tuple(r) for r in client.db.execute("SELECT bucket, amount, note FROM withdrawals")] == [("emergency", 432100, "car")]
     assert TOOK_OUT in client.get("/log").text
     assert not any("4321" in r[0] or "432100" in r[0] for r in client.db.execute("SELECT detail FROM audit_log"))
@@ -309,7 +310,9 @@ def test_an_unusual_amount_asks_to_confirm(client):
     data = {"savings_amount": "999,999,999", "next": "split", "withdraw_amount": "100",
             "withdraw_bucket": "emergency", "withdraw_note": "car"}
     page = client.post("/session/2026-10/plan", data=data).text
-    assert "more than usual. Did you mean \u2066₪1,000,000\u2069?" in page
+    assert "more than usual" in page and "Did you mean" not in page  # ₪1,000,000 is unusual too
+    typo = client.post("/session/2026-10/plan", data={**data, "savings_amount": "10,000,000"}).text
+    assert "Did you mean \u2066₪10,000\u2069?" in typo
     assert 'name="confirmed"' in page and 'name="withdraw_note" value="car"' in page
     assert client.db.execute(saved).fetchone()[0] == 0  # nothing saved yet
     client.post("/session/2026-10/plan", data={**data, "confirmed": "1"})
@@ -338,5 +341,41 @@ def test_a_zero_month_goes_straight_to_approval(client):
     for url in ("/session/2026-10", "/session/2026-10?step=split", "/session/2026-10?step=buy"):
         assert copy in client.get(url).text
     assert 'value="0"' in client.get("/session/2026-10?step=amount").text
-    client.post("/session/2026-10/approve")
+    client.approve("2026-10")
     assert "This month is locked" in client.get("/session/2026-10").text
+
+
+def test_an_untouched_month_cannot_be_approved(client):
+    page = client.get("/session/2026-10?step=approve").text
+    assert 'action="/session/2026-10/approve"' not in page and "Nothing to invest" not in page
+    assert 'href="/session/2026-10?step=approve"' not in page
+    assert 'href="/session/2026-10?step=approve"' not in client.get("/session/2026-10?step=buy").text
+    assert "Save the plan before approving." not in page
+    assert "Save the plan before approving." in client.approve("2026-10").text
+    assert not client.db.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone()
+
+
+@pytest.mark.parametrize("change", [{"savings_amount": "9000"}, {"alloc_short_term": "100"},
+                                    {"withdraw_amount": "5", "withdraw_bucket": "emergency"}])
+def test_a_stale_approve_sheet_does_not_lock_the_new_plan(client, change):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "8000"})
+    sheet = client.get("/session/2026-10?step=approve").text
+    seen = re.search(r'name="plan" value="(\w+)"', sheet)[1]
+    client.post(plan, data={"savings_amount": "8000", **change})
+    r = client.post("/session/2026-10/approve", data={"plan": seen})
+    assert "The plan changed since you opened it. Check it and approve again." in r.text
+    assert 'role="dialog"' in r.text and "This month is locked" not in r.text
+    assert "This month is locked" in client.approve("2026-10").text
+
+
+def test_the_usual_amount_is_the_average_deposit_not_net_of_withdrawals(client):
+    for month, out in (("2026-08", 900_000), ("2026-09", 0)):
+        s = client.db.execute("INSERT INTO sessions (month, savings_amount, created_at) VALUES (?, 500000, 'x')",
+                              (month,)).lastrowid
+        client.db.execute("INSERT INTO allocations (session_id, bucket, amount) VALUES (?, 'long_term', 500000)", (s,))
+        if out:
+            client.db.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', ?, 'x')", (s, out))
+        client.db.execute("UPDATE sessions SET status = 'approved', approved_at = 'x' WHERE id = ?", (s,))
+    client.db.commit()
+    assert 'value="5000"' in client.get("/session/2026-10?step=amount").text
