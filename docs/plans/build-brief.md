@@ -69,7 +69,7 @@ Only the MIT licence for the client was found. No terms for third-party apps usi
 
 ## 3. Investigation B: no-install access
 
-State: private repo `finance-dashboard-vercel`. `docs/architecture-vercel.md` (branch `claude/architecture-doc`): run the same FastAPI app in Pyodide in a web worker, `router.js` in place of the network, SQLite in memory saved encrypted to OPFS, no sign-in (unlock), sync by a trigger-fed change log and random row IDs. PR 3 (price feed and relay) is open and paused. The 2-day Pyodide spike has not run.
+State: a separate private repo (the hosted version). `docs/architecture-vercel.md` (branch `claude/architecture-doc`): run the same FastAPI app in Pyodide in a web worker, `router.js` in place of the network, SQLite in memory saved encrypted to OPFS, no sign-in (unlock), sync by a trigger-fed change log and random row IDs. PR 3 (price feed and relay) is open and paused. The 2-day Pyodide spike has not run.
 
 1. **How much is shared?** All of `app/` except `auth.py`, the CLI, ntfy push and the daily timer: routes, templates, SQL, triggers and every calculation module. The hosted repo should pull `family-finance` as upstream and keep its own changes to a thin layer (worker entry, router, storage, unlock, sync, feed). Anything that is a feature goes to `family-finance` first.
 2. **Missing before two phones:** the spike (load time on a mid-range phone), the run-in-browser layer, random row IDs plus the `changes` table, the sync function and QR pairing, prices from feed and relay, the Vercel config. Of these, **random row IDs** is the one change that touches `family-finance` itself, so it should land there as its own PR, behind tests, before Phase 1 depends on it.
@@ -79,7 +79,7 @@ State: private repo `finance-dashboard-vercel`. `docs/architecture-vercel.md` (b
 |---|---|
 | 0 trust fixes (UX plan) | `family-finance` (both versions get them) |
 | 0 passkeys | `family-finance` only (hosted has no passkey sign-in) |
-| 1 hosted | `finance-dashboard-vercel`, plus the row-ID PR in `family-finance` |
+| 1 hosted | the hosted-version repo, plus the row-ID PR in `family-finance` |
 | 2 RiseUp | `family-finance` (self-hosted). Hosted: not possible without a relay (CORS), which the brief rules out; it can offer "type the amount" only |
 | 3 clearinghouse, 4 goals, 5 spreadsheets/brokers | `family-finance`, reaches hosted through upstream |
 
@@ -120,7 +120,7 @@ Files: `app/db.py`, `app/auth.py`, `app/main.py` (settings routes), `app/templat
 
 ### Phase 1: no-install phone access (outline)
 
-In `finance-dashboard-vercel`, following `docs/architecture-vercel.md`:
+In the hosted-version repo, following `docs/architecture-vercel.md`:
 1. Pyodide spike, load time on a mid-range phone (go/no-go).
 2. In `family-finance`: random row IDs for new rows (a PR on its own, whole test suite).
 3. Run in the browser, single device: router, worker, OPFS save and load, unlock and recovery code.
@@ -179,7 +179,7 @@ After Phase 0: five couples run a session on a prepared install with demo data. 
 2. RiseUp terms are not a hard block: build Phase 2; Eshed will contact RiseUp.
 3. Clearinghouse report: explained (from swiftness.co.il, about ₪14, or free through a licensed agent). Phase 3 stays blocked until Eshed has one.
 4. Hebrew review once there is something to test.
-5. No lawyer for now: add a clear "not investment advice" disclaimer (setup, session split step, fund search, README). Eshed accepts the risk. Added to Phase 0 as 0.D.
+5. No lawyer for now: add a clear "not investment advice" disclaimer (setup, session split step, fund search, README). Added to Phase 0 as 0.D.
 6. Withdrawals get their own table (0.W).
 7. What if (UX plan Phase 3) moves to Phase 4. UX plan Phases 5 (household clarity) and 6 (copy, empty states) stay in Phase 0.
 8. RiseUp from Python (option c). Security and privacy come first.
