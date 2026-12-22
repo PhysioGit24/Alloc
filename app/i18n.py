@@ -337,32 +337,34 @@ HE = {
     # Pension
     "Pension and Hishtalmut": "פנסיה והשתלמות", "Pension and Keren Hishtalmut": "פנסיה וקרן השתלמות",
     "Pension + Keren Hishtalmut": "פנסיה + קרן השתלמות", "Pension {pension} · Hishtalmut {hishtalmut}": "פנסיה {pension} · השתלמות {hishtalmut}",
-    "includes estimates": "כולל הערכות", "Expected at retirement: about {amount} a month.": "צפי בפרישה: בערך {amount} בחודש.",
+    "includes estimates": "כולל הערכות",
     "Funds": "קרנות", "Withdrawable": "נזילה", "Withdrawable tax-free from {date}, in {duration}": "נזילה בלי מס מ־{date}, בעוד {duration}",
     "set the opening date": "הגדירו את תאריך הפתיחה", "{link} to see when it unlocks": "{link} כדי לראות מתי היא נזילה",
     "Estimate": "הערכה", ", typed {date}": ", הוקלד ב־{date}", "Typed {date}": "הוקלד ב־{date}", "No balance yet": "אין עדיין יתרה",
     "No pension or Keren Hishtalmut funds yet. {add} by its Gemel-Net or Pensia-Net number.":
         "עדיין אין קרנות פנסיה או השתלמות. {add} לפי המספר שלה בגמל־נט או בפנסיה־נט.",
-    "Pension balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.":
-        "יתרת הפנסיה היום {balance}, הפקדות של {monthly} בחודש, {years} שנים עד הפרישה, מקדם המרה {factor}. בשקלים של היום, לפני מס. אפשר לשנות את זה ב{settings}.",
+    "Pension and Hishtalmut balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.":
+        "יתרת הפנסיה וההשתלמות היום {balance}, הפקדות של {monthly} בחודש, {years} שנים עד הפרישה, מקדם המרה {factor}. בשקלים של היום, לפני מס. אפשר לשנות את זה ב{settings}.",
     "Expected starts from {rate}% a year after inflation and moves toward your pension fund's own record. The record is {years} years long, so it counts for that much out of {full}: a few good or bad years say little about the long run. Cautious and Strong are 2 points below and above.":
         "התרחיש הצפוי מתחיל מ־{rate}% בשנה אחרי אינפלציה, ומתקרב לביצועים של קרן הפנסיה שלכם. יש לה היסטוריה של {years} שנים, אז היא נספרת במשקל הזה מתוך {full}: כמה שנים טובות או רעות לא אומרות הרבה על הטווח הארוך. התרחישים הזהיר והחזק נמוכים וגבוהים ב־2 נקודות.",
     "Your pension fund has no price history yet, so these are assumed rates, not based on its own track record.":
         "לקרן הפנסיה עדיין אין היסטוריית מחירים, אז אלה שיעורים משוערים ולא לפי הביצועים שלה.",
     "The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.":
         "הגרף יופיע כשתהיה יתרת פנסיה או הפקדות חודשיות, ומספר השנים עד הפרישה יוגדר.",
-    "Scenario": "תרחיש", "Real return": "תשואה ריאלית", "Balance at retirement": "היתרה בפרישה", "Monthly pension": "קצבה חודשית",
+    "Scenario": "תרחיש", "Real return": "תשואה ריאלית", "Balance at retirement": "היתרה בפרישה", "A month in retirement": "בחודש בפרישה",
     "Cautious": "זהיר", "Expected": "צפוי", "Strong": "חזק",
     "Adding ₪500 a month adds about {amount} to the monthly pension in the expected scenario.":
         "הוספה של 500 ₪ בחודש מוסיפה בערך {amount} לקצבה החודשית בתרחיש הצפוי.",
-    "At a 4% withdrawal rate (the Trinity Study's long-run benchmark) the Expected scenario supports about {amount}/month - {pct}% of your current {expenses}/month expenses.":
-        "במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי), התרחיש הצפוי מספיק לבערך {amount} בחודש, {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
-    "Try different assumptions - this never changes your saved Settings. Pension balance {pension}, long-term + IRA savings {savings}, today.":
-        "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
+    "The Expected scenario comes to about {amount}/month: {pension} from pension and Hishtalmut (balance ÷ {factor}) and {savings} from savings at a 4% withdrawal rate (the Trinity Study's long-run benchmark). That is {pct}% of your current {expenses}/month expenses.":
+        "התרחיש הצפוי מגיע לבערך {amount} בחודש: {pension} מפנסיה והשתלמות (יתרה ÷ {factor}) ו־{savings} מחסכונות במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי). זה {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
+    "Try different assumptions - this never changes your saved Settings. Pension and Hishtalmut balance {pension}, long-term + IRA savings {savings}, today.":
+        "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה וההשתלמות {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
     "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings:": "חיסכון חודשי לטווח ארוך ו־IRA:",
     "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
     "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
-    "Estimated monthly pension income": "הכנסה חודשית משוערת מהפנסיה", "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
+    "About {total} a month in retirement (today's shekels, before tax)": "בערך {total} בחודש בפרישה (בשקלים של היום, לפני מס)",
+    "{pension} from pension and Hishtalmut · {savings} from savings": "{pension} מפנסיה והשתלמות · {savings} מהחסכונות",
+    "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
     # Year-end
     "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",

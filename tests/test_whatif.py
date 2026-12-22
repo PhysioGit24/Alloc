@@ -73,3 +73,26 @@ def test_whatif_never_writes_settings(client):
     client.get("/retirement?age=5&monthly=9999&pension_monthly=9999&rate=7")
     after = client.db.execute("SELECT value FROM settings WHERE key = 'pension_monthly_contribution'").fetchone()["value"]
     assert before == after
+
+
+def js_income(pension_total: int, savings_total: int, factor: float, rate: float) -> tuple[int, int]:
+    """whatif.js's two income lines, transcribed like js_future_value above."""
+    return round(pension_total / factor), round(savings_total * rate / 12)
+
+
+def test_js_formula_matches_python_retirement_income():
+    got = projection.retirement_income(1_234_567_89, 765_432_11, 200)
+    assert js_income(1_234_567_89, 765_432_11, 200, projection.WITHDRAWAL_RATE) == (got["pension_income"], got["savings_income"])
+
+
+def test_retirement_page_shows_one_monthly_figure(client):
+    client.post("/accounts", data={"name": "Pension", "bucket": "pension"})
+    client.post("/accounts", data={"name": "Savings", "bucket": "long_term"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "300000", "acc_2": "600000"})
+    page = client.get("/retirement").text
+    e = projection.retirement(client.db)["scenarios"][1]
+    total = logic.fmt_money(e["total"])
+    assert f"About {total} a month in retirement" in page
+    assert f'<strong id="whatif-income">{total}</strong>' in page
+    assert f"<strong>{total}</strong><div" in page  # the scenarios table
+    assert f'<span id="whatif-savings-income">{logic.fmt_money(e["savings_income"])}</span>' in page

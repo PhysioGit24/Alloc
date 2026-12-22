@@ -47,7 +47,7 @@ Files: `app/projection.py`, `app/templates/retirement.html`, `app/static/whatif.
   and Hishtalmut balance ÷ conversion factor) plus `savings_income` (long-term and IRA at a
   4% withdrawal rate). Stop dividing liquid savings by the annuity factor. Test: the total
   equals the sum of the parts. Savings use 4%, pension uses the factor.
-- [ ] 7. `retirement.html`: one headline, "About {total} a month in retirement (today's
+- [x] 7. `retirement.html`: one headline, "About {total} a month in retirement (today's
   shekels, before tax)", with the split under it. The scenarios table and the Trinity
   paragraph use the same two parts. The What if? shows the same three numbers, and
   `whatif.js` mirrors the new formula. Test: the page shows one monthly figure for the
