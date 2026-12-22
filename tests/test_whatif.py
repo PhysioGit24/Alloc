@@ -3,7 +3,7 @@ touches saved settings, and must match projection.future_value exactly."""
 from datetime import date
 import pytest
 
-from app import logic, projection
+from app import db, logic, projection
 
 
 def enter(conn, acc, balance, on):
@@ -96,3 +96,21 @@ def test_retirement_page_shows_one_monthly_figure(client):
     assert f'<strong id="whatif-income">{total}</strong>' in page
     assert f"<strong>{total}</strong><div" in page  # the scenarios table
     assert f'<span id="whatif-savings-income">{logic.fmt_money(e["savings_income"])}</span>' in page
+
+
+def test_assumptions_chip_on_every_projection(client):
+    client.post("/accounts", data={"name": "Pension", "bucket": "pension", "price_source": "yahoo",
+                                   "symbol": "PENSTEST", "currency": "ILS"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "300000"})
+    client.db.executemany("INSERT INTO market_data VALUES ('yahoo', 'PENSTEST', ?, 'price', ?, 'ILS', 'x')",
+                          [("2016-01-01", 100.0), ("2026-01-01", 300.0)])
+    db.set_setting(client.db, "years_to_retirement", "20")
+    db.set_setting(client.db, "assumed_inflation_pct", "1")  # moves the expected rate off the default
+    client.db.commit()
+    rate = "%g" % round(projection.retirement(client.db)["scenarios"][1]["rate"] * 100, 1)
+    assert rate != "4"
+    chip = f"{rate}% a year after inflation · today&#39;s shekels · before tax · <a href=\"/settings#retirement-projection\">"
+    page = client.get("/retirement").text
+    assert chip in page and f'<span id="whatif-chip-rate">{rate}</span>% a year after inflation' in page
+    assert chip in client.get("/?range=retire").text
+    assert "4% a year after inflation · today&#39;s shekels · before tax</p>" in client.get("/goals?income=15000").text

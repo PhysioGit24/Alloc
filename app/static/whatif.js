@@ -47,6 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('monthly-value').textContent = fmtMoney(monthlySavings);
     document.getElementById('pension-monthly-value').textContent = fmtMoney(monthlyPension);
     document.getElementById('rate-value').textContent = Math.round(read(form.rate) * 10) / 10;
+    document.getElementById('whatif-chip-rate').textContent = Math.round(read(form.rate) * 10) / 10;
     // Never rewrite the box someone is typing in.
     numbers.forEach((n) => { if (n !== document.activeElement) n.value = Math.round(read(form[n.dataset.for])); });
   }

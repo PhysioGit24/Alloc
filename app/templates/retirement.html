@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Pension and Hishtalmut') }}{% endblock %}
 {% block content %}
+{% from "_ui.html" import assumptions with context %}
 <nav class="chips" aria-label="{{ _('Buckets') }}">
   {% for key, label in GROUPS.items() %}
   <a class="chip" href="/accounts?g={{ key }}" aria-current="false">{{ _(label) }}</a>
@@ -18,6 +19,7 @@
       {% set e = proj.scenarios[1] %}
       <p><strong>{{ _("About {total} a month in retirement (today's shekels, before tax)", total=e.total|money) }}</strong></p>
       <p class="note">{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=e.pension_income|money, savings=e.savings_income|money) }}</p>
+      {{ assumptions('%g'|format((e.rate * 100)|round(1))) }}
     </section>
     <div class="wallet-actions">
       <a class="button" href="#whatif-form">{{ _('What if?') }}</a>
@@ -99,6 +101,7 @@
     <button class="primary whatif-submit">{{ _('Recalculate') }}</button>
     <a href="/retirement">{{ _('Reset to our plan') }}</a>
   </form>
+  {% set chip_rate %}<span id="whatif-chip-rate">{{ '%g'|format((whatif.rate * 100)|round(1)) }}</span>{% endset %}{{ assumptions(chip_rate) }}
   <p>{{ _('Projected total at retirement:') }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
   <p>{{ _('A month in retirement') }}: <strong id="whatif-income">{{ whatif.income.total|money }}</strong></p>
   {% set p %}<span id="whatif-pension-income">{{ whatif.income.pension_income|money }}</span>{% endset %}{% set sv %}<span id="whatif-savings-income">{{ whatif.income.savings_income|money }}</span>{% endset %}<p>{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=p, savings=sv) }}</p>

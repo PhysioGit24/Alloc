@@ -53,10 +53,12 @@ Files: `app/projection.py`, `app/templates/retirement.html`, `app/static/whatif.
   `whatif.js` mirrors the new formula. Test: the page shows one monthly figure for the
   Expected scenario, and the JS formula matches `projection` on a fixed input (existing
   mirror test pattern, if any; otherwise a Python test of the server-side GET).
-- [ ] 8. Assumptions chip partial: "4% a year after inflation · today's shekels · before tax ·
+- [x] 8. Assumptions chip partial: "4% a year after inflation · today's shekels · before tax ·
   Edit" linking to the matching Settings fields. Show it next to every projected number:
   retirement headline, What if?, the goal planner footnote, the Overview retirement range.
   Test: each of those pages renders the chip with the values from Settings.
+  (On Goals the chip is on the early-retirement rule only. The planner compounds at each bucket's past
+  return, not adjusted for inflation, so "after inflation" would be wrong under its footnote.)
 - [ ] 9. Rename "monthly" labels so the three meanings are distinct: "You've been saving
   {x} a month" (log average), "Your goals need {x} a month" (planner), "Try saving {x} a
   month" (slider).

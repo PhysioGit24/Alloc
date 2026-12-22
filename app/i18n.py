@@ -365,6 +365,8 @@ HE = {
     "About {total} a month in retirement (today's shekels, before tax)": "בערך {total} בחודש בפרישה (בשקלים של היום, לפני מס)",
     "{pension} from pension and Hishtalmut · {savings} from savings": "{pension} מפנסיה והשתלמות · {savings} מהחסכונות",
     "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
+    "{rate}% a year after inflation · today's shekels · before tax": "{rate}% בשנה אחרי אינפלציה · בשקלים של היום · לפני מס",
+    "Edit": "עריכה",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
     # Year-end
     "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",
