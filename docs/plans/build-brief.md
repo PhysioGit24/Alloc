@@ -1,6 +1,6 @@
 # Build brief: technical plan
 
-Status: plan only, waiting for Eshed's OK (2026-12-21). No feature code yet.
+Status: decisions taken (Eshed, 2026-12-22, see section 7). Next: Phase 0.
 Source: Eshed's build brief of 21 December 2026, checked against `main` at PR #27.
 
 ## 1. Where the brief and the code disagree
@@ -172,3 +172,16 @@ After Phase 0: five couples run a session on a prepared install with demo data. 
 6. New: OK to store withdrawals in their own table instead of a negative allocation (the table's key blocks the earlier choice)?
 7. New: OK to move UX plan Phases 3, 5 and 6 out of Phase 0 (to Phase 4 and the testing backlog)?
 8. New: RiseUp in Python (option c), not the Node package?
+
+## 7. Decisions (Eshed, 2026-12-22)
+
+1. Phase 1 stays in the private repo; it goes public once it works on two phones.
+2. RiseUp terms are not a hard block: build Phase 2; Eshed will contact RiseUp.
+3. Clearinghouse report: explained (from swiftness.co.il, about ₪14, or free through a licensed agent). Phase 3 stays blocked until Eshed has one.
+4. Hebrew review once there is something to test.
+5. No lawyer for now: add a clear "not investment advice" disclaimer (setup, session split step, fund search, README). Eshed accepts the risk. Added to Phase 0 as 0.D.
+6. Withdrawals get their own table (0.W).
+7. What if (UX plan Phase 3) moves to Phase 4. UX plan Phases 5 (household clarity) and 6 (copy, empty states) stay in Phase 0.
+8. RiseUp from Python (option c). Security and privacy come first.
+
+**0.D Disclaimer.** Files: `app/templates/` (setup, session split and buy steps, fund search, footer of Settings), `app/i18n.py`, `README.md`, `tests/test_web.py`. One line in English and Hebrew: "This app follows the rules and targets you set. It is not investment, tax or pension advice." Shown once in setup (with a tick to continue), and as small print on the split, buy and fund search pages. Test: each page renders the line in both languages.
