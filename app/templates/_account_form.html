@@ -25,6 +25,7 @@
     </span>
   </label>
   <p class="lookup-result" data-lookup-result aria-live="polite">{% if acc and acc.symbol %}{{ SOURCE_LABELS.get(acc.price_source, '')|tr }}{% elif adding %}{{ _('Leave it empty for a deposit or cash.') }}{% endif %}</p>
+  {% include "_disclaimer.html" %}
   {% if adding %}<p class="lookup-manual" data-manual hidden><button type="button" class="link">{{ _('No number? Add a deposit or cash instead') }}</button></p>{% endif %}
 
   <label data-name class="name-field">{{ _('Name') }} <input name="name" placeholder="{{ _('e.g. Bank deposit') }}"></label>

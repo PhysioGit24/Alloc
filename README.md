@@ -49,7 +49,7 @@ This assumes the server setup guide was followed.
 
 **Out of scope:** someone with root or Docker access to the server, malware on a device you're signed in on, a compromised passkey provider, and one household member hiding things from the other (both see everything).
 
-> **Not financial or tax advice.** The calculator, tax figures and projections are estimates based on what you type and on public data that can be late or wrong. Check anything that matters before you act on it.
+> **This app follows the rules and targets you set. It is not investment, tax or pension advice.** The calculator, tax figures and projections are estimates based on what you type and on public data that can be late or wrong. Check anything that matters before you act on it.
 
 ## What it does
 

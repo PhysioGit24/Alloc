@@ -31,6 +31,8 @@ def fresh(client, monkeypatch):
 
 
 def post(client, step, **data):
+    if step == "goals":
+        data.setdefault("understood", "1")
     r = client.post(f"/setup/{step}", data=data, follow_redirects=False)
     assert r.status_code == 303
     return r.headers["location"]
@@ -130,6 +132,7 @@ def test_funds_can_be_removed_and_not_added_twice(fresh):
 
 
 def test_unknown_fund_is_kept_under_its_number(fresh):
+    post(fresh, "goals")  # the disclaimer tick
     assert "We+couldn%27t+find+7654321" in add(fresh, "7654321")  # a typo, until it's typed twice
     assert "We+couldn%27t+find+7654322" in add(fresh, "7654322")
     assert "couldn%27t" in add(fresh, "7654321") and "error" not in add(fresh, "7654321")
@@ -140,6 +143,7 @@ def test_unknown_fund_is_kept_under_its_number(fresh):
 
 
 def test_finishing_again_after_a_problem_adds_nothing_twice(fresh):
+    post(fresh, "goals")  # the disclaimer tick
     add(fresh, "1111111")
     add(fresh, "3333333", "bonds")
     draft = json.loads(setting(fresh, "setup_draft"))
@@ -168,6 +172,7 @@ def test_names_are_escaped(fresh):
 
 
 def test_a_fund_in_dollars_has_a_value_right_after_setup(fresh, monkeypatch):
+    post(fresh, "goals")  # the disclaimer tick
     monkeypatch.setattr("app.sources.fetch_fx", lambda: [("2026-12-01", "USD", 3.5)])
     add(fresh, "1111111")
     draft = json.loads(setting(fresh, "setup_draft"))
@@ -195,3 +200,27 @@ def test_early_retirement_fills_in_financial_independence_not_retirement(fresh):
     fresh.post("/goals/fire", data={"income": "10,000"})
     goals = {r["name"]: r["target_amount"] for r in fresh.db.execute("SELECT * FROM goals")}
     assert goals == {"Retirement": 0, "Financial independence": 300_000_000}
+
+
+EN = "This app follows the rules and targets you set. It is not investment, tax or pension advice."
+HE = "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה."
+
+
+@pytest.mark.parametrize("lang, line, tick", [("en", EN, "I understand"), ("he", HE, "הבנתי")])
+def test_the_disclaimer_is_on_every_page_that_needs_it(fresh, lang, line, tick):
+    fresh.users["Alex"]["language"] = lang
+    page = fresh.get("/setup?step=goals").text
+    assert line in page and tick in page
+    month = date.today().strftime("%Y-%m")
+    fresh.post(f"/session/{month}/plan", data={"savings_amount": "1000", "next": "split"})
+    for url in (f"/session/{month}?step=split", f"/session/{month}?step=buy", "/accounts/add", "/settings"):
+        assert line in fresh.get(url).text, url
+
+
+def test_setup_does_not_advance_without_the_tick(fresh):
+    assert post(fresh, "goals", understood="", goal_car="1").startswith("/setup?step=goals&error=")
+    assert setting(fresh, "setup_draft") is None
+    assert post(fresh, "finish").startswith("/setup?step=goals&error=")
+    assert setting(fresh, "setup_done") is None
+    post(fresh, "goals")
+    assert 'name="understood"' not in fresh.get("/setup?step=goals").text

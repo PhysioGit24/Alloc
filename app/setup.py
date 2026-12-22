@@ -43,6 +43,7 @@ ACCOUNTS = {
 WITH_BALANCE = ("bank", "hishtalmut", "pension")
 PLACES = {"long_term": "Investment account", "ira": "IRA"}
 MAX_FUNDS = 60
+UNDERSTOOD = "Tick “I understand” to continue."
 
 
 def load(conn) -> dict | None:
@@ -293,6 +294,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
         draft = draft_or_none()
         if draft is None:
             return RedirectResponse("/", status_code=303)
+        if not draft.get("understood"):  # the step links can jump past the first step
+            return go("goals", UNDERSTOOD)
         # Each account is saved exactly as the Accounts page would. What is in is noted as
         # it goes, so trying again after a problem never adds anything twice.
         written = draft.setdefault("written", [])
@@ -333,6 +336,10 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
         form = await request.form()
         try:
             answers = READERS[step](form)
+            if step == "goals" and not draft.get("understood"):
+                if not form.get("understood"):
+                    raise ValueError(UNDERSTOOD)
+                answers["understood"] = True
         except ValueError as exc:
             return go(step, str(exc))
         _save(conn, {**draft, **answers})
