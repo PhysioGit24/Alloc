@@ -238,3 +238,33 @@ def test_gains_by_owner_splits_joint_and_keeps_others_separate(conn):
     ]
     out = tax.gains_by_owner(conn, rows)
     assert out == {"Alex": 700_00, "Partner": 500_00}
+
+
+# ---- sell-calculator PR 1: findings 1-3, xfail until the named step fixes them --
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="sell-calculator PR 1 step 1")
+def test_foreign_fx_on_ils_quoted_fund_uses_tax_currency(conn):
+    conn.executemany("INSERT INTO fx (date, currency, rate) VALUES (?, 'USD', ?)",
+                     [("2024-01-01", 3.00), ("2026-01-01", 3.60)])
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(accounts)")}
+    extra = {"tax_currency": "USD"} if "tax_currency" in cols else {}
+    acc_id = add(conn, "TASE 1159250", "long_term", currency="ILS", symbol="1159250",
+                 tax_method="foreign_fx", invested=10_000_00, invested_date="2024-01-01", **extra)
+    acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, acc, value=15_000_00, today="2026-01-01")
+    assert r["taxable_gain"] == 3_000_00
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="sell-calculator PR 1 step 4")
+@pytest.mark.parametrize("day, index", [("2024-01-10", 101.0), ("2024-01-20", 102.0)])
+def test_cpi_at_is_last_published_before_the_day(conn, day, index):
+    conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
+                     [("2023-10", 100.0), ("2023-11", 101.0), ("2023-12", 102.0), ("2024-01", 103.0)])
+    assert tax.cpi_at(conn, day) == index
+
+
+@pytest.mark.xfail(strict=True, raises=TypeError, reason="sell-calculator PR 1 step 6")
+def test_surtax_counts_other_income():
+    # 700,000 salary + 100,000 gain, threshold 721,560: 3% of 78,440. No 2% part.
+    due = tax.surtax_amount({"Alex": 100_000_00}, 721_560_00, other_income={"Alex": 700_000_00})
+    assert due == 2_353_20
