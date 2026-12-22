@@ -421,7 +421,10 @@ def create_app() -> FastAPI:
         return rows
 
     def usual_monthly() -> int:
-        return sum(planner.recent_monthly(conn, b) for b in BUCKETS)
+        """The average deposit over recent approved months (withdrawals don't lower it)."""
+        return round(conn.execute(
+            "SELECT COALESCE(AVG(savings_amount), 0) FROM (SELECT savings_amount FROM sessions "
+            "WHERE status = 'approved' ORDER BY month DESC LIMIT ?)", (planner.RECENT_MONTHS,)).fetchone()[0])
 
     def unusual(savings: int) -> bool:
         """Over three times the recent average, or more than all the savings there are."""
@@ -443,10 +446,7 @@ def create_app() -> FastAPI:
                          if p.months_left and p.status not in ("past_due", "unreachable"))
         last = conn.execute("SELECT savings_amount FROM sessions WHERE status = 'approved' AND month < ? "
                             "ORDER BY month DESC LIMIT 1", (month,)).fetchone()
-        # A plan can be saved as ₪0, so the amount alone doesn't say whether one was.
-        saved = bool(session["savings_amount"]) or conn.execute(
-            "SELECT 1 FROM audit_log WHERE action = 'plan_saved' AND json_extract(detail, '$.month') = ? LIMIT 1",
-            (month,)).fetchone() is not None
+        saved = logic.plan_saved(conn, session)
         # One step per screen. Without ?step= the session opens where it left off:
         # the amount until one is saved, then the split.
         step = request.query_params.get("step")
@@ -458,6 +458,8 @@ def create_app() -> FastAPI:
             step = ("approve" if approvers else "split") if saved or taken else ("amount" if typed or not funds_to_update else "balances")
         if saved and not session["savings_amount"] and step in ("split", "buy"):
             step = "approve"  # ₪0: nothing to split or buy
+        if step == "approve" and not saved:
+            step = "amount"  # nothing to approve yet
         pending = request.session.pop("unusual", None) if step == "amount" else None
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
@@ -466,7 +468,7 @@ def create_app() -> FastAPI:
             pending=pending if pending and pending["month"] == month else None,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
-            approvers=approvers,
+            approvers=approvers, plan=logic.plan_fingerprint(conn, session),
             transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
                        for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
@@ -541,10 +543,13 @@ def create_app() -> FastAPI:
         return RedirectResponse(f"/session/{month}?step=buy", status_code=303)
 
     @app.post("/session/{month}/approve")
-    def session_approve(month: str, user=Depends(current_user)):
+    def session_approve(month: str, plan: str = Form(""), user=Depends(current_user)):
         session = logic.get_or_create_session(conn, _month(month))
         if session["status"] != "approved":  # the partner's sheet, still open, or a double tap
             try:
+                # An unsaved month has no sheet to be stale, so it gets approve()'s own message.
+                if logic.plan_saved(conn, session) and plan != logic.plan_fingerprint(conn, session):
+                    raise ValueError("The plan changed since you opened it. Check it and approve again.")
                 logic.approve(conn, session, user["id"], user["name"])
             except ValueError as exc:
                 return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)

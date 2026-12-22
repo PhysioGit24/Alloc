@@ -58,13 +58,13 @@
 <p class="lbl">{{ _('Step {n} of {total}', n=order.index(step) + 1, total=order|length) }}</p>
 <ol class="steps" aria-label="{{ _('Steps') }}">
   {% for key, label in steps.items() %}
-  {% set skipped = saved and not session.savings_amount and key in ('split', 'buy') %}
+  {% set skipped = (saved and not session.savings_amount and key in ('split', 'buy')) or (not saved and key == 'approve') %}
   <li class="{{ 'current' if key == step else ('done' if loop.index0 < order.index(step) else '') }}">
     {% if skipped %}<span>{{ _(label) }}</span>{% else %}<a href="/session/{{ m }}?step={{ key }}"{% if key == step %} aria-current="step"{% endif %}>{{ _(label) }}</a>{% endif %}
   </li>
   {% endfor %}
 </ol>
-{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
+{% if error and step != 'approve' %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 
 {% if step == 'balances' %}
 <form method="post" action="/session/{{ m }}/balances">
@@ -90,13 +90,15 @@
 {% if pending %}
 <form method="post" action="/session/{{ m }}/plan" class="card" role="alert">
   <p><strong>{{ pending.savings|money }}</strong></p>
-  <p>{{ _("That's more than usual. Did you mean {amount}?", amount=(pending.savings / 1000)|round|int|money) }}</p>
+  {% set typo = (pending.savings / 1000)|round|int %}
+  {% set offer = typo and typo <= 3 * usual %}
+  <p>{% if offer %}{{ _("That's more than usual. Did you mean {amount}?", amount=typo|money) }}{% else %}{{ _("That's more than usual.") }}{% endif %}</p>
   {% for name, value in pending.fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% for bucket in pending.remove %}<input type="hidden" name="withdraw_remove" value="{{ bucket }}">{% endfor %}
   <input type="hidden" name="notes" value="{{ session.notes or '' }}">
   <input type="hidden" name="next" value="split">
   <input type="hidden" name="confirmed" value="1">
-  <button class="ghost" name="savings_amount" value="{{ (pending.savings / 1000)|round|int|money_input }}">{{ _('Use {amount}', amount=(pending.savings / 1000)|round|int|money) }}</button>
+  {% if offer %}<button class="ghost" name="savings_amount" value="{{ typo|money_input }}">{{ _('Use {amount}', amount=typo|money) }}</button>{% endif %}
   <button class="primary" name="savings_amount" value="{{ pending.savings|money_input }}">{{ _("Yes, it's right") }}</button>
 </form>
 {% endif %}
@@ -188,7 +190,7 @@
 <p class="muted">{{ _("Targets are set on each bucket's Edit funds page.") }}</p>
 {% include "_disclaimer.html" %}
 <div class="step-nav"><a class="back" href="/session/{{ m }}?step=split">{{ _('Back') }}</a></div>
-<div class="dock"><a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a></div>
+{% if saved %}<div class="dock"><a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a></div>{% endif %}
 {% endif %}
 </div>
 
@@ -197,6 +199,7 @@
 <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
 <div class="sheet-grip" aria-hidden="true"></div>
 <p class="question" id="sheet-title">{{ _('Approve {n} orders?', n=orders|length) if orders else _('Approve {month}', month=m|month_label(short=True)) }}</p>
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if not session.savings_amount %}<p>{{ _("Nothing to invest this month. That's fine, we'll note it.") }}</p>{% endif %}
 {% if orders %}
 <p class="muted">{{ _("This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.", month=m|month_label(short=True)) }}</p>
@@ -214,7 +217,7 @@
   {% for w in taken %}<p>{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}</p>{% endfor %}
 </section>
 <p class="muted">{{ _('Either of you can approve. The month locks right away.') }}</p>
-<form method="post" action="/session/{{ m }}/approve"><button class="primary block">{% if orders %}{{ _('Approve {n} orders · {amount}', n=orders|length, amount=session.savings_amount|money) }}{% else %}{{ _('Approve as {name}', name=user.name) }}{% endif %}</button></form>
+<form method="post" action="/session/{{ m }}/approve"><input type="hidden" name="plan" value="{{ plan }}"><button class="primary block">{% if orders %}{{ _('Approve {n} orders · {amount}', n=orders|length, amount=session.savings_amount|money) }}{% else %}{{ _('Approve as {name}', name=user.name) }}{% endif %}</button></form>
 <div class="step-nav"><a class="back sheet-cancel" href="/session/{{ m }}?step={{ before }}">{{ _('Cancel') if orders else _('Back') }}</a></div>
 </section>
 <script src="/static/sheet.js"></script>

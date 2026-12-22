@@ -276,9 +276,9 @@ def test_the_review_says_an_account_without_funds_is_not_saved():
 def approve_month(client, savings):
     month = logic.current_month()
     client.post(f"/session/{month}/plan", data={"savings_amount": savings})
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     client.switch("Partner")
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     return [tuple(r) for r in client.db.execute("SELECT description, amount, account_id FROM transfers")]
 
 

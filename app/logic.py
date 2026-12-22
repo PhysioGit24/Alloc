@@ -1,4 +1,5 @@
 """Business rules: balances, bucket summaries, the monthly session and the decision log."""
+import hashlib
 import json
 import math
 import re
@@ -378,6 +379,20 @@ def _withdrawal_set(conn, session_id: int) -> set[tuple]:
     return {tuple(r) for r in withdrawals(conn, session_id)}
 
 
+def plan_saved(conn, session) -> bool:
+    """A plan can be saved as ₪0, so the amount alone doesn't say whether one was."""
+    return bool(session["savings_amount"]) or conn.execute(
+        "SELECT 1 FROM audit_log WHERE action = 'plan_saved' AND json_extract(detail, '$.month') = ? LIMIT 1",
+        (session["month"],)).fetchone() is not None
+
+
+def plan_fingerprint(conn, session) -> str:
+    """What the Approve button was looking at: the amount, the split and the withdrawals."""
+    plan = [session["savings_amount"], sorted(allocations(conn, session["id"]).items()),
+            sorted(_withdrawal_set(conn, session["id"]))]
+    return hashlib.sha256(json.dumps(plan).encode()).hexdigest()
+
+
 def calculator_results(conn, session) -> list[calculator.Result]:
     from . import portfolio  # portfolio builds on this module
     return portfolio.session_results(conn, session)
@@ -386,6 +401,8 @@ def calculator_results(conn, session) -> list[calculator.Result]:
 def approve(conn, session, user_id: int, user_name: str) -> None:
     """Record the approval and lock the month: either partner's is enough."""
     _require_draft(session)
+    if not plan_saved(conn, session):
+        raise ValueError("Save the plan before approving.")
     if session["savings_amount"] and not allocations(conn, session["id"]):
         raise ValueError("save the split before approving")
     with transaction(conn):

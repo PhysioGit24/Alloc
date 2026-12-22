@@ -106,9 +106,9 @@ def test_session_approval_lists_unit_purchases(client):
     # 1000 ILS deposited, minus the 350 ILS set to stay in the account: 650 ILS invested,
     # 6 whole units at 100 ILS each.
     client.post(f"/session/{month}/plan", data={"savings_amount": "1000", "alloc_long_term": "1000"})
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     client.switch("Partner")
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     rows = [r[0] for r in db.execute("SELECT description FROM transfers")]
     assert rows == ["Buy 6 units of World ETF", "Left as cash from Long-term portfolio"]
     assert db.execute("SELECT SUM(amount) FROM transfers").fetchone()[0] == 1000_00  # nothing goes missing
