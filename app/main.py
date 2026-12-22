@@ -1436,7 +1436,10 @@ def create_app() -> FastAPI:
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
-        return render(request, "settings.html", user, values=values)
+        year = date.today().year
+        people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
+                  for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
+        return render(request, "settings.html", user, values=values, people=people, year=year)
 
     @app.post("/settings/language")
     def language_save(user=Depends(current_user), language: str = Form(...)):
@@ -1456,6 +1459,7 @@ def create_app() -> FastAPI:
         anomaly_pct: str = Form("5"), assumed_inflation_pct: str = Form("2.5"),
         capital_gains_rate: str = Form("25"), include_surtax: str = Form("0"),
         surtax_threshold: str = Form("721560"), exposure_max_pct: str = Form("70"),
+        other_income: list[str] = Form([]), other_income_user: list[int] = Form([]),
     ):
         def read(label: str, text: str, lowest: float, highest: float, whole: bool = False) -> float:
             try:
@@ -1484,6 +1488,12 @@ def create_app() -> FastAPI:
         cg_rate = read("Capital gains tax rate", capital_gains_rate, 0, 100)
         threshold = read_money("Surtax threshold", surtax_threshold)
         exposure_max = read("Alert when one market is above", exposure_max_pct, 1, 100)
+        incomes = []  # blank stays blank: unknown, not zero
+        for person, text in zip(other_income_user, other_income):
+            amount = read_money("Other taxable income", text) if text.strip() else None
+            if amount is not None and amount < 0:
+                raise HTTPException(400, "Other taxable income: type an amount such as 12,000. Nothing was saved.")
+            incomes.append((person, "" if amount is None else str(amount)))
         if lo > hi:
             raise HTTPException(400, "Emergency fund: the minimum months can't be above the maximum. Nothing was saved.")
         with transaction(conn):
@@ -1500,6 +1510,8 @@ def create_app() -> FastAPI:
             db.set_setting(conn, "include_surtax", "1" if include_surtax == "1" else "0")
             db.set_setting(conn, "surtax_threshold", str(threshold))
             db.set_setting(conn, "exposure_max_pct", f"{exposure_max:g}")
+            for person, amount in incomes:
+                db.set_setting(conn, tax.other_income_key(date.today().year, person), amount)
             audit(conn, user["name"], "settings_saved")
         return RedirectResponse("/settings", status_code=303)
 

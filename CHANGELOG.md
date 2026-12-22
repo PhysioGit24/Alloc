@@ -4,6 +4,13 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Tax estimate fixes
+
+- A fund's tax index (CPI or a currency) is set on its screen; suggested for TASE 1159250 and 1183441. A dollar-linked fund quoted in shekels now gets its currency adjustment
+- The CPI used is the last one published before the day, and older index bases are linked to the latest, so inflation across a base change is no longer lost. The stored index is only corrected once the daily job has run after deploying
+- Surtax is 3% on all income plus 2% on capital income above the threshold, and needs each person's other taxable income for the year (Settings). The saved threshold is kept
+- The net worth page warns when the year is past the one the tax rules were checked for
+
 ### Import from a broker file
 
 - Import funds and every purchase from an Excellence export file (transactions, and optionally holdings). Nothing is saved until you confirm the preview; the files and your account number are never stored

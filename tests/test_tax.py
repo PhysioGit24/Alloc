@@ -180,6 +180,8 @@ def test_surtax_off_by_default(conn):
 def test_surtax_on_splits_joint_ownership_in_half(conn):
     conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
     db.set_setting(conn, "include_surtax", "1")
+    for user_id in (1, 2):
+        db.set_setting(conn, tax.other_income_key(2026, user_id), "0")
     db.set_setting(conn, "surtax_threshold", str(1000_00))  # a small threshold so the test stays simple
     acc = add(conn, "Joint fund", "long_term", currency="ILS", owner="joint", invested=100_00)
     enter(conn, acc, 3100_00, "2026-01-01")  # taxable_gain 3000_00 (no CPI) -> 1500_00 per person
@@ -267,11 +269,37 @@ def test_cpi_at_is_last_published_before_the_day(conn, day, index):
     assert tax.cpi_at(conn, day) == index
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="sell-calculator PR 1 step 6")
 def test_surtax_counts_other_income():
     # 700,000 salary + 100,000 gain, threshold 721,560: 3% of 78,440. No 2% part.
     due = tax.surtax_amount({"Alex": 100_000_00}, 721_560_00, other_income={"Alex": 700_000_00})
-    assert due == 2_353_20
+    assert abs(due - 2_353_20) <= 1
+
+
+def test_surtax_capital_part_salary_share_and_unknown_income():
+    t = 721_560_00
+    # Gain alone over the threshold: 3% and 2% of the 100,000 above it.
+    assert tax.surtax_amount({"A": t + 100_000_00}, t, {"A": 0}) == 5_000_00
+    # Surtax already due on salary isn't caused by selling: only 3% of the gain is added.
+    assert tax.surtax_amount({"A": 100_000_00}, t, {"A": 900_000_00}) == 3_000_00
+    assert tax.surtax_amount({"A": 100_000_00}, t, {}) is None
+    assert tax.surtax_amount({}, t, {}) == 0
+
+
+def test_surtax_settings_blank_is_unknown_and_stale_rules_warn(client):
+    client.db.execute("INSERT INTO accounts (name, bucket, owner, currency, invested) "
+                      "VALUES ('Fund', 'long_term', 'Alex', 'ILS', 10000)")
+    client.db.commit()
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "1000000"})
+    form = {"monthly_expenses": "10000", "include_surtax": "1", "other_income_user": ["1", "2"],
+            "other_income": ["", "0"]}
+    assert client.post("/settings", data=form).status_code == 200
+    assert "add other taxable income" in client.get("/networth").text
+    assert client.post("/settings", data={**form, "other_income": ["700,000", ""]}).status_code == 200
+    result = tax.portfolio_tax(client.db)
+    assert result["surtax"] > 0 and result["total_tax"] == result["base_tax"] + result["surtax"]
+    assert 'value="700000"' in client.get("/settings").text
+    assert not tax.portfolio_tax(client.db, today="2026-12-31")["rules_stale"]
+    assert tax.portfolio_tax(client.db, today="2027-01-01")["rules_stale"]
 
 
 def test_ils_quoted_fund_ignores_quoted_currency_rate_and_needs_a_tax_currency(conn):

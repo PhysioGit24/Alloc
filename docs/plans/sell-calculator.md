@@ -95,8 +95,8 @@ Files: `app/tax.py`, `app/db.py`, account form and routes, Settings, `app/i18n.p
 - [x] 3. Ask about any other Irish fund: "Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya."
 - [x] 4. Replace `cpi_at(day)` with "last published before the day": from the 16th, last month's index; until the 15th, the month before. CBS sometimes publishes a day early, so the 15th can be one month off. Accept and document that.
 - [x] 5. Check that the CBS request returns history back to the oldest lot. A missing index must show as an estimate.
-- [ ] 6. Split surtax into its 3% and 2% parts. Ask each person for other taxable income this year; without it, show "can't estimate surtax".
-- [ ] 7. Keep rates and thresholds together with "last checked" and tax year. Warn when the year is newer.
+- [x] 6. Split surtax into its 3% and 2% parts. Ask each person for other taxable income this year; without it, show "can't estimate surtax".
+- [x] 7. Keep rates and thresholds together with "last checked" and tax year. Warn when the year is newer.
 
 Done when: 1159250 gives the currency-adjusted gain, 10 January 2024 uses November 2023's index, and the surtax example gives about ₪2,353.
 

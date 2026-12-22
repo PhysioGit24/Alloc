@@ -48,6 +48,8 @@
     {{ _('Tax at {rate}%: {amount}', rate=(tax_summary.rate * 100)|round(0)|int, amount=base) }}
     {% if tax_summary.surtax %}{{ _('+ {amount} מס יסף surtax', amount=tax_summary.surtax|money) }}{% endif %}
     {{ _('= {amount} total.', amount=total) }}</p>
+  {% if tax_summary.surtax is none %}<p class="muted">{{ _("Can't estimate surtax: add other taxable income in Settings") }}</p>{% endif %}
+  {% if tax_summary.rules_stale %}<p class="muted">{{ _('Tax rules last checked for {year}; they may have changed.', year=tax_summary.rules_year) }}</p>{% endif %}
   {% if tax_summary.surtax_hint %}<p class="muted">{{ _('Your gain for the year is above the מס יסף threshold - selling over more than one year would avoid some of the surtax.') }}</p>{% endif %}
   {% if tax_summary.unknown_cost %}
   {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}
@@ -55,7 +57,7 @@
   {% endif %}
   <details class="sub">
     <summary>{{ _('How this is calculated') }}</summary>
-    <p class="muted">{{ _("This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 5% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.", rate=(tax_summary.rate * 100)|round(0)|int) }}</p>
+    <p class="muted">{{ _("This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 3% on income above the threshold, plus 2% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.", rate=(tax_summary.rate * 100)|round(0)|int) }}</p>
   </details>
 </section>
 {% for i in nw['items'] %}

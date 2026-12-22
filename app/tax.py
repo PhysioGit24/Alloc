@@ -25,7 +25,14 @@ from datetime import date
 from . import estimates, projection
 from .db import get_setting
 
-SURTAX_RATE = 0.05
+# Amounts in agorot. Sources: Form 1325 (2025)
+# https://www.gov.il/BlobFolder/service/reporting-and-payment-2025-annual-tax-report-for-individuals/he/Service_Pages_Income_tax_annual-report-2026_1325-2025-ACC.pdf
+# and, for the surtax (מס יסף), Tax Authority instruction 5/2025
+# https://www.gov.il/BlobFolder/policy/inst-05-2025/he/IncomeTax_inst-05-2025.pdf
+# surtax_all applies to all taxable income above the threshold, surtax_capital on top
+# of it to capital income that passes the threshold by itself.
+TAX_RULES = {"tax_year": 2026, "last_checked": "2026-12-22", "capital_gains_rate": 0.25,
+             "surtax_threshold": 72_156_000, "surtax_all": 0.03, "surtax_capital": 0.02}
 
 # Tax index by TASE number, read from the fund's tax annex: (index, annex, last checked).
 # Only ever a suggestion - never written over a saved choice.
@@ -146,6 +153,8 @@ def gains_by_owner(conn, rows: list[dict]) -> dict[str, int]:
         if gain <= 0:
             continue
         owner = (r["account"]["owner"] or "joint").strip() or "joint"
+        if owner == "joint" and len(users) == 1:
+            owner = users[0]
         if owner == "joint" and len(users) == 2:
             half = gain // 2
             out[users[0]] = out.get(users[0], 0) + half
@@ -155,9 +164,22 @@ def gains_by_owner(conn, rows: list[dict]) -> dict[str, int]:
     return out
 
 
-def surtax_amount(gain_by_owner: dict[str, int], threshold: int, rate: float = SURTAX_RATE) -> int:
-    """מס יסף: an extra `rate` on each person's capital gain above `threshold`."""
-    return sum(round(max(0, g - threshold) * rate) for g in gain_by_owner.values())
+def other_income_key(year: int | str, user_id: int) -> str:
+    """Settings key for a person's other taxable income; per year, so it is never carried over."""
+    return f"other_income_{year}_{user_id}"
+
+
+def surtax_amount(gain_by_owner: dict[str, int], threshold: int, other_income: dict[str, int]) -> int | None:
+    """מס יסף caused by selling: what each person's gain adds on top of their other income.
+    None when someone with a gain has no other income on record - never guessed."""
+    total = 0
+    for owner, gain in gain_by_owner.items():
+        other = other_income.get(owner)
+        if other is None:
+            return None
+        added = max(0, other + gain - threshold) - max(0, other - threshold)
+        total += round(added * TAX_RULES["surtax_all"] + max(0, gain - threshold) * TAX_RULES["surtax_capital"])
+    return total
 
 
 def portfolio_tax(conn, today: str | None = None, values: dict | None = None) -> dict:
@@ -167,7 +189,7 @@ def portfolio_tax(conn, today: str | None = None, values: dict | None = None) ->
 
     today = today or date.today().isoformat()
     values = values if values is not None else estimates.current_values(conn)
-    rate = float(get_setting(conn, "capital_gains_rate") or 25) / 100
+    rate = float(get_setting(conn, "capital_gains_rate") or TAX_RULES["capital_gains_rate"] * 100) / 100
     rows: list[dict] = []
     pension_value = 0
 
@@ -210,15 +232,23 @@ def portfolio_tax(conn, today: str | None = None, values: dict | None = None) ->
     net_gain = max(0, total_gain - total_loss)
     carry_forward = max(0, total_loss - total_gain)
     base_tax = round(rate * net_gain)
-    threshold = int(get_setting(conn, "surtax_threshold") or 72_156_000)
+    threshold = int(get_setting(conn, "surtax_threshold") or TAX_RULES["surtax_threshold"])
     surtax_on = get_setting(conn, "include_surtax") == "1"
-    surtax = surtax_amount(gains_by_owner(conn, taxable_rows), threshold) if surtax_on else 0
+    surtax = 0
+    if surtax_on:
+        other = {}
+        for u in conn.execute("SELECT id, name FROM users"):
+            saved = get_setting(conn, other_income_key(today[:4], u["id"]))
+            if saved:
+                other[u["name"]] = int(saved)
+        surtax = surtax_amount(gains_by_owner(conn, taxable_rows), threshold, other)
 
     return {
         "rows": rows, "pension_value": pension_value, "rate": rate,
         "total_gain": total_gain, "total_loss": total_loss, "net_gain": net_gain,
         "carry_forward": carry_forward, "base_tax": base_tax, "surtax": surtax,
-        "total_tax": base_tax + surtax, "unknown_cost": [r for r in rows if r.get("cost_unknown")],
+        "total_tax": base_tax + (surtax or 0),
+        "rules_year": TAX_RULES["tax_year"], "rules_stale": int(today[:4]) > TAX_RULES["tax_year"], "unknown_cost": [r for r in rows if r.get("cost_unknown")],
         "surtax_threshold": threshold,
         "surtax_hint": surtax_on and net_gain > threshold,
     }

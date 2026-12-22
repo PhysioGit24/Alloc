@@ -29,6 +29,11 @@
   <label class="inline">{{ _('Include מס יסף (surtax) on large gains') }}
     <input type="checkbox" name="include_surtax" value="1" {% if values.include_surtax == '1' %}checked{% endif %}></label>
   <label>{{ _('מס יסף threshold per person, per year (₪)') }} <input name="surtax_threshold" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.surtax_threshold|int / 100) }}"></label>
+  {% for id, name, income in people %}
+  <input type="hidden" name="other_income_user" value="{{ id }}">
+  <label>{{ _('Other taxable income of {name} in {year} (₪, for the surtax)', name=name, year=year) }}
+    <input name="other_income" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" value="{{ '%.0f'|format(income|int / 100) if income else '' }}"></label>
+  {% endfor %}
   <h2>{{ _('Exposure') }}</h2>
   <label>{{ _('Alert when one market is above (% of all your money)') }} <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
   <button class="primary">{{ _('Save') }}</button>

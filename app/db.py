@@ -275,7 +275,7 @@ DEFAULT_SETTINGS = {
     "assumed_inflation_pct": "2.5",  # long-run developed-market assumption; used to turn a
                                       # fund's raw historical yield into a "real returns" rate
     "capital_gains_rate": "25",      # % tax on real capital gains (Israeli individuals)
-    "include_surtax": "0",           # מס יסף: extra 5% on gains above the threshold, per person
+    "include_surtax": "0",           # מס יסף (3% + 2% above the threshold), per person
     "surtax_threshold": "72156000",  # agorot (₪721,560/year); frozen 2025-2027, update when it changes
     "exposure_max_pct": "70",        # alert when one market is above this % of all the money
 }
