@@ -301,3 +301,28 @@ def test_a_bad_amount_is_explained(client, typed):
     assert "step=amount" in str(r.url)
     assert "Type an amount such as 3,000. To record money taken out, use the toggle below." in r.text
     assert not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'plan_saved'").fetchone()
+
+
+def test_an_unusual_amount_asks_to_confirm(client):
+    _past_months(client, 500_000)
+    saved = "SELECT savings_amount FROM sessions WHERE month = '2026-10'"
+    data = {"savings_amount": "999,999,999", "next": "split", "withdraw_amount": "100",
+            "withdraw_bucket": "emergency", "withdraw_note": "car"}
+    page = client.post("/session/2026-10/plan", data=data).text
+    assert "more than usual. Did you mean \u2066₪1,000,000\u2069?" in page
+    assert 'name="confirmed"' in page and 'name="withdraw_note" value="car"' in page
+    assert client.db.execute(saved).fetchone()[0] == 0  # nothing saved yet
+    client.post("/session/2026-10/plan", data={**data, "confirmed": "1"})
+    assert client.db.execute(saved).fetchone()[0] == 999_999_999_00
+    assert client.db.execute("SELECT note FROM withdrawals").fetchone()[0] == "car"
+    # The same amount again, and one within three times the average, go straight through.
+    for amount in ("999,999,999", "15,000"):
+        r = client.post("/session/2026-10/plan", data={"savings_amount": amount, "next": "split"})
+        assert "more than usual" not in r.text
+
+
+def test_more_than_the_total_savings_asks_to_confirm(client):
+    client.post("/accounts", data={"name": "Cash", "bucket": "emergency"})
+    client.post("/session/2026-10/balances", data={"acc_1": "1,000"})
+    r = client.post("/session/2026-10/plan", data={"savings_amount": "2,000", "next": "split"})
+    assert "more than usual" in r.text

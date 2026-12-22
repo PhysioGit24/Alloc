@@ -86,6 +86,19 @@
 </form>
 
 {% elif step == 'amount' %}
+{% if pending %}
+<form method="post" action="/session/{{ m }}/plan" class="card" role="alert">
+  <p><strong>{{ pending.savings|money }}</strong></p>
+  <p>{{ _("That's more than usual. Did you mean {amount}?", amount=(pending.savings / 1000)|round|int|money) }}</p>
+  {% for name, value in pending.fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% for bucket in pending.remove %}<input type="hidden" name="withdraw_remove" value="{{ bucket }}">{% endfor %}
+  <input type="hidden" name="notes" value="{{ session.notes or '' }}">
+  <input type="hidden" name="next" value="split">
+  <input type="hidden" name="confirmed" value="1">
+  <button class="ghost" name="savings_amount" value="{{ (pending.savings / 1000)|round|int|money_input }}">{{ _('Use {amount}', amount=(pending.savings / 1000)|round|int|money) }}</button>
+  <button class="primary" name="savings_amount" value="{{ pending.savings|money_input }}">{{ _("Yes, it's right") }}</button>
+</form>
+{% endif %}
 <form method="post" action="/session/{{ m }}/plan">
   <label for="savings_amount" class="question">{{ _('How much is left to invest this month?') }}</label>
   <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" {{ MONEY_RULE }} required autocomplete="off"

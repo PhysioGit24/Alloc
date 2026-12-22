@@ -91,7 +91,7 @@ Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.
 - [x] 14. Server-side messages instead of a silent reload: a negative amount, text or an
   empty box redirect with `_err` and a plain message ("Type an amount such as 3,000. To
   record money taken out, use the toggle below."). Test: posting "-3000" shows the message.
-- [ ] 15. Sanity check: an amount more than 3x the recent average (or above the total
+- [x] 15. Sanity check: an amount more than 3x the recent average (or above the total
   savings) asks "That's more than usual. Did you mean {amount/1000}? · Yes, it's right".
   Test: posting 999,999,999 asks to confirm.
 - [ ] 16. ₪0: skip the split and buy steps and go to approval with "Nothing to invest this

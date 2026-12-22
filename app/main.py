@@ -416,6 +416,15 @@ def create_app() -> FastAPI:
                          "estimate": v[0] if v and v[1] else None})
         return rows
 
+    def usual_monthly() -> int:
+        return sum(planner.recent_monthly(conn, b) for b in BUCKETS)
+
+    def unusual(savings: int) -> bool:
+        """Over three times the recent average, or more than all the savings there are."""
+        usual = usual_monthly()
+        total = sum(s.balance for s in logic.bucket_summaries(conn) if s.key != "pension")
+        return bool((usual and savings > 3 * usual) or (total and savings > total))
+
     @app.get("/session/{month}", response_class=HTMLResponse)
     def session_page(request: Request, month: str, user=Depends(current_user)):
         session = logic.get_session(conn, _month(month))
@@ -424,7 +433,7 @@ def create_app() -> FastAPI:
         if not alloc:
             alloc = {logic.DEFAULT_DESTINATION: session["savings_amount"]}
         taken = logic.withdrawals(conn, session["id"])
-        usual = sum(planner.recent_monthly(conn, b) for b in BUCKETS)
+        usual = usual_monthly()
         # The same "Your goals need" figure as the Goals page.
         goals_need = sum(p.monthly_needed for p in planner.goal_plans(conn)
                          if p.months_left and p.status not in ("past_due", "unreachable"))
@@ -443,10 +452,12 @@ def create_app() -> FastAPI:
         if step not in SESSION_STEPS:
             # Once one partner has approved, the other only has to approve.
             step = ("approve" if approvers else "split") if session["savings_amount"] or taken else ("amount" if typed or not funds_to_update else "balances")
+        pending = request.session.pop("unusual", None) if step == "amount" else None
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
             session=session, alloc=alloc, hints=hints, taken=taken,
             usual=usual, goals_need=goals_need, last=last, saved=saved,
+            pending=pending if pending and pending["month"] == month else None,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
             approvers=approvers,
@@ -489,6 +500,13 @@ def create_app() -> FastAPI:
             placed = sum(v for b, v in allocation.items() if b != "long_term")
             if not form.get("alloc_long_term", "").strip():
                 allocation["long_term"] = max(0, savings - placed)
+            if (form.get("next") == "split" and not form.get("confirmed")
+                    and savings != session["savings_amount"] and unusual(savings)):
+                # Held in the cookie, like the invite link, so the note never lands in a URL.
+                request.session["unusual"] = {
+                    "month": month, "savings": savings, "remove": form.getlist("withdraw_remove"),
+                    "fields": {k: form.get(k, "") for k in ("withdraw_amount", "withdraw_bucket", "withdraw_note")}}
+                return RedirectResponse(f"/session/{month}?step=amount", status_code=303)
             withdrawal = None
             if form.get("withdraw_amount", "").strip():
                 withdrawal = (form.get("withdraw_bucket", ""), logic.parse_money(form.get("withdraw_amount")),
