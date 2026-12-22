@@ -19,7 +19,7 @@
 <div class="shell">
   {% if user %}
   <aside class="side">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">₪</span><span>{{ APP_NAME }}</span></a>
+    <a class="brand" href="/"><img class="brand-mark" src="/static/icon.svg" alt="" width="32" height="32"><span>{{ APP_NAME }}</span></a>
     {{ nav_groups(path) }}
     <div class="side-foot">{{ theme_toggle() }}</div>
   </aside>
