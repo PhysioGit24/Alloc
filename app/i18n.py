@@ -51,7 +51,7 @@ HE = {
     "See {year}": "לסיכום {year}",
     "At retirement, expected": "בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
-    "What if?": "מה אם?", "Savings, without pension": "חיסכון, בלי פנסיה",
+    "What if?": "מה אם?", "Ours to use": "זמין לנו",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
     "With pension": "כולל פנסיה", "After tax, without pension (estimate)": "אחרי מס, בלי פנסיה (הערכה)",
     "Savings over time": "החיסכון לאורך זמן",

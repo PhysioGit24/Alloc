@@ -339,10 +339,9 @@ def create_app() -> FastAPI:
         q = request.query_params
         chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
         values = estimates.current_values(conn)
-        nw = projection.net_worth(conn, values=values)
-        pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
-        nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
-                          "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
+        locked = pm.locked_ids(conn)
+        active = {r["id"] for r in conn.execute("SELECT id FROM accounts WHERE active = 1")}
+        ours = sum(v for i, (v, _) in values.items() if i in active - locked)
 
         # The chart on top: savings (entered and estimated) over a week to all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
@@ -352,22 +351,21 @@ def create_app() -> FastAPI:
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
             points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values,
-                                              exclude=("pension",))
+                                              exclude=locked)
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        hero_total, hero_base = nw_no_pension["net"], nw_no_pension["savings"]
-        timeline = projection.savings_timeline(conn, exclude=("pension",))
+        timeline = projection.savings_timeline(conn, exclude=locked)
         # One change: since the last approved month, or this month's before any was approved.
         approved = conn.execute("SELECT MAX(approved_at) FROM sessions WHERE status = 'approved'").fetchone()[0]
         before = [p for p in timeline if approved and p[0] <= approved[:10]]
         if before:
             since, value = before[-1]
-            changes = [{"label": None, "since": since, "amount": hero_base - value}] if hero_base != value else []
+            changes = [{"label": None, "since": since, "amount": ours - value}] if ours != value else []
         else:
-            changes = history.changes(timeline, hero_base, date.today())[-1:]
-        any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
+            changes = history.changes(timeline, ours, date.today())[-1:]
+        any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
         as_of = pm.prices_as_of(conn)
 
         return render(
@@ -375,7 +373,7 @@ def create_app() -> FastAPI:
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
-            hero_total=hero_total, hero_base=hero_base,
+            ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),

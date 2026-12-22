@@ -111,7 +111,7 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 `app/templates/funds.html`, `app/templates/networth.html`, `app/static/style.css`,
 `tests/test_web.py`.
 
-- [ ] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
+- [x] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
   unlocked) as the one big number. After-tax and with-pension move to Net worth.
 - [ ] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
   can sell" (long-term), "Locked" (Hishtalmut until its unlock date via

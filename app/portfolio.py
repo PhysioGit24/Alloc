@@ -1,6 +1,8 @@
 """Glue between the database and the calculator: which funds are in each portfolio,
 what they are worth today, and what one unit costs."""
-from . import calculator, estimates, logic, makeup, sources
+from datetime import date
+
+from . import calculator, estimates, logic, makeup, projection, sources
 from .db import BUCKETS, get_setting
 
 # The four "goal" tiles on the Accounts page (Emergency/Short-term/Long-term/IRA).
@@ -26,6 +28,22 @@ def group_of(account) -> str | None:
 def portfolio_of(account) -> str | None:
     g = group_of(account)
     return g if g in CALC_KEYS else None
+
+
+def liquidity_of(account, today: date | None = None) -> tuple[str, int | None]:
+    """("available" | "invested" | "locked", the year it unlocks when that's known)."""
+    if account["bucket"] == "pension" or group_of(account) == "ira":
+        return "locked", None
+    if account["bucket"] == "hishtalmut":
+        lock = projection.hishtalmut_liquidity(account["opened_on"], today)
+        if lock and lock["liquid"]:
+            return "invested", None
+        return "locked", int(lock["date"][:4]) if lock else None
+    return ("invested" if account["bucket"] == "long_term" else "available"), None
+
+
+def locked_ids(conn) -> set[int]:
+    return {a["id"] for a in conn.execute("SELECT * FROM accounts") if liquidity_of(a)[0] == "locked"}
 
 
 def market_price(conn, account) -> int | None:

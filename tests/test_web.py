@@ -1,6 +1,7 @@
 import pytest
 import sqlite3
 from datetime import date
+from conftest import plain
 def test_requires_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
     from fastapi.testclient import TestClient
@@ -49,7 +50,7 @@ def test_full_monthly_session(client):
     assert "Top up short-term" in log and "approved by Alex on" in log
 
     overview = client.get("/").text
-    assert "₪180,000" in overview  # net worth: 30k emergency + 150k hishtalmut, no pension accounts
+    assert "₪30,000" in overview  # ours to use: the hishtalmut has no opening date, so it counts as locked
 
 
 def test_invite_flow(conn):
@@ -340,3 +341,28 @@ def test_a_zero_month_goes_straight_to_approval(client):
     assert 'value="0"' in client.get("/session/2026-10?step=amount").text
     client.post("/session/2026-10/approve")
     assert "This month is locked" in client.get("/session/2026-10").text
+
+
+def _liquidity_funds(client):
+    """One fund of each kind of liquidity; returns the year the young Hishtalmut unlocks."""
+    today = date.today()
+    young = date(today.year - 1, 1, 1).isoformat()
+    for name, bucket, portfolio, opened, balance in (
+            ("Cash", "emergency", "", None, 1_000), ("Stocks", "long_term", "", None, 2_000),
+            ("Own IRA", "long_term", "ira", None, 4_000), ("Young study fund", "hishtalmut", "", young, 8_000),
+            ("Old study fund", "hishtalmut", "", "2010-01-01", 16_000), ("Pension", "pension", "", None, 32_000),
+            ("Deposit", "short_term", "", None, 64_000)):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, portfolio, opened_on) VALUES (?, ?, ?, ?)",
+                                (name, bucket, portfolio, opened)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')",
+                          (acc, today.isoformat(), balance * 100))
+    client.db.commit()
+    return today.year + 5
+
+
+def test_overview_headline_is_ours_to_use(client):
+    _liquidity_funds(client)
+    hero = plain(client.get("/").text).split('class="hero"')[1].split("</section>")[0]
+    # Cash, stocks, the unlocked study fund and the deposit; not IRA, young study fund or pension.
+    assert "Ours to use" in hero and '<span class="cur">₪</span>83,000' in hero
+    assert "₪127,000" in plain(client.get("/networth").text)  # everything stays on Net worth

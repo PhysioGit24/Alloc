@@ -25,9 +25,9 @@
     <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].total|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
     {{ assumptions('%g'|format((proj.scenarios[1].rate * 100)|round(1))) }}
   {% else %}
-    <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
-    <p class="hero-amount" id="hero">{{ hero_money(hero_total) }}</p>
-    <p class="delta" id="hero-change">{% for c in changes %}{% set base = hero_base - c.amount %}<span class="nowrap">{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span></span>{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
+    <h1 class="lbl">{{ _('Ours to use') }}</h1>
+    <p class="hero-amount" id="hero">{{ hero_money(ours) }}</p>
+    <p class="delta" id="hero-change">{% for c in changes %}{% set base = ours - c.amount %}<span class="nowrap">{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span></span>{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
   {% endif %}
 </section>
 
