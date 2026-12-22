@@ -14,6 +14,7 @@
 <section class="card">
   <h2>{{ _('Saved this year') }}</h2>
   <p class="amount">{{ s.alloc.total|money }}</p>
+  {% if s.alloc.taken_out %}<p>{{ _('Taken out: {amount}', amount=s.alloc.taken_out|money) }}</p>{% endif %}
   <ul class="plain">{% for b, amt in s.alloc.by_bucket.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
   {% set chart = year_bars(s.year, s.alloc.by_month) %}
   {% if chart %}

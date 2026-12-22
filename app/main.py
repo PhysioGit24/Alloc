@@ -476,6 +476,9 @@ def create_app() -> FastAPI:
             if form.get("withdraw_amount", "").strip():
                 withdrawal = (form.get("withdraw_bucket", ""), logic.parse_money(form.get("withdraw_amount")),
                               form.get("withdraw_note", "").strip())
+            # The amount step sends no split: keep the saved one unless the amount changed.
+            if savings == session["savings_amount"] and not any(k.startswith("alloc_") for k in form):
+                allocation = logic.allocations(conn, session["id"]) or allocation
             logic.save_plan(conn, session, savings, allocation, {}, form.get("notes", ""), user["name"],
                             withdrawal, set(form.getlist("withdraw_remove")))
         except ValueError as exc:

@@ -85,18 +85,20 @@ def _deposit_flows(conn, bucket: str, start: str | None = None, end: str | None 
         ") m JOIN sessions s ON s.id = m.session_id "
         "WHERE m.bucket = ? AND s.status = 'approved' ORDER BY s.month", (bucket,),
     ).fetchall()
+    dated = [(date.fromisoformat((r["approved_at"] or f"{r['month']}-01")[:10]), -r["amount"]) for r in rows]
+    # History starts with the first deposit ever, not the window's: earlier withdrawals
+    # came out of money we never saw go in.
+    first = min((d for d, cf in dated if cf < 0), default=None)
     out = []
-    for r in rows:
-        d = date.fromisoformat(r["approved_at"][:10]) if r["approved_at"] else date.fromisoformat(f"{r['month']}-01")
+    for d, cf in sorted(dated):
+        if not first or d < first:
+            continue
         if start and d < date.fromisoformat(start):
             continue
         if end and d > date.fromisoformat(end):
             continue
-        out.append((d, -r["amount"]))
-    out.sort()
-    # History starts with the first deposit; earlier withdrawals came out of money we never saw go in.
-    first = next((d for d, cf in out if cf < 0), None)
-    return [f for f in out if first and f[0] >= first]
+        out.append((d, cf))
+    return out
 
 
 def _bucket_ids(conn, bucket: str) -> set[int]:

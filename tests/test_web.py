@@ -262,3 +262,14 @@ def test_withdrawal_can_be_removed_from_a_draft(client):
     assert [r[0] for r in client.db.execute("SELECT amount FROM withdrawals")] == [20000]
     client.post(plan, data={"savings_amount": "0", "withdraw_remove": "emergency"})
     assert not client.db.execute("SELECT 1 FROM withdrawals").fetchone()
+
+
+def test_adding_a_withdrawal_keeps_a_custom_split(client):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "8000", "alloc_short_term": "6000"})
+    client.post(plan, data={"savings_amount": "8000", "next": "split", "withdraw_amount": "100",
+                            "withdraw_bucket": "emergency"})
+    split = "SELECT bucket, amount FROM allocations ORDER BY bucket"
+    assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 200000), ("short_term", 600000)]
+    client.post(plan, data={"savings_amount": "9000", "next": "split"})
+    assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 900000)]

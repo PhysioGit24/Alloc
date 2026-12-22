@@ -136,3 +136,15 @@ def test_withdrawal_lowers_net_inflow_and_recent_average(conn):
     conn.execute("UPDATE sessions SET status = 'approved', approved_at = '2025-03-01T00:00:00' WHERE id = ?", (new,))
     assert -sum(cf for _, cf in returns._deposit_flows(conn, "long_term")) == inflow - 3_000_00
     assert planner.recent_monthly(conn, "long_term") == (10_000_00 + 2_000_00 - 3_000_00) // 3 < pace
+
+
+def test_window_keeps_withdrawals_before_its_first_deposit(conn):
+    add_approved_allocation(conn, "2025-01", "long_term", 10_000_00, "2025-01-01T00:00:00")
+    conn.execute("INSERT INTO sessions (month, savings_amount, status, created_at) VALUES ('2026-01', 0, 'draft', 'x')")
+    sid = conn.execute("SELECT id FROM sessions WHERE month = '2026-01'").fetchone()["id"]
+    conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', ?, 'x')",
+                 (sid, 3_000_00))
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-01-10T00:00:00' WHERE id = ?", (sid,))
+    add_approved_allocation(conn, "2026-06", "long_term", 1_000_00, "2026-06-01T00:00:00")
+    assert returns._deposit_flows(conn, "long_term", "2026-01-01", "2026-12-31") == [
+        (date(2026, 1, 10), 3_000_00), (date(2026, 6, 1), -1_000_00)]
