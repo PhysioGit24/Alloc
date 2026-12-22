@@ -652,10 +652,12 @@ svg.treemap { display: block; width: 100%; height: auto; aspect-ratio: 358 / 240
 .treemap rect.down1 { fill: var(--down-1); } .treemap rect.down2 { fill: var(--down-2); } .treemap rect.down3 { fill: var(--down-3); }
 .treemap foreignObject { pointer-events: none; }
 .tile { height: calc(100% - 2px); margin: 1px; overflow: hidden; container-type: size; box-shadow: inset 0 0 0 1px var(--bar-edge); color: var(--tile); }
-.tile-in { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+.tile-in { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 4px; font-size: 12px; line-height: 1.2; }
 .tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; font-size: clamp(12px, 1.4vw, 16px); font-weight: 600; }
 .tile-chg { margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 61px) { .tile-name { -webkit-line-clamp: 1; } }
+/* Phones use 12px names, so two lines fit from a lower tile. */
+@media (max-width: 899px) { @container (min-height: 52px) { .tile-name { -webkit-line-clamp: 2; } } }
 /* A tile under 64×48 (2px of it is the gap) is too small for a name. */
 @container (max-width: 61px) or (max-height: 45px) { .tile-name { display: none; } }
 @container (max-width: 43px) or (max-height: 23px) { .tile-chg { display: none; } }

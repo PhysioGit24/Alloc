@@ -284,6 +284,7 @@ def tile_label(text: str, w: float, h: float) -> tuple[int, list[str]] | None:
                 lines[-1] += " " + word
             else:
                 lines.append(word)
-        if lines and len(lines) * (size + 3) + 9 <= h:
+        below = size + 3 if len(lines) > 1 else 0  # a wrapped name also needs room for the change under it
+        if lines and len(lines) * (size + 3) + below + 9 <= h:
             return size, lines
     return None

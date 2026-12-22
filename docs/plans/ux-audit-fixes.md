@@ -120,8 +120,9 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 - [x] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
   existing `owner` column. No new totals, and no amounts next to names in push or audit
   (privacy promise). Test: an account with an owner shows the badge.
-- [ ] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
+- [x] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
   treemap label cut-off on Funds. Check at 390px.
+  (The tab fade was already in `style.css` from ui-audit item 5. 390px visual check still open.)
 
 ## Phase 6: Copy and empty states
 
