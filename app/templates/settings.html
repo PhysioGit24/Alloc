@@ -33,4 +33,5 @@
   <label>{{ _('Alert when one market is above (% of all your money)') }} <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
   <button class="primary">{{ _('Save') }}</button>
 </form>
+{% include "_disclaimer.html" %}
 {% endblock %}

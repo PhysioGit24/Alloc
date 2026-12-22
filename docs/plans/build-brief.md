@@ -185,3 +185,4 @@ After Phase 0: five couples run a session on a prepared install with demo data. 
 8. RiseUp from Python (option c). Security and privacy come first.
 
 **0.D Disclaimer.** Files: `app/templates/` (setup, session split and buy steps, fund search, footer of Settings), `app/i18n.py`, `README.md`, `tests/test_web.py`. One line in English and Hebrew: "This app follows the rules and targets you set. It is not investment, tax or pension advice." Shown once in setup (with a tick to continue), and as small print on the split, buy and fund search pages. Test: each page renders the line in both languages.
+- [x] done
