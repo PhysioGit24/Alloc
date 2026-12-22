@@ -84,7 +84,7 @@ def test_fund_tax_missing_cost_basis(conn):
     r = tax.fund_tax(conn, acc, value=100_00)
     assert r["cost_unknown"] is True
     assert r["taxable_gain"] == 0 and r["deductible_loss"] == 0
-    assert "Cost unknown" in r["note"]
+    assert "Add the purchase date" in r["note"]
 
 
 def test_fund_tax_cpi_unavailable_falls_back_to_nominal(conn):

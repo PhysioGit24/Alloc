@@ -77,7 +77,7 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
     invested = account["tracked_basis"] if from_date else account["invested"]
     if not invested:
         out["cost_unknown"] = True
-        out["note"] = "Cost unknown - set the day you bought this fund to include it in the tax total."
+        out["note"] = "Add the purchase date to include this in the tax estimate."
         return out
 
     invested_date = account["invested_date"]

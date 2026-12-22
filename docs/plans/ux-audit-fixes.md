@@ -111,25 +111,26 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 `app/templates/funds.html`, `app/templates/networth.html`, `app/static/style.css`,
 `tests/test_web.py`.
 
-- [ ] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
+- [x] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
   unlocked) as the one big number. After-tax and with-pension move to Net worth.
-- [ ] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
+- [x] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
   can sell" (long-term), "Locked" (Hishtalmut until its unlock date via
   `projection.hishtalmut_liquidity`, IRA, pension), with the unlock year where known.
   Server-rendered SVG via `charts.py`. Test: the three totals add up to net worth.
-- [ ] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
+- [x] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
   existing `owner` column. No new totals, and no amounts next to names in push or audit
   (privacy promise). Test: an account with an owner shows the badge.
-- [ ] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
+- [x] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
   treemap label cut-off on Funds. Check at 390px.
+  (The tab fade was already in `style.css` from ui-audit item 5. 390px visual check still open.)
 
 ## Phase 6: Copy and empty states
 
 Files: templates, Hebrew translations, `tests/test_web.py` where copy is asserted.
 
-- [ ] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
+- [x] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
   return" and calculator titles), in English and Hebrew.
-- [ ] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
+- [x] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
   the README's first-time steps.
 
 ## Each phase

@@ -2,6 +2,7 @@ import re
 import pytest
 import sqlite3
 from datetime import date
+from conftest import plain
 def test_requires_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
     from fastapi.testclient import TestClient
@@ -50,7 +51,7 @@ def test_full_monthly_session(client):
     assert "Top up short-term" in log and "approved by Alex on" in log
 
     overview = client.get("/").text
-    assert "₪180,000" in overview  # net worth: 30k emergency + 150k hishtalmut, no pension accounts
+    assert "₪30,000" in overview  # ours to use: the hishtalmut has no opening date, so it counts as locked
 
 
 def test_invite_flow(conn):
@@ -379,3 +380,77 @@ def test_the_usual_amount_is_the_average_deposit_not_net_of_withdrawals(client):
         client.db.execute("UPDATE sessions SET status = 'approved', approved_at = 'x' WHERE id = ?", (s,))
     client.db.commit()
     assert 'value="5000"' in client.get("/session/2026-10?step=amount").text
+
+
+def _liquidity_funds(client):
+    """One fund of each kind of liquidity; returns the year the young Hishtalmut unlocks."""
+    today = date.today()
+    young = date(today.year - 1, 1, 1).isoformat()
+    for name, bucket, portfolio, opened, balance in (
+            ("Cash", "emergency", "", None, 1_000), ("Stocks", "long_term", "", None, 2_000),
+            ("Own IRA", "long_term", "ira", None, 4_000), ("Young study fund", "hishtalmut", "", young, 8_000),
+            ("Old study fund", "hishtalmut", "", "2010-01-01", 16_000), ("Pension", "pension", "", None, 32_000),
+            ("Deposit", "short_term", "", None, 64_000)):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, portfolio, opened_on) VALUES (?, ?, ?, ?)",
+                                (name, bucket, portfolio, opened)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')",
+                          (acc, today.isoformat(), balance * 100))
+    client.db.commit()
+    return today.year + 5
+
+
+def test_overview_headline_is_ours_to_use(client):
+    _liquidity_funds(client)
+    hero = plain(client.get("/").text).split('class="hero"')[1].split("</section>")[0]
+    # Cash, stocks, the unlocked study fund and the deposit; not IRA, young study fund or pension.
+    assert "Ours to use" in hero and '<span class="cur">₪</span>83,000' in hero
+    assert "₪127,000" in plain(client.get("/networth").text)  # everything stays on Net worth
+
+
+def test_liquidity_bar_adds_up_to_net_worth(client):
+    from app import estimates, portfolio, projection
+    unlocks = _liquidity_funds(client)
+    totals = portfolio.liquidity(client.db, estimates.current_values(client.db))
+    assert (totals["available"], totals["invested"], totals["locked"]) == (65_000_00, 18_000_00, 44_000_00)
+    assert totals["available"] + totals["invested"] + totals["locked"] == projection.net_worth(client.db)["net"]
+    assert totals["unlocks"] == {unlocks: 8_000_00}
+    page = plain(client.get("/").text)
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
+                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
+        assert text in bar, text
+
+
+def test_rows_show_who_owns_the_fund(client):
+    for name, owner in (("Hers", "Dana Levi"), ("Ours", "joint")):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, owner, institution) VALUES (?, 'long_term', ?, 'Bank')",
+                                (name, owner)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    for path in ("/accounts", "/accounts/goal/long_term", "/accounts/broker/Bank", "/funds", "/networth"):
+        page = client.get(path).text
+        assert 'title="Dana Levi">DL</span>' in page and 'title="Joint">Joint</span>' in page, path
+
+
+def test_login_explains_passkeys_on_a_new_install(client):
+    page = client.get("/login").text
+    assert "A passkey signs you in" in page and "family-finance#run-it" in page
+    client.db.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (1, x'01', x'02', 'x')")
+    client.db.commit()
+    assert "A passkey signs you in" not in client.get("/login").text
+
+
+def test_overview_asks_for_a_missing_hishtalmut_date(client):
+    acc = client.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Undated fund', 'hishtalmut')").lastrowid
+    client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    page = client.get("/").text
+    assert 'aria-label="Ours to use"' in page
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    assert "Undated fund" in bar and f'href="/accounts/{acc}/edit">set the opening date</a>' in bar
+
+
+def test_overview_points_to_net_worth_for_assets_and_debts(client):
+    assert "Savings only." not in client.get("/").text
+    client.post("/networth", data={"name": "Mortgage", "kind": "liability", "value": "100"})
+    assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of
