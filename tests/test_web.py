@@ -293,3 +293,11 @@ def test_amount_step_prefills_the_recent_average_and_shows_context(client):
     page = client.get("/session/2026-10?step=amount").text
     assert 'value="5000"' in page
     assert "Your goals need \u2066₪" in page and "last month \u2066₪5,000" in page
+
+
+@pytest.mark.parametrize("typed", ["-3000", "lots", ""])
+def test_a_bad_amount_is_explained(client, typed):
+    r = client.post("/session/2026-10/plan", data={"savings_amount": typed, "next": "split"})
+    assert "step=amount" in str(r.url)
+    assert "Type an amount such as 3,000. To record money taken out, use the toggle below." in r.text
+    assert not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'plan_saved'").fetchone()

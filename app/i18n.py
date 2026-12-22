@@ -14,6 +14,7 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
     # Money taken out
+    "Type an amount such as 3,000. To record money taken out, use the toggle below.": "הקלידו סכום כמו 3,000. כדי לרשום כסף שהוצא, השתמשו במתג שלמטה.",
     "Your goals need {amount}": "היעדים שלכם דורשים {amount}", "last month {amount}": "בחודש שעבר {amount}",
     "We took money out this month": "הוצאנו כסף החודש", "Amount taken out": "הסכום שהוצא", "Taken from": "מאיפה", "Taken out: {amount}": "הוצאו: {amount}",
     "What was it for? (optional)": "בשביל מה? (לא חובה)", "Took out {amount} from {bucket}": "הוצאו {amount} מ{bucket}",

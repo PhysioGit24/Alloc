@@ -477,7 +477,13 @@ def create_app() -> FastAPI:
         session = logic.get_or_create_session(conn, _month(month))
         form = await request.form()
         try:
-            savings = logic.parse_money(form.get("savings_amount"))
+            try:
+                typed = str(form.get("savings_amount") or "")
+                if not typed.strip():
+                    raise ValueError
+                savings = logic.parse_money(typed)
+            except ValueError:
+                raise ValueError("Type an amount such as 3,000. To record money taken out, use the toggle below.")
             allocation = {b: logic.parse_money(form.get(f"alloc_{b}")) for b in SESSION_ALLOC_BUCKETS}
             # Long-term savings is the default: anything not placed elsewhere goes there.
             placed = sum(v for b, v in allocation.items() if b != "long_term")

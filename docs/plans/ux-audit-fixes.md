@@ -88,7 +88,7 @@ Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.
 
 - [x] 13. Amount step: pre-fill with the recent average and show "Your goals need {x} ·
   last month {y}" under the box. Test: the step renders both numbers and the pre-filled value.
-- [ ] 14. Server-side messages instead of a silent reload: a negative amount, text or an
+- [x] 14. Server-side messages instead of a silent reload: a negative amount, text or an
   empty box redirect with `_err` and a plain message ("Type an amount such as 3,000. To
   record money taken out, use the toggle below."). Test: posting "-3000" shows the message.
 - [ ] 15. Sanity check: an amount more than 3x the recent average (or above the total
