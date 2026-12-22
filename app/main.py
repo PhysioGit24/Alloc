@@ -275,7 +275,7 @@ def create_app() -> FastAPI:
         name = db.app_name()
         return JSONResponse({
             "name": name, "short_name": name if len(name) <= 12 else name.split()[-1][:12], "start_url": "/", "display": "standalone",
-            "background_color": "#F4F3EE", "theme_color": "#3F6B3A",
+            "background_color": "#0b0e11", "theme_color": "#0b0e11",
             "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}, media_type="application/manifest+json")
 
     @app.get("/healthz")
