@@ -241,7 +241,35 @@ def test_skipped_setup_can_be_reopened_while_nothing_is_entered(fresh):
     assert 'href="/setup">Continue setup' in fresh.get("/").text
     assert fresh.get("/setup", follow_redirects=False).status_code == 200
     assert post(fresh, "goals", goal_car="1") == "/setup?step=comfort"
-    assert setting(fresh, "setup_done") is None
+    # Leaving again doesn't send anyone back to setup.
+    assert fresh.get("/", follow_redirects=False).status_code == 200
     fresh.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Old', 'long_term')")
     fresh.db.commit()
+    assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200
+
+
+def import_one(client, bucket="long_term"):
+    from test_web import _import_upload
+    _import_upload(client)
+    return client.post("/accounts/import/confirm", data={"take_1159094": "on", "bucket_1159094": bucket},
+                       follow_redirects=False).headers["location"]
+
+
+def test_a_fund_in_the_ira_and_at_the_broker_is_kept_twice(fresh):
+    post(fresh, "accounts", has_broker="1", has_ira="1")
+    add(fresh, "1159094", place="ira")
+    add(fresh, "1159094", place="ira")  # not found by the stub: taken the second time
+    import_one(fresh)
+    page = fresh.get("/setup?step=funds").text
+    assert 'value="ira:1159094"' in page
+    assert 'href="/accounts/goal/long_term"' in page and "start without a target" in page
+    assert "start without a target" in fresh.get("/setup?step=review").text
+    post(fresh, "goals")
+    assert post(fresh, "finish") == "/"
+    rows = fresh.db.execute("SELECT portfolio FROM accounts WHERE symbol = '1159094' ORDER BY portfolio").fetchall()
+    assert [r["portfolio"] for r in rows] == ["", "ira"]
+
+
+def test_import_before_any_saved_step_stays_in_setup(fresh):
+    assert import_one(fresh) == "/setup?step=funds"
     assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200

@@ -10,6 +10,7 @@
 <section class="card">
   <h3>{{ _('Already added from your broker file') }}</h3>
   <ul class="lines">{% for a in imported %}<li><div class="main"><strong><bdi>{{ a.name }}</bdi></strong><span class="muted">{{ _('{n} units', n=a.shares|units) }}</span></div></li>{% endfor %}</ul>
+  <p class="muted">{{ _('Funds from your broker file start without a target. Set them on Edit funds after setup.') }} <a href="/accounts/goal/{{ imported[0].portfolio or imported[0].bucket }}">{{ _('Edit funds') }}</a></p>
 </section>
 {% endif %}
 {% endmacro %}

@@ -541,6 +541,8 @@ HE = {
     "This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.":
         "הפקודות נשמרות ביומן ההחלטות, ואחרי האישור, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
     # Importing a broker file
+    "Funds from your broker file start without a target. Set them on Edit funds after setup.":
+        "לקרנות מקובץ בית ההשקעות אין עדיין יעד. קובעים אותו בעריכת קרנות אחרי ההגדרה.",
     "Import from broker file": "ייבוא מקובץ של הברוקר",
     "Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.":
         "הורידו מאתר הברוקר את התנועות (תנועות היסטוריות), ואם אפשר גם את היתרות (יתרות מקוונות). תראו הכול לפני ששומרים משהו. הקבצים נקראים ונזרקים, ומספר החשבון והשם שלכם לא נקראים בכלל.",

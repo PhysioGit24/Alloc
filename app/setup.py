@@ -54,8 +54,12 @@ def load(conn) -> dict | None:
 def _save(conn, draft: dict) -> None:
     with transaction(conn):
         set_setting(conn, "setup_draft", json.dumps(draft, ensure_ascii=False))
-        # Reopened after a skip: unfinished again, or an import would close it halfway.
-        conn.execute("DELETE FROM settings WHERE key = 'setup_done'")
+
+
+def start(conn) -> None:
+    """Keep setup open once something is saved, even if no step was saved yet."""
+    if load(conn) is None:
+        _save(conn, {})
 
 
 def is_empty(conn) -> bool:
@@ -69,13 +73,18 @@ def is_fresh(conn) -> bool:
 
 def is_open(conn) -> bool:
     """While nothing is entered (so a skip can be undone), or while a draft is unfinished."""
-    return is_empty(conn) or (not get_setting(conn, "setup_done") and load(conn) is not None)
+    return is_empty(conn) or load(conn) is not None
 
 
 def imported(conn) -> list:
     """Funds a broker file already saved as accounts: setup shows them and never adds them again."""
     return conn.execute("SELECT name, symbol, shares, bucket, portfolio FROM accounts WHERE active = 1 "
                         "AND id IN (SELECT account_id FROM trades) ORDER BY name").fetchall()
+
+
+def held_in(account) -> str:
+    """An imported account's place in setup's terms: the IRA, or else the investment account."""
+    return "ira" if (account["portfolio"] or account["bucket"]) == "ira" else "long_term"
 
 
 def _money(text: str, what: str) -> int | None:
@@ -169,7 +178,7 @@ def read_fund(conn, form, draft: dict) -> dict:
     symbol = found.get("symbol", symbol)
     if any(f["symbol"] == symbol and f["place"] == place for f in funds):
         raise ValueError(f"{symbol} is already on the list.")
-    if any(a["symbol"].upper() == symbol for a in imported(conn)):
+    if any((a["symbol"].upper(), held_in(a)) == (symbol, place) for a in imported(conn)):
         raise ValueError(f"{symbol} was already added from your broker file.")
     if not found["found"] and not re.fullmatch(r"[0-9]{3,10}|[A-Z][A-Z0-9.\-]{0,11}", symbol):
         raise ValueError("Pick a fund from the suggestions, or type its number or ticker.")
@@ -261,8 +270,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             return None
         draft = load(conn) or {}
         if draft.get("funds"):  # one typed here before the broker file brought it in
-            have = {a["symbol"].upper() for a in imported(conn)}
-            draft["funds"] = [f for f in draft["funds"] if f["symbol"] not in have]
+            have = {(a["symbol"].upper(), held_in(a)) for a in imported(conn)}
+            draft["funds"] = [f for f in draft["funds"] if (f["symbol"], f["place"]) not in have]
         return draft
 
     @app.get("/setup", response_class=HTMLResponse)
@@ -282,7 +291,7 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             WITH_BALANCE=WITH_BALANCE, PLACES=PLACES, places=places(draft), split=split,
             bad_year=bad_year_drop(split) if split else None,
             funds=[{**f, "n": n, "target": fund_targets[n]} for n, f in enumerate(draft.get("funds", []))],
-            summary=summary(draft, {a["portfolio"] or a["bucket"] for a in imported(conn)}) if step == "review" else [],
+            summary=summary(draft, {held_in(a) for a in imported(conn)}) if step == "review" else [],
             imported=[a for a in imported(conn) if a["shares"]],
         )
 

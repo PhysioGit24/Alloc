@@ -441,10 +441,13 @@ def add_routes(app, conn, current_user, render) -> None:
                 return RedirectResponse(f"/accounts/import/preview?{urlencode({'_err': 'Type the free cash as an amount in shekels.'})}",
                                         status_code=303)
         cash_bucket = str(form.get("cash_bucket", ""))
+        # Asked first: the import makes the app not empty. Someone who skipped setup stays out of it.
+        in_setup = setup.is_fresh(conn) or setup.load(conn) is not None
         done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
                            cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
-        if setup.is_open(conn):  # imported from inside first-time setup: carry on there
+        if in_setup:  # imported from inside first-time setup: carry on there
+            setup.start(conn)
             return RedirectResponse("/setup?step=funds", status_code=303)
         return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
 
