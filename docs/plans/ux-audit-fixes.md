@@ -102,6 +102,8 @@ Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.
   counted in `recent_monthly` and the returns cash flows. **Needs your OK on the approach
   before building** (see open questions). Test: an approved withdrawal month shows in the
   log, and `returns.xirr` treats it as a cash flow out.
+- [x] 24. One approval locks the month (Eshed dropped the both-partners rule). Test: an open
+  month with one approval locks when either partner approves.
 
 ## Phase 5: Household clarity
 

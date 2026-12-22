@@ -58,8 +58,9 @@
 <p class="lbl">{{ _('Step {n} of {total}', n=order.index(step) + 1, total=order|length) }}</p>
 <ol class="steps" aria-label="{{ _('Steps') }}">
   {% for key, label in steps.items() %}
+  {% set skipped = saved and not session.savings_amount and key in ('split', 'buy') %}
   <li class="{{ 'current' if key == step else ('done' if loop.index0 < order.index(step) else '') }}">
-    <a href="/session/{{ m }}?step={{ key }}"{% if key == step %} aria-current="step"{% endif %}>{{ _(label) }}</a>
+    {% if skipped %}<span>{{ _(label) }}</span>{% else %}<a href="/session/{{ m }}?step={{ key }}"{% if key == step %} aria-current="step"{% endif %}>{{ _(label) }}</a>{% endif %}
   </li>
   {% endfor %}
 </ol>
@@ -178,7 +179,7 @@
 </section>
 {% endfor %}
 {% set orders = calcs|map(attribute='lines')|sum(start=[]) %}
-<p class="muted">{{ _("The app doesn't place orders. Place these at your broker; once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.") }}</p>
+<p class="muted">{{ _("The app doesn't place orders. Place these at your broker; once you approve, this becomes your checklist, and ticking a purchase adds it to the fund.") }}</p>
 {% if orders %}
 <button type="button" class="ghost copy-btn" hidden data-done="{{ _('Copied') }}" data-failed="{{ _('Copy failed: select the orders by hand') }}"
   data-copy="{% for l in orders %}{{ 'SELL' if l.action == 'sell' else 'BUY' }} {{ l.fund_name }}{% if l.units is not none %} x {{ l.units }}{% endif %} · ILS {{ l.amount|money_input }}{{ '\n' if not loop.last }}{% endfor %}">{{ _('Copy for broker') }}</button>
@@ -195,10 +196,10 @@
 <a class="sheet-backdrop" href="/session/{{ m }}?step={{ before }}" tabindex="-1" aria-hidden="true"></a>
 <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
 <div class="sheet-grip" aria-hidden="true"></div>
-<p class="question" id="sheet-title">{{ _('Approve {n} orders?', n=orders|length) if orders else _('Approve {month} together', month=m|month_label(short=True)) }}</p>
+<p class="question" id="sheet-title">{{ _('Approve {n} orders?', n=orders|length) if orders else _('Approve {month}', month=m|month_label(short=True)) }}</p>
 {% if not session.savings_amount %}<p>{{ _("Nothing to invest this month. That's fine, we'll note it.") }}</p>{% endif %}
 {% if orders %}
-<p class="muted">{{ _("This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.", month=m|month_label(short=True)) }}</p>
+<p class="muted">{{ _("This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.", month=m|month_label(short=True)) }}</p>
 <ul class="confirm-list">{% for l in orders %}
   <li><span><strong>{{ _('Sell' if l.action == 'sell' else 'Buy') }}</strong> <bdi>{{ l.fund_name }}</bdi>{% if l.units is not none %} × {{ l.units }}{% endif %}</span><span>{{ l.amount|money }}</span></li>
 {% endfor %}</ul>
@@ -212,10 +213,8 @@
   </ul>
   {% for w in taken %}<p>{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}</p>{% endfor %}
 </section>
-<p class="muted">{% if approvers %}{{ _('Approved so far by {names}. Waiting for the other partner.', names=approvers|and_list) }}{% else %}{{ _('Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.') }}{% endif %}</p>
-{% if user.name not in approvers %}
+<p class="muted">{{ _('Either of you can approve. The month locks right away.') }}</p>
 <form method="post" action="/session/{{ m }}/approve"><button class="primary block">{% if orders %}{{ _('Approve {n} orders · {amount}', n=orders|length, amount=session.savings_amount|money) }}{% else %}{{ _('Approve as {name}', name=user.name) }}{% endif %}</button></form>
-{% endif %}
 <div class="step-nav"><a class="back sheet-cancel" href="/session/{{ m }}?step={{ before }}">{{ _('Cancel') if orders else _('Back') }}</a></div>
 </section>
 <script src="/static/sheet.js"></script>

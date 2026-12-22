@@ -276,16 +276,6 @@ def test_alerts_read_plainly_link_and_group_balances(conn):
     assert msgs["3 balances need updating: Bank, Deposit and Cash."] == "/session?step=balances"
 
 
-def test_first_approval_pings_the_other_partner(client, monkeypatch):
-    from app import alerts
-    sent = []
-    monkeypatch.setattr(alerts, "ping", lambda m: sent.append(m) or True)
-    client.db.execute("INSERT INTO users (name, created_at) VALUES ('Second partner', 'x')")
-    client.db.commit()
-    client.post("/session/2026-10/approve")
-    assert sent and "Your turn to approve" in sent[0] and "October" in sent[0]
-
-
 def test_calculator_plans_buys_and_records_them_and_accounts_does_not(client, monkeypatch):
     _no_network(monkeypatch)
     a = _fund(client, "Fund A", price_source="yahoo", symbol="AAA")

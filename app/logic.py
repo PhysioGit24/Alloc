@@ -300,7 +300,7 @@ def save_balances(conn, session, balances: dict[int, int], user: str, on_date: s
     with transaction(conn):
         for key, balance in changed.items():
             record_balance(conn, accounts.get(key, key), balance, key if holdings else None, session["id"], on_date)
-        # A change after one partner approved needs both to approve again.
+        # Only a month left open from the two-approval rule has any: don't credit it to the changed month.
         conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
         audit(conn, user, "balances_saved", {"month": session["month"], "holdings" if holdings else "accounts": len(changed)})
 
@@ -358,7 +358,7 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
         if withdrawal:
             conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, note, created_at) VALUES (?, ?, ?, ?, ?)",
                          (session["id"], *withdrawal, now()))
-        # Only a real change needs both partners to approve again; saving the same plan keeps them.
+        # As in save_balances: an old approval doesn't carry over to a changed plan.
         if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before or _withdrawal_set(conn, session["id"]) != taken:
             conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
         audit(conn, user, "plan_saved", {"month": session["month"]})
@@ -383,9 +383,8 @@ def calculator_results(conn, session) -> list[calculator.Result]:
     return portfolio.session_results(conn, session)
 
 
-def approve(conn, session, user_id: int, user_name: str) -> bool:
-    """Record one partner's approval. The month locks once every user has approved.
-    Returns True when the month became locked."""
+def approve(conn, session, user_id: int, user_name: str) -> None:
+    """Record the approval and lock the month: either partner's is enough."""
     _require_draft(session)
     if session["savings_amount"] and not allocations(conn, session["id"]):
         raise ValueError("save the split before approving")
@@ -395,12 +394,6 @@ def approve(conn, session, user_id: int, user_name: str) -> bool:
             (session["id"], user_id, now()),
         )
         audit(conn, user_name, "approved", {"month": session["month"]})
-        users = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
-        approved = conn.execute(
-            "SELECT COUNT(*) c FROM approvals WHERE session_id = ?", (session["id"],)
-        ).fetchone()["c"]
-        if approved < max(users, 1):
-            return False
         # Build the to-do list of transfers, then lock. Each line names its fund when
         # there is one, so ticking it off can add the units and money to that fund.
         from . import portfolio  # portfolio builds on this module
@@ -441,7 +434,6 @@ def approve(conn, session, user_id: int, user_name: str) -> bool:
             (now(), session["id"]),
         )
         audit(conn, user_name, "month_locked", {"month": session["month"]})
-    return True
 
 
 def approvers(conn, session_id: int) -> list[str]:

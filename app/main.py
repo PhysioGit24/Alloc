@@ -450,7 +450,7 @@ def create_app() -> FastAPI:
         approvers = logic.approvers(conn, session["id"])
         funds_to_update = manual_funds(estimates.current_values(conn))
         if step not in SESSION_STEPS:
-            # Once one partner has approved, the other only has to approve.
+            # A month with an approval on it (from the two-approval rule) only needs approving.
             step = ("approve" if approvers else "split") if saved or taken else ("amount" if typed or not funds_to_update else "balances")
         if saved and not session["savings_amount"] and step in ("split", "buy"):
             step = "approve"  # ₪0: nothing to split or buy
@@ -539,13 +539,11 @@ def create_app() -> FastAPI:
     @app.post("/session/{month}/approve")
     def session_approve(month: str, user=Depends(current_user)):
         session = logic.get_or_create_session(conn, _month(month))
-        try:
-            locked = logic.approve(conn, session, user["id"], user["name"])
-        except ValueError as exc:
-            return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)
-        if not locked:  # the first of the two: tell the other partner it's their turn
-            alerts.ping(f"Your partner approved {logic.fmt_month_label(month, short=True)}'s session. "
-                        "Your turn to approve it in the app.")
+        if session["status"] != "approved":  # the partner's sheet, still open, or a double tap
+            try:
+                logic.approve(conn, session, user["id"], user["name"])
+            except ValueError as exc:
+                return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)
         return RedirectResponse(f"/session/{month}?step=approve", status_code=303)
 
     @app.post("/transfers/{transfer_id}")

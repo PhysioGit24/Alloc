@@ -161,7 +161,7 @@ def _push(text: str) -> None:
 
 
 def ping(message: str) -> bool:
-    """One phone notification right away (FD_NTFY_URL), e.g. "your turn to approve".
+    """One phone notification right away (FD_NTFY_URL), e.g. "a passkey was added".
     No amounts or account names. Never raises: a missed ping must not break a save."""
     if not os.environ.get("FD_NTFY_URL"):
         return False

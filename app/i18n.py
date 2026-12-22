@@ -98,12 +98,8 @@ HE = {
         "ההשתלמות והפנסיה מופקדות אוטומטית. טווח ארוך שנשאר ריק מקבל את כל מה שלא חולק למקום אחר.",
     "Notes for the decision log": "הערות ליומן ההחלטות", "Save this split": "שמירת החלוקה", "Right now:": "כרגע:",
     "Buy these this month": "מה לקנות החודש",
-    "Targets are set on each bucket's Edit funds page. Once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
-        "את היעדים קובעים בעמוד עריכת הקרנות של כל ייעוד. אחרי ששניכם מאשרים, זו הופכת לרשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
-    "Approve {month} together": "אישור משותף של {month}",
-    "Approved so far by {names}. Waiting for the other partner.": "אישורים עד עכשיו: {names}. מחכים לאישור השני.",
-    "Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.":
-        "האישור נעשה מכל מכשיר בנפרד. החודש ננעל אחרי ששניכם אישרתם, וכל שינוי אחר כך מאפס את האישורים.",
+    "Approve {month}": "אישור {month}",
+    "Either of you can approve. The month locks right away.": "מספיק אישור של אחד מכם. החודש ננעל מיד.",
     "Approve as {name}": "אישור בתור {name}",
     # A calculator plan
     "no tax event": "בלי אירוע מס", "Fund": "קרן", "Share now → after": "חלק עכשיו ← אחרי", "Sell": "מכירה",
@@ -515,13 +511,13 @@ HE = {
     "Green rings are your purchases.": "העיגולים הירוקים הם הקניות שלכם.", "History": "היסטוריה",
     "Gain": "רווח", "Gain %": "רווח %", "Tax estimate": "הערכת מס",
     "Draft · saved": "טיוטה · נשמרה", "Locked {date}": "ננעל ב־{date}",
-    "The app doesn't place orders. Place these at your broker; once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
-        "האפליקציה לא שולחת פקודות. מבצעים אותן אצל הברוקר; אחרי ששניכם מאשרים, זו רשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
+    "The app doesn't place orders. Place these at your broker; once you approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
+        "האפליקציה לא שולחת פקודות. מבצעים אותן אצל הברוקר; אחרי האישור, זו רשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
     "Targets are set on each bucket's Edit funds page.": "היעדים נקבעים בעמוד עריכת הקרנות של כל ייעוד.",
     "Copy for broker": "העתקה לברוקר", "Copied": "הועתק", "Copy failed: select the orders by hand": "ההעתקה לא הצליחה: סמנו את הפקודות ידנית",
     "Approve {n} orders?": "לאשר {n} פקודות?", "Approve {n} orders · {amount}": "אישור {n} פקודות · {amount}",
-    "This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.":
-        "הפקודות נשמרות ביומן ההחלטות, ואחרי ששניכם מאשרים, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
+    "This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.":
+        "הפקודות נשמרות ביומן ההחלטות, ואחרי האישור, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
     # Importing a broker file
     "Import from broker file": "ייבוא מקובץ של הברוקר",
     "Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.":

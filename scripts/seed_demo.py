@@ -83,8 +83,7 @@ def seed(conn, today: date | None = None) -> None:
     for day in days[:-2]:  # this month's session is still to do
         session = logic.get_or_create_session(conn, day.strftime("%Y-%m"))
         logic.save_plan(conn, session, sum(SAVED.values()) * 100, {b: a * 100 for b, a in SAVED.items()}, {}, "", PEOPLE[0])
-        for person in people:
-            logic.approve(conn, session, person["id"], person["name"])
+        logic.approve(conn, session, people[0]["id"], people[0]["name"])
 
 
 def main() -> None:

@@ -37,8 +37,6 @@ def test_full_monthly_session(client):
     assert r.status_code == 303 and "error" not in r.headers["location"]
 
     client.post("/session/2026-10/approve")
-    client.switch("Partner")
-    client.post("/session/2026-10/approve")
     r = client.get("/session/2026-10")
     assert "This month is locked" in r.text
     assert "Move to Short-term savings" in r.text and "₪6,000" in r.text
@@ -48,7 +46,7 @@ def test_full_monthly_session(client):
     assert r.status_code == 409
 
     log = client.get("/log").text
-    assert "Top up short-term" in log and "Alex and Partner" in log
+    assert "Top up short-term" in log and "approved by Alex on" in log
 
     overview = client.get("/").text
     assert "₪180,000" in overview  # net worth: 30k emergency + 150k hishtalmut, no pension accounts
@@ -77,13 +75,20 @@ def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
     assert "Our &lt;Savings&gt;" in other.get("/login").text and "Family Finance" not in other.get("/login").text
 
 
-def test_after_one_approval_the_other_partner_lands_on_approve(client):
+def test_an_open_month_with_one_approval_can_be_approved_again(client):
     client.post("/session/2026-10/plan", data={"savings_amount": "8000"})
-    assert 'action="/session/2026-10/approve"' not in client.get("/session/2026-10").text  # nobody approved: the split
+    _old_approval(client)
+    r = client.get("/session/2026-10")  # lands on approve, with the button even for who approved before
+    assert 'action="/session/2026-10/approve"' in r.text and "Waiting for" not in r.text
     client.post("/session/2026-10/approve")
-    client.switch("Partner")
-    r = client.get("/session/2026-10")
-    assert 'action="/session/2026-10/approve"' in r.text and "Waiting for the other partner" in r.text
+    assert "This month is locked" in client.get("/session/2026-10").text
+    client.switch("Partner")  # an approve sheet left open on the other phone
+    assert "This month is locked" in client.post("/session/2026-10/approve").text
+
+
+def _old_approval(client):
+    client.db.execute("INSERT INTO approvals (session_id, user_id, approved_at) SELECT id, 1, 'x' FROM sessions")
+    client.db.commit()
 
 
 # ---- broker file import ------------------------------------------------------
@@ -229,7 +234,7 @@ TOOK_OUT = "Took out \u2066₪4,321\u2069 from Emergency fund"  # money is direc
 def test_withdrawal_saved_approved_and_locked(client):
     plan = "/session/2026-10/plan"
     client.post(plan, data={"savings_amount": "0", "next": "split"})
-    client.post("/session/2026-10/approve")
+    _old_approval(client)
     bad = client.post(plan, data={"savings_amount": "0", "next": "split", "withdraw_amount": "0",
                                   "withdraw_bucket": "emergency"}, follow_redirects=False)
     assert "error" in bad.headers["location"]
@@ -238,13 +243,8 @@ def test_withdrawal_saved_approved_and_locked(client):
     data = {"savings_amount": "0", "next": "split", "withdraw_amount": "4,321", "withdraw_bucket": "emergency",
             "withdraw_note": "car"}
     client.post(plan, data=data)
-    assert client.db.execute(count).fetchone()[0] == 0  # a real change asks both again
-    client.post("/session/2026-10/approve")
-    client.post(plan, data=data)  # the same again keeps the approval
-    assert client.db.execute(count).fetchone()[0] == 1
-    client.switch("Partner")
-    page = client.get("/session/2026-10").text
-    assert TOOK_OUT in page  # lands on approve
+    assert client.db.execute(count).fetchone()[0] == 0  # an old approval doesn't carry over to a changed plan
+    assert TOOK_OUT in client.get("/session/2026-10?step=approve").text
     client.post("/session/2026-10/approve")
     assert [tuple(r) for r in client.db.execute("SELECT bucket, amount, note FROM withdrawals")] == [("emergency", 432100, "car")]
     assert TOOK_OUT in client.get("/log").text
@@ -334,10 +334,9 @@ def test_a_zero_month_goes_straight_to_approval(client):
     assert str(r.url).endswith("step=approve") and copy in r.text
     assert "Buy these this month" not in r.text
     assert 'class="back sheet-cancel" href="/session/2026-10?step=amount"' in r.text
+    assert 'href="/session/2026-10?step=split"' not in r.text and 'href="/session/2026-10?step=buy"' not in r.text
     for url in ("/session/2026-10", "/session/2026-10?step=split", "/session/2026-10?step=buy"):
         assert copy in client.get(url).text
     assert 'value="0"' in client.get("/session/2026-10?step=amount").text
-    client.post("/session/2026-10/approve")
-    client.switch("Partner")
     client.post("/session/2026-10/approve")
     assert "This month is locked" in client.get("/session/2026-10").text
