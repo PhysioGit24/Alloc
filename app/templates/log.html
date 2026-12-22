@@ -8,6 +8,7 @@
   <h2><a href="/session/{{ e.session.month }}">{{ e.session.month|month_label if user.language == 'he' else e.session.month }}</a></h2>
   {% set saved %}<strong>{{ e.session.savings_amount|money }}</strong>{% endset %}<p>{{ _('Saved {amount} · approved by {names} on {date}', amount=saved, names=e.approvers|and_list, date=e.session.approved_at[:10]|date_label if user.language == 'he' else e.session.approved_at[:10]) }}</p>
   <ul>{% for b, amt in e.allocations.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
+  {% for w in e.withdrawals %}<p>{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}</p>{% endfor %}
   {% if e.answers.large_expense %}<p><strong>{{ _('Upcoming:') }}</strong> {{ e.answers.large_expense }}</p>{% endif %}
   {% if e.answers.expenses_changed %}<p><strong>{{ _('Expenses:') }}</strong> {{ e.answers.expenses_changed }}</p>{% endif %}
   {% if e.answers.goal_changes %}<p><strong>{{ _('Goals:') }}</strong> {{ e.answers.goal_changes }}</p>{% endif %}

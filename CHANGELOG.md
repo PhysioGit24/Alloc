@@ -12,11 +12,16 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The net worth page warns when the year is past the one the tax rules were checked for
 - The exchange rate of the purchase day is fetched from the Bank of Israel (on save, and by the daily job). Without one the fund shows "rate missing" and is listed as not counted, instead of using another day's rate
 - Surtax nets each person's losses against their gains, and isn't estimated for an owner who isn't a user
-- Test suite: 535 tests
+- Test suite: 552 tests
 
-### Not advice
+### Passkeys and advice
 
+- Passkeys can be listed, renamed and removed (removing one signs that device out), added on another device with a one-time link, and recovered by the other member of the household
 - A "not investment, tax or pension advice" disclaimer: ticked once in setup, and shown on the split, buy, add-fund and Settings screens
+
+### Money taken out
+
+- The monthly amount step can record money you took out of a bucket. It locks with the month, shows in the decision log, and lowers returns' net money in and your recent saving average
 
 ### Import from a broker file
 

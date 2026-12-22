@@ -9,6 +9,9 @@
   </div>
   <p class="muted">{{ _("Each of you picks your own.") }}</p>
 </form>
+<section class="card">
+  <h2><a href="/passkeys">{{ _('Your passkeys') }}</a></h2>
+</section>
 <form method="post" action="/settings" class="card stack">
   <label>{{ _('Monthly living expenses (₪)') }}
     <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>

@@ -88,3 +88,16 @@ def test_year_checklist_route_saves_and_reloads(client):
     assert r.status_code == 200
     page = client.get("/year/2025").text
     assert page.count("checked") == 2
+
+
+def test_year_shows_money_taken_out_and_rates_the_net(client):
+    conn = client.db
+    sid = add_approved_allocation(conn, "2025-01", "long_term", 1000_00, "2025-01-15T00:00:00")
+    conn.execute("INSERT INTO sessions (month, savings_amount, status, created_at) VALUES ('2025-02', 0, 'draft', 'x')")
+    sid = conn.execute("SELECT id FROM sessions WHERE month = '2025-02'").fetchone()[0]
+    conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', 40000, 'x')", (sid,))
+    conn.execute("UPDATE sessions SET status = 'approved' WHERE id = ?", (sid,))
+    conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('income_2025', '1000000')")
+    conn.commit()
+    page = client.get("/year/2025").text
+    assert "Taken out: \u2066₪400\u2069" in page and "<strong>6.0%</strong>" in page

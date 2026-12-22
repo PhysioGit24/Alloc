@@ -1,3 +1,5 @@
+import pytest
+import sqlite3
 from datetime import date
 def test_requires_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
@@ -219,3 +221,55 @@ def test_goal_rows_say_what_to_do(client):
     client.post("/goals", data={"name": "Old", "bucket": "short_term", "target_amount": "500",
                                 "target_date": "2020-01-01"})
     assert "Date passed. Mark it done or pick a new date." in client.get("/goals").text
+
+
+TOOK_OUT = "Took out \u2066₪4,321\u2069 from Emergency fund"  # money is direction-isolated
+
+
+def test_withdrawal_saved_approved_and_locked(client):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "0", "next": "split"})
+    client.post("/session/2026-10/approve")
+    bad = client.post(plan, data={"savings_amount": "0", "next": "split", "withdraw_amount": "0",
+                                  "withdraw_bucket": "emergency"}, follow_redirects=False)
+    assert "error" in bad.headers["location"]
+    count = "SELECT COUNT(*) FROM approvals"
+    assert client.db.execute(count).fetchone()[0] == 1
+    data = {"savings_amount": "0", "next": "split", "withdraw_amount": "4,321", "withdraw_bucket": "emergency",
+            "withdraw_note": "car"}
+    client.post(plan, data=data)
+    assert client.db.execute(count).fetchone()[0] == 0  # a real change asks both again
+    client.post("/session/2026-10/approve")
+    client.post(plan, data=data)  # the same again keeps the approval
+    assert client.db.execute(count).fetchone()[0] == 1
+    client.switch("Partner")
+    page = client.get("/session/2026-10").text
+    assert TOOK_OUT in page  # lands on approve
+    client.post("/session/2026-10/approve")
+    assert [tuple(r) for r in client.db.execute("SELECT bucket, amount, note FROM withdrawals")] == [("emergency", 432100, "car")]
+    assert TOOK_OUT in client.get("/log").text
+    assert not any("4321" in r[0] or "432100" in r[0] for r in client.db.execute("SELECT detail FROM audit_log"))
+    for sql in ("INSERT INTO withdrawals (session_id, bucket, amount, created_at) SELECT id, 'long_term', 1, 'x' FROM sessions",
+                "UPDATE withdrawals SET amount = 1", "DELETE FROM withdrawals"):
+        with pytest.raises(sqlite3.IntegrityError, match="locked"):
+            client.db.execute(sql)
+
+
+def test_withdrawal_can_be_removed_from_a_draft(client):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "0", "withdraw_amount": "100", "withdraw_bucket": "emergency"})
+    client.post(plan, data={"savings_amount": "0", "withdraw_amount": "200", "withdraw_bucket": "emergency"})
+    assert [r[0] for r in client.db.execute("SELECT amount FROM withdrawals")] == [20000]
+    client.post(plan, data={"savings_amount": "0", "withdraw_remove": "emergency"})
+    assert not client.db.execute("SELECT 1 FROM withdrawals").fetchone()
+
+
+def test_adding_a_withdrawal_keeps_a_custom_split(client):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "8000", "alloc_short_term": "6000"})
+    client.post(plan, data={"savings_amount": "8000", "next": "split", "withdraw_amount": "100",
+                            "withdraw_bucket": "emergency"})
+    split = "SELECT bucket, amount FROM allocations ORDER BY bucket"
+    assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 200000), ("short_term", 600000)]
+    client.post(plan, data={"savings_amount": "9000", "next": "split"})
+    assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 900000)]

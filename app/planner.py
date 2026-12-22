@@ -54,14 +54,17 @@ def months_between(start: date, end: date) -> int:
 
 
 def recent_monthly(conn, bucket: str, n: int = RECENT_MONTHS) -> int:
-    """Average amount put into a bucket over the last n approved months."""
+    """Average amount put into a bucket, less what was taken out, over the last n approved months.
+    Never below zero: goals and projections read it as a saving pace."""
     rows = conn.execute(
-        """SELECT COALESCE(a.amount, 0) amount FROM sessions s
-           LEFT JOIN allocations a ON a.session_id = s.id AND a.bucket = ?
+        """SELECT COALESCE(a.amount, 0)
+                  - COALESCE((SELECT SUM(w.amount) FROM withdrawals w WHERE w.session_id = s.id AND w.bucket = a_b.bucket), 0) amount
+           FROM sessions s CROSS JOIN (SELECT ? AS bucket) a_b
+           LEFT JOIN allocations a ON a.session_id = s.id AND a.bucket = a_b.bucket
            WHERE s.status = 'approved' ORDER BY s.month DESC LIMIT ?""",
         (bucket, n),
     ).fetchall()
-    return round(sum(r["amount"] for r in rows) / len(rows)) if rows else 0
+    return max(0, round(sum(r["amount"] for r in rows) / len(rows))) if rows else 0
 
 
 def _due(target_date: str | None) -> date | None:

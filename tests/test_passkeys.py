@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 
 import cbor2
 import pytest
@@ -9,7 +10,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from app import auth, db, main
+from app import alerts, auth, db, main
 
 ORIGIN = "http://testserver"
 
@@ -19,8 +20,8 @@ def b64(data: bytes) -> str:
 
 
 class Authenticator:
-    def __init__(self):
-        self.key, self.id, self.count = ec.generate_private_key(ec.SECP256R1()), b"credential-id-01", 0
+    def __init__(self, cred_id: bytes = b"credential-id-01"):
+        self.key, self.id, self.count = ec.generate_private_key(ec.SECP256R1()), cred_id, 0
 
     def _data(self, flags: int) -> bytes:
         self.count += 1
@@ -76,3 +77,136 @@ def test_another_devices_signature_is_refused(raw):
     stranger = Authenticator()  # the same credential id, another key
     assert raw.post("/auth/login/verify", json=stranger.get(raw.post("/auth/login/options").json())).status_code == 403
     assert raw.post("/auth/login/verify", content=b"\xff\xfe").status_code == 400
+
+
+def sign_in(tc, device):
+    return tc.post("/auth/login/verify", json=device.get(tc.post("/auth/login/options").json()))
+
+
+def open_link(tc, device, page):
+    code = re.search(r"/register\?code=([\w-]+)", page.text)[1]
+    options = tc.post("/auth/register/options", json={"code": code}).json()
+    return tc.post("/auth/register/verify", json=device.create(options))
+
+
+def rows(tc, sql):
+    return [tuple(r) for r in tc.db.execute(sql)]
+
+
+def another(raw):
+    """A second browser on the same app."""
+    tc = TestClient(raw.app, headers={"Origin": ORIGIN})
+    tc.db = raw.db
+    return tc
+
+
+def test_sign_in_records_which_passkey_and_when(raw):
+    device = Authenticator()
+    register(raw, device)
+    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(1,)]
+    assert rows(raw, "SELECT last_used_at FROM credentials") == [(None,)]
+    raw.post("/auth/logout")
+    sign_in(raw, device)
+    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(1,)]
+    assert rows(raw, "SELECT last_used_at FROM credentials")[0][0]
+
+
+@pytest.mark.parametrize("agent, label", [
+    ("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36", "Chrome on Android"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/604.1", "Safari on iPhone"),
+    ("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", "Edge on Windows"),
+    ("curl/8", ""),
+])
+def test_label_from_the_browser(agent, label):
+    assert auth.device_label(agent) == label
+
+
+def test_page_lists_only_your_own_passkeys_and_renames_them(raw):
+    register(another(raw), Authenticator(b"partner-device-1"), "Partner")
+    raw.headers["user-agent"] = "Firefox/1 (Windows)"
+    register(raw, Authenticator())
+    raw.post("/passkeys/2/label", data={"label": "Desk"})
+    page = raw.get("/passkeys").text
+    assert 'value="Desk"' in page and page.count("/remove") == 1 and "Used for this sign-in" in page
+    assert raw.post("/passkeys/1/label", data={"label": "x"}).status_code == 404
+
+
+def test_removing_a_passkey(raw):
+    laptop, phone, theirs = Authenticator(), Authenticator(b"phone-device-001"), Authenticator(b"partner-device-1")
+    register(raw, laptop)
+    register(another(raw), theirs, "Partner")
+    refused = raw.post("/passkeys/1/remove")
+    assert "Add another first." in refused.text
+    assert raw.post("/passkeys/2/remove").status_code == 404
+
+    lost = another(raw)
+    assert open_link(lost, phone, raw.post("/passkeys/add")).status_code == 200
+    assert lost.get("/passkeys", follow_redirects=False).status_code == 200
+    assert raw.get("/passkeys").text.count("/remove") == 2
+    raw.post("/passkeys/3/remove")
+    assert lost.get("/passkeys", follow_redirects=False).status_code == 303
+    assert sign_in(lost, phone).status_code == 403
+    assert raw.get("/passkeys", follow_redirects=False).status_code == 200
+    assert len(rows(raw, "SELECT * FROM credentials")) == 2
+
+    open_link(another(raw), phone, raw.post("/passkeys/add"))
+    gone = raw.post("/passkeys/1/remove", follow_redirects=False)  # the one in use
+    assert gone.headers["location"] == "/login"
+    assert raw.get("/passkeys", follow_redirects=False).status_code == 303
+    assert rows(raw, "SELECT detail FROM audit_log WHERE action = 'passkey_removed'") != []
+
+
+def test_partner_recovery(raw, monkeypatch):
+    pushed = []
+    monkeypatch.setattr(alerts, "ping", pushed.append)
+    partner = another(raw)
+    register(partner, Authenticator(b"partner-device-1"), "Partner")
+    register(raw, Authenticator())
+    assert raw.post("/passkeys/recover/2").status_code == 404  # yourself
+    page = raw.post("/passkeys/recover/1")
+    assert open_link(partner, Authenticator(b"partner-device-2"), page).status_code == 200
+    assert pushed == ["A recovery link was created", "A new passkey was added"]
+    db.set_setting(raw.db, "setup_done", "1")  # or "/" is the first-time setup
+    raw.db.commit()
+    assert "A recovery link was made for you on" in partner.get("/").text
+    assert partner.get("/passkeys").text.count("/remove") == 2
+    assert "A recovery link was made" not in raw.get("/passkeys").text
+    partner.post("/passkeys/notice/dismiss")
+    assert "A recovery link was made" not in partner.get("/passkeys").text
+
+
+def test_removing_a_passkey_voids_every_outstanding_link(raw):
+    register(another(raw), Authenticator(b"partner-device-1"), "Partner")
+    register(raw, Authenticator())
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    recovery = raw.post("/passkeys/recover/1")
+    raw.post("/passkeys/3/remove")
+    assert rows(raw, "SELECT COUNT(*) FROM invites WHERE used = 0") == [(0,)]
+    code = re.search(r"/register\?code=([\w-]+)", recovery.text)[1]
+    assert raw.post("/auth/register/options", json={"code": code}).status_code == 403
+
+
+def test_sensitive_actions_need_a_fresh_sign_in(raw):
+    register(another(raw), Authenticator(b"partner-device-1"), "Partner")
+    register(raw, Authenticator())
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    raw.db.execute("UPDATE login_sessions SET created_at = '2000-01-01T00:00:00+00:00'")
+    raw.db.commit()
+    before = rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials")
+    for path in ("/passkeys/add", "/passkeys/recover/1", "/passkeys/2/remove"):
+        assert "For safety, sign in again first." in raw.post(path).text, path
+    assert rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials") == before
+    assert raw.post("/passkeys/reauth", follow_redirects=False).headers["location"] == "/login"
+    assert raw.get("/passkeys", follow_redirects=False).status_code == 303
+
+
+def test_an_added_passkey_is_announced(raw, monkeypatch):
+    pushed = []
+    monkeypatch.setattr(alerts, "ping", pushed.append)
+    register(raw, Authenticator())
+    assert pushed == [] and "A new passkey was added" not in raw.get("/passkeys").text
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    assert pushed == ["A new passkey was added"]
+    assert "A new passkey was added on" in raw.get("/passkeys").text
+    raw.post("/passkeys/notice/dismiss")
+    assert "A new passkey was added" not in raw.get("/passkeys").text

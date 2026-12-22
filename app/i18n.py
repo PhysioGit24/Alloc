@@ -13,6 +13,9 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
+    # Money taken out
+    "We took money out this month": "הוצאנו כסף החודש", "Amount taken out": "הסכום שהוצא", "Taken from": "מאיפה", "Taken out: {amount}": "הוצאו: {amount}",
+    "What was it for? (optional)": "בשביל מה? (לא חובה)", "Took out {amount} from {bucket}": "הוצאו {amount} מ{bucket}",
     # Menus
     "Monthly": "שוטף", "Overview": "סקירה", "Monthly session": "פגישה חודשית", "Calculator": "מחשבון",
     "Decision log": "יומן החלטות", "Money": "כסף", "Accounts": "חשבונות", "Net worth": "שווי נקי", "Goals": "יעדים",
@@ -563,6 +566,27 @@ HE = {
     "This is not the holdings file: its column headings were not found.": "זה לא קובץ היתרות: לא נמצאו בו כותרות העמודות.",
     "A row in the transactions file could not be read.": "לא הצלחנו לקרוא שורה בקובץ התנועות.",
     "A row in the holdings file could not be read.": "לא הצלחנו לקרוא שורה בקובץ היתרות.",
+    # Passkeys
+    "A new passkey was added on {date}. If it wasn't you, remove it.": "ב־{date} נוסף מפתח גישה. אם זה לא אתם, הסירו אותו.",
+    "For safety, sign in again first.": "מטעמי בטיחות, היכנסו קודם מחדש.",
+    "After signing in, come back to Your passkeys from Settings.": "אחרי הכניסה, חוזרים אל מפתחות הגישה שלכם דרך ההגדרות.",
+    "Sign out and sign in again": "יציאה וכניסה מחדש",
+    "Your passkeys": "מפתחות הגישה שלכם",
+    "Passkey": "מפתח גישה",
+    "Dismiss": "סגירה",
+    "A recovery link was made for you on {date}.": "ב־{date} נוצר עבורכם קישור שחזור.",
+    "A one-time link for {name}. Open it on the new device. It is shown only now.": "קישור חד־פעמי עבור {name}. פותחים אותו במכשיר החדש. הוא מוצג רק עכשיו.",
+    "Copy failed: select the link by hand": "ההעתקה לא הצליחה: סמנו את הקישור ידנית",
+    "Copy link": "העתקת הקישור",
+    "Used for this sign-in": "בשימוש בכניסה הזו",
+    "Added {date}": "נוסף ב־{date}",
+    "Last used {date}": "שימוש אחרון ב־{date}",
+    "Not used to sign in yet": "עוד לא שימש לכניסה",
+    "The link works once, for 15 minutes.": "הקישור פועל פעם אחת, במשך 15 דקות.",
+    "Add a passkey on another device": "הוספת מפתח גישה במכשיר אחר",
+    "If {name} can't sign in, make a link that works once, for 24 hours. They will see that you did.": "אם אין אל {name} דרך להיכנס, אפשר ליצור קישור שפועל פעם אחת, במשך 24 שעות. בחשבון של {name} תופיע הודעה על כך.",
+    "Make a recovery link for {name}": "יצירת קישור שחזור עבור {name}",
+    "Add another first.": "קודם מוסיפים עוד אחד.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
@@ -593,6 +617,8 @@ JS = {
 # Sentences the app builds in Python, with {name} for each part that changes. Each part is
 # translated in turn, so a bucket name or a date inside a sentence comes out in Hebrew too.
 PATTERNS = [
+    ("to record money taken out, choose a bucket and an amount above zero",
+     "כדי לרשום כסף שהוצא, בוחרים ייעוד וסכום גדול מאפס"),
     ("{pct}% of {target} target", "{pct}% מהיעד של {target}"),
     ("{pct}% of {target} target.", "{pct}% מהיעד של {target}."),
     ("{pct}% of savings", "{pct}% מהחיסכון"),
