@@ -2,8 +2,7 @@
 
 Answers stay in a draft (one JSON setting) until "Finish setup", because balances and
 history can't be deleted once saved. Every step can be skipped. The wizard is only open
-while the app is empty, or while a draft is unfinished; it never opens on a household
-that already has accounts or goals.
+while the app is empty, or while a draft is unfinished; only an empty app is sent to it.
 
 The split is the household's own target for stocks, bonds and cash. On finishing, each
 fund's target starts as its type's share divided between the funds of that type, within
@@ -55,17 +54,22 @@ def load(conn) -> dict | None:
 def _save(conn, draft: dict) -> None:
     with transaction(conn):
         set_setting(conn, "setup_draft", json.dumps(draft, ensure_ascii=False))
+        # Reopened after a skip: unfinished again, or an import would close it halfway.
+        conn.execute("DELETE FROM settings WHERE key = 'setup_done'")
+
+
+def is_empty(conn) -> bool:
+    return not conn.execute("SELECT 1 FROM accounts UNION ALL SELECT 1 FROM goals LIMIT 1").fetchone()
 
 
 def is_fresh(conn) -> bool:
     """Nothing entered yet, and setup neither finished nor skipped."""
-    if get_setting(conn, "setup_done"):
-        return False
-    return not conn.execute("SELECT 1 FROM accounts UNION ALL SELECT 1 FROM goals LIMIT 1").fetchone()
+    return not get_setting(conn, "setup_done") and is_empty(conn)
 
 
 def is_open(conn) -> bool:
-    return not get_setting(conn, "setup_done") and (load(conn) is not None or is_fresh(conn))
+    """While nothing is entered (so a skip can be undone), or while a draft is unfinished."""
+    return is_empty(conn) or (not get_setting(conn, "setup_done") and load(conn) is not None)
 
 
 def imported(conn) -> list:

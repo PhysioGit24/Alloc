@@ -4,6 +4,7 @@ repeated daily) and closes it by itself once the condition clears.
 Phone notifications are optional (FD_NTFY_URL, e.g. a self-hosted ntfy topic). They
 never contain amounts or account names, only "N new alerts, open the app"."""
 import os
+import re
 import urllib.request
 from datetime import date, timedelta
 
@@ -72,7 +73,8 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
     if today.day >= SESSION_DUE_DAY:
         prev = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         row = conn.execute("SELECT status FROM sessions WHERE month = ?", (prev,)).fetchone()
-        set_up_since = get_setting(conn, "setup_done")[:7] > prev  # a new household had no session then
+        since = get_setting(conn, "setup_done") or conn.execute("SELECT MIN(created_at) FROM users").fetchone()[0] or ""
+        set_up_since = since[:7] > prev  # a new household had no session then
         if not set_up_since and (not row or row["status"] != "approved"):
             found[f"session:{prev}"] = ("stale", f"{logic.fmt_month_label(prev, short=True)}'s session isn't approved yet.")
 
@@ -154,6 +156,11 @@ def display(conn, today: date | None = None) -> list[dict]:
         listed = ", ".join(names[:-1]) + f" and {names[-1]}" if len(names) > 1 else "".join(names)
         out.append({"kind": "stale", "href": "/session?step=balances",
                     "message": f"{len(stale)} balances need updating: {listed}."})
+    # A Hebrew name inside an English sentence is isolated, so the two directions don't mix.
+    for r in conn.execute("SELECT DISTINCT name FROM accounts"):
+        if re.search("[\u0590-\u05ff]", r["name"]):
+            for a in out:
+                a["message"] = a["message"].replace(r["name"], f"\u2068{r['name']}\u2069")
     return out
 
 

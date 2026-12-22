@@ -74,7 +74,7 @@
     <ul class="lines balance-lines">
     {% for f in funds_to_update %}
       <li>
-        <label class="main" for="bal_{{ f.acc.id }}"><strong>{{ f.acc.name }}</strong>
+        <label class="main" for="bal_{{ f.acc.id }}"><strong><bdi>{{ f.acc.name }}</bdi></strong>
           <span class="muted">{{ (GROUPS.get(f.group) or BUCKETS.get(f.group, f.group))|tr }} · {% if f.last %}{{ _('{amount} on {date}', amount=f.last.balance|money, date=f.last.date|date_label) }}{% else %}{{ _('no balance yet') }}{% endif %}</span></label>
         <input id="bal_{{ f.acc.id }}" name="acc_{{ f.acc.id }}" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off"
                placeholder="{{ '%.0f'|format((f.estimate or (f.last.balance if f.last else 0)) / 100) }}">

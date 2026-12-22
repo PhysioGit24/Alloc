@@ -521,3 +521,46 @@ def test_setup_funds_searches_by_name_and_refuses_free_text(client, monkeypatch)
     monkeypatch.setattr("app.lookup.lookup", lambda conn, q, bucket="": {"found": False})
     r = client.post("/setup/funds", data={"symbol": "S&P 500", "kind": "stocks", "units": "5"})
     assert "Pick a fund from the suggestions" in r.text and "add it once more" not in r.text
+
+
+def test_year_card_needs_data_in_that_year(client, monkeypatch):
+    monkeypatch.setattr("app.year.offered_year", lambda today: 2020)
+    client.post("/accounts", data={"name": "A", "bucket": "long_term", "balance": "100"})
+    assert "in review is ready" not in client.get("/").text
+    client.db.execute("INSERT INTO sessions (month, status, created_at) VALUES ('2020-01', 'draft', 'x')")
+    client.db.commit()
+    assert "in review is ready" in client.get("/").text
+
+
+def test_no_session_alert_for_a_month_before_the_household(conn):
+    from app import alerts
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', '2026-10-02')")
+    assert "session:2026-09" not in alerts.evaluate(conn, date(2026, 10, 9))
+    assert "session:2026-10" in alerts.evaluate(conn, date(2026, 11, 9))
+
+
+def test_dead_invite_says_so_on_load(client):
+    from app import auth
+    page = plain(client.get("/register?code=nope").text)
+    assert "Ask the person who invited you for a new link." in page and 'id="register"' not in page
+    code = auth.create_invite(client.db, "Alex")
+    assert 'id="register"' in client.get(f"/register?code={code}").text
+
+
+def test_partner_is_welcomed_once(client):
+    client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('x', 'Alex', 'setup_finished')")
+    client.db.commit()
+    assert "set up this app" not in client.get("/").text
+    client.switch("Partner")
+    assert "<bdi>Alex</bdi> set up this app" in client.get("/").text
+    assert "set up this app" not in client.get("/").text
+
+
+def test_hebrew_names_are_isolated_and_setup_says_to_tick(client):
+    client.post("/accounts", data={"name": "קרן כספית", "bucket": "long_term"})
+    assert "\u2068קרן כספית\u2069" in client.get("/").text
+    assert "<bdi>קרן כספית</bdi>" in client.get(f"/session/{date.today():%Y-%m}?step=balances").text
+    client.db.execute("DELETE FROM accounts")
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    assert "Tick “I understand” to continue." in client.get("/setup?step=goals").text

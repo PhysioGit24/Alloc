@@ -91,15 +91,16 @@ def save_checklist(conn, year: int, checked: set[str]) -> None:
         set_setting(conn, f"year_checklist_{year}", json.dumps(sorted(checked & valid)))
 
 
+def has_data(conn, year: int) -> bool:
+    return conn.execute("SELECT 1 FROM snapshots WHERE date LIKE ? UNION SELECT 1 FROM sessions WHERE month LIKE ? LIMIT 1",
+                        (f"{year}-%", f"{year}-%")).fetchone() is not None
+
+
 def summary(conn, year: int, today: date | None = None) -> dict:
     today = today or date.today()
     start, end = year_bounds(year, today)
 
-    activity = conn.execute(
-        "SELECT 1 FROM snapshots WHERE date LIKE ? UNION SELECT 1 FROM sessions WHERE month LIKE ? LIMIT 1",
-        (f"{year}-%", f"{year}-%"),
-    ).fetchone()
-    if not activity:
+    if not has_data(conn, year):
         return {"year": year, "has_data": False, "checklist": checklist_state(conn, year)}
 
     alloc = yearly_allocations(conn, year)

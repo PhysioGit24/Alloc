@@ -36,6 +36,10 @@ HE = {
     # Disclaimer
     "This app follows the rules and targets you set. It is not investment, tax or pension advice.":
         "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה.",
+    "This invite code is invalid or has expired.": "קוד ההזמנה לא תקין או שפג תוקפו.",
+    "Ask the person who invited you for a new link.": "בקשו קישור חדש ממי שהזמין אתכם.",
+    "this month's session": "הפגישה של החודש",
+    "{name} set up this app. A good first step is {session}.": "{name} הגדירו את האפליקציה. צעד ראשון טוב הוא {session}.",
     "I understand": "הבנתי", "Tick “I understand” to continue.": "כדי להמשיך, סמנו ״הבנתי״.",
     # Language setting
     "Language": "שפה", "Each of you picks your own.": "השפה נשמרת בנפרד לכל חשבון.", "Save language": "שמירת השפה",

@@ -63,6 +63,7 @@
   {% if not draft.understood %}
   <div id="disclaimer">{% include "_disclaimer.html" %}</div>
   <label class="choice option"><input type="checkbox" name="understood" value="1" required aria-describedby="disclaimer"><span class="title">{{ _('I understand') }}</span></label>
+  <p class="muted">{{ _('Tick “I understand” to continue.') }}</p>
   {% endif %}
   {{ nav('Continue') }}
 </form>

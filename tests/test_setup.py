@@ -106,7 +106,7 @@ def test_every_step_can_be_skipped(fresh):
 def test_skip_setup(fresh):
     post(fresh, "skip")
     assert fresh.get("/", follow_redirects=False).status_code == 200
-    assert fresh.get("/setup", follow_redirects=False).headers["location"] == "/"
+    assert fresh.get("/setup", follow_redirects=False).status_code == 200  # nothing entered: still a way back
 
 
 @pytest.mark.parametrize("step,data,message", [
@@ -234,3 +234,14 @@ def test_a_refused_split_stays_in_its_boxes(fresh):
     for key, value in (("stocks", 70), ("bonds", 20), ("cash", 5)):
         assert re.search(rf'name="{key}"[^>]*value="{value}"', page)
     assert '"split"' not in (setting(fresh, "setup_draft") or "")
+
+
+def test_skipped_setup_can_be_reopened_while_nothing_is_entered(fresh):
+    fresh.post("/setup/skip", follow_redirects=False)
+    assert 'href="/setup">Continue setup' in fresh.get("/").text
+    assert fresh.get("/setup", follow_redirects=False).status_code == 200
+    assert post(fresh, "goals", goal_car="1") == "/setup?step=comfort"
+    assert setting(fresh, "setup_done") is None
+    fresh.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Old', 'long_term')")
+    fresh.db.commit()
+    assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200

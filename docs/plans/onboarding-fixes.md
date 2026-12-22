@@ -43,7 +43,7 @@ entry in `app/i18n.py`. Never word anything as advice. Tests go next to the feat
   (`fund-lookup.js` hooks/markup). Drop "add it once more and we'll keep it" for text that isn't a
   number or ticker; say to pick from the suggestions or type the number.
   Test: setup step funds renders the lookup hooks; a name like "S&P 500" is refused without the keep offer.
-- [ ] 7. **Small fixes (item 8).**
+- [x] 7. **Small fixes (item 8).**
   a. No "Your {year} in review is ready" on a household with no data in that year.
   b. No "{month}'s session isn't approved yet" for a month before the household existed.
   c. A used, expired or unknown invite says so on load, with what to do: "Ask the person who

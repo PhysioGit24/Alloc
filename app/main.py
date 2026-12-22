@@ -289,7 +289,8 @@ def create_app() -> FastAPI:
 
     @app.get("/register", response_class=HTMLResponse)
     def register_page(request: Request, code: str = ""):
-        return templates.TemplateResponse(request, "register.html", {"user": None, "code": code})
+        return templates.TemplateResponse(request, "register.html", {
+            "user": None, "code": code, "valid": auth._valid_invite(conn, code) is not None})
 
     # ---- overview ------------------------------------------------------------
 
@@ -366,6 +367,17 @@ def create_app() -> FastAPI:
             changes = [{"label": None, "since": since, "amount": ours - value}] if ours != value else []
         else:
             changes = history.changes(timeline, ours, date.today())[-1:]
+        year_card = year_module.offered_year(date.today())
+        if year_card and not year_module.has_data(conn, year_card):
+            year_card = None
+        # Whoever didn't finish (or skip) setup is told once who did.
+        set_up_by = conn.execute("SELECT user FROM audit_log WHERE action IN ('setup_finished', 'setup_skipped') "
+                                 "ORDER BY id DESC LIMIT 1").fetchone()
+        welcome = None
+        if set_up_by and set_up_by["user"] != user["name"] and not db.get_setting(conn, f"welcomed:{user['id']}"):
+            welcome = set_up_by["user"]
+            with transaction(conn):
+                db.set_setting(conn, f"welcomed:{user['id']}", date.today().isoformat())
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
         as_of = pm.prices_as_of(conn)
 
@@ -384,7 +396,7 @@ def create_app() -> FastAPI:
             ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
-            year_card=year_module.offered_year(date.today()), setup_open=setup.is_open(conn),
+            year_card=year_card, setup_open=setup.is_open(conn), welcome=welcome,
         )
 
     @app.get("/more", response_class=HTMLResponse)
