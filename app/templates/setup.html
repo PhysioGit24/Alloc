@@ -126,7 +126,7 @@
 
 {% elif step == 'funds' %}
 <h1 class="question">{{ _('Add the funds you already hold') }}</h1>
-<p class="muted">{{ _("Type each fund's TASE number or ticker and how many units you have. You can also do this later.") }}</p>
+<p class="muted">{{ _("Find each fund by name, TASE number or ticker, and type how many units you have. You can also do this later.") }}</p>
 {% if split and funds %}<p class="muted">{{ _("Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.") }}</p>{% endif %}
 <p><a class="button secondary" href="/accounts/import">{{ _('Import from broker file') }}</a></p>
 {{ already() }}
@@ -139,13 +139,19 @@
       <form method="post" action="/setup/funds"><button class="link" name="remove" value="{{ f.place }}:{{ f.symbol }}" aria-label="{{ _('Remove {name}', name=f.name) }}">{{ _('Remove') }}</button></form></li>
     {% endfor %}
   </ul>
-  <form method="post" action="/setup/funds" class="fund-add">
+  <form method="post" action="/setup/funds" class="fund-add" data-lookup="setup">
     <input type="hidden" name="kind" value="{{ key }}">
-    <label class="grow">{{ _('Number or ticker') }} <input name="symbol" required maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    <label class="grow">{{ _('Fund name, number or ticker') }}
+      <span class="symbol-box">
+        <input name="symbol" required maxlength="40" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fund-matches-{{ key }}" autocomplete="off" spellcheck="false">
+        <ul id="fund-matches-{{ key }}" class="fund-matches" role="listbox" hidden></ul>
+        <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
+      </span></label>
     <label>{{ _('Units') }} <input name="units" required inputmode="decimal" {{ NUMBER_RULE }}></label>
     {% if places|length > 1 %}<label>{{ _('Held in') }} <select name="place">{% for p in places %}<option value="{{ p }}">{{ PLACES[p]|tr }}</option>{% endfor %}</select></label>
     {% else %}<input type="hidden" name="place" value="{{ places[0] }}">{% endif %}
     <button class="secondary">{{ _('Add') }}</button>
+    <p class="lookup-result" data-lookup-result aria-live="polite"></p>
   </form>
 </section>
 {% endfor %}

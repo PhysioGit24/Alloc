@@ -10,6 +10,7 @@ fund's target starts as its type's share divided between the funds of that type,
 each of long-term savings and the IRA. Nothing here suggests a split.
 """
 import json
+import re
 from datetime import date
 from urllib.parse import urlencode
 
@@ -65,6 +66,12 @@ def is_fresh(conn) -> bool:
 
 def is_open(conn) -> bool:
     return not get_setting(conn, "setup_done") and (load(conn) is not None or is_fresh(conn))
+
+
+def imported(conn) -> list:
+    """Funds a broker file already saved as accounts: setup shows them and never adds them again."""
+    return conn.execute("SELECT name, symbol, shares, bucket, portfolio FROM accounts WHERE active = 1 "
+                        "AND id IN (SELECT account_id FROM trades) ORDER BY name").fetchall()
 
 
 def _money(text: str, what: str) -> int | None:
@@ -158,6 +165,10 @@ def read_fund(conn, form, draft: dict) -> dict:
     symbol = found.get("symbol", symbol)
     if any(f["symbol"] == symbol and f["place"] == place for f in funds):
         raise ValueError(f"{symbol} is already on the list.")
+    if any(a["symbol"].upper() == symbol for a in imported(conn)):
+        raise ValueError(f"{symbol} was already added from your broker file.")
+    if not found["found"] and not re.fullmatch(r"[0-9]{3,10}|[A-Z][A-Z0-9.\-]{0,11}", symbol):
+        raise ValueError("Pick a fund from the suggestions, or type its number or ticker.")
     if not found["found"] and draft.get("unsure") != symbol:
         draft["unsure"] = symbol
         raise ValueError(f"We couldn't find {symbol}. Check the number or ticker. If it's right, add it once more and we'll keep it.")
@@ -206,7 +217,7 @@ def _close(conn, user_name: str, action: str) -> None:
     audit(conn, user_name, action)
 
 
-def summary(draft: dict) -> list[tuple[str, str, str]]:
+def summary(draft: dict, from_file: set = frozenset()) -> list[tuple[str, str, str]]:
     """(what, answer, step to edit it) for the last screen."""
     def named(bucket):
         out = []
@@ -219,7 +230,8 @@ def summary(draft: dict) -> list[tuple[str, str, str]]:
     def account(key):  # one that holds funds is made of them, so without any there is nothing to create
         place = {"broker": "long_term", "ira": "ira"}.get(key)
         empty = place and not any(f["place"] == place for f in draft.get("funds", []))
-        return ACCOUNTS[key][0] + (" (nothing to save until you add its funds)" if empty else "")
+        note = "already added from your broker file" if place in from_file else "nothing to save until you add its funds"
+        return ACCOUNTS[key][0] + (f" ({note})" if empty else "")
     split, accounts, funds = draft.get("split"), draft.get("accounts") or {}, draft.get("funds", [])
     emergency = "Not now"
     if draft.get("emergency"):
@@ -241,7 +253,13 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
         return RedirectResponse(f"/setup?{query}", status_code=303)
 
     def draft_or_none() -> dict | None:
-        return (load(conn) or {}) if is_open(conn) else None
+        if not is_open(conn):
+            return None
+        draft = load(conn) or {}
+        if draft.get("funds"):  # one typed here before the broker file brought it in
+            have = {a["symbol"].upper() for a in imported(conn)}
+            draft["funds"] = [f for f in draft["funds"] if f["symbol"] not in have]
+        return draft
 
     @app.get("/setup", response_class=HTMLResponse)
     def setup_page(request: Request, step: str = "", error: str = "", user=Depends(current_user)):
@@ -260,9 +278,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             WITH_BALANCE=WITH_BALANCE, PLACES=PLACES, places=places(draft), split=split,
             bad_year=bad_year_drop(split) if split else None,
             funds=[{**f, "n": n, "target": fund_targets[n]} for n, f in enumerate(draft.get("funds", []))],
-            summary=summary(draft) if step == "review" else [],
-            imported=conn.execute("SELECT name, shares FROM accounts WHERE active = 1 AND shares > 0 "
-                                  "AND id IN (SELECT account_id FROM trades) ORDER BY name").fetchall(),
+            summary=summary(draft, {a["portfolio"] or a["bucket"] for a in imported(conn)}) if step == "review" else [],
+            imported=[a for a in imported(conn) if a["shares"]],
         )
 
     @app.post("/setup/funds")

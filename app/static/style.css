@@ -541,6 +541,7 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 .fund-add label { flex: 1 1 90px; min-width: 0; }
 .fund-add label.grow { flex-grow: 2; flex-basis: 150px; }
 .fund-add button { margin: 10px 0; }
+.fund-add .lookup-result { flex-basis: 100%; margin: 0; }
 .setup .lines form { flex: none; }
 .setup .lines button.link { min-height: 44px; }
 

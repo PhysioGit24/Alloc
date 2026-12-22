@@ -14,14 +14,14 @@
   <label>{{ _('Owner of these funds') }}
     <select name="owner">{% for o in owners %}<option value="{{ o }}">{{ _('Joint') if o == 'joint' else o }}</option>{% endfor %}</select></label>
   <section class="card">
-    <label class="inline"><span><input type="checkbox" name="cash_take" checked> <strong>{{ _('Free cash') }}</strong></span></label>
-    <label>{{ _('Amount ₪') }} <input name="cash_amount" value="{{ d.cash|money_input }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
+    <label class="inline"><span><input type="checkbox" name="cash_take" {{ 'checked' if d.cash >= 0 }}> <strong>{{ _('Free cash') }}</strong></span></label>
+    <label>{{ _('Amount ₪') }} <input name="cash_amount" value="{{ '0' if d.cash < 0 else d.cash|money_input }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
     <label>{{ _('Goal') }}
       <select name="cash_bucket">
         <option value="emergency">{{ _('Emergency') }}</option><option value="short_term">{{ _('Short term') }}</option>
         <option value="long_term">{{ _('Long term') }}</option><option value="ira">{{ _('IRA') }}</option>
       </select></label>
-    <p class="muted">{{ _('Worked out from the file. Right only if the file starts on the day the account opened.') }}</p>
+    <p class="muted">{{ _("The file starts after the account opened, so the cash can't be worked out.") if d.cash < 0 else _('Worked out from the file. Right only if the file starts on the day the account opened.') }}</p>
   </section>
   {% for f in funds %}
   <section class="card">

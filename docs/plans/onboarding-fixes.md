@@ -35,11 +35,11 @@ entry in `app/i18n.py`. Never word anything as advice. Tests go next to the feat
 - [x] 4. **Monthly split step.** Add a Continue button that submits the selected card, like the other steps.
   Rename "Suggested by your priority rules" to "Suggested for your goals" (Hebrew too).
   Test: the split step renders a Continue button; posting it moves to the next step.
-- [ ] 5. **Negative free cash in broker import.** If the computed cash is negative: untick it, set it to 0,
+- [x] 5. **Negative free cash in broker import.** If the computed cash is negative: untick it, set it to 0,
   show one line why ("The file starts after the account opened, so the cash can't be worked out."),
   and format the amount. Unticked fields aren't validated, so Save always works.
   Test: preview with negative cash shows it unticked at 0; confirming saves.
-- [ ] 6. **Fund name search in setup.** The setup funds form uses the same lookup as Add a fund
+- [x] 6. **Fund name search in setup.** The setup funds form uses the same lookup as Add a fund
   (`fund-lookup.js` hooks/markup). Drop "add it once more and we'll keep it" for text that isn't a
   number or ticker; say to pick from the suggestions or type the number.
   Test: setup step funds renders the lookup hooks; a name like "S&P 500" is refused without the keep offer.

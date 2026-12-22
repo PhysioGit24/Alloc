@@ -1,3 +1,4 @@
+import json
 import re
 import pytest
 import sqlite3
@@ -456,7 +457,7 @@ def test_overview_points_to_net_worth_for_assets_and_debts(client):
     assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of
 
 
-def test_import_inside_setup_returns_to_setup(client):
+def test_import_inside_setup_returns_to_setup(client, monkeypatch):
     client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
     client.db.commit()
     client.post("/setup/goals", data={"understood": "1"}, follow_redirects=False)
@@ -467,8 +468,20 @@ def test_import_inside_setup_returns_to_setup(client):
     for step in ("funds", "review"):
         page = client.get(f"/setup?step={step}").text
         assert "Already added from your broker file" in page and "Fund A" in page
+    client.post("/setup/accounts", data={"has_broker": "1"})
+    assert "Investment account (already added from your broker file)" in plain(client.get("/setup?step=review").text)
+    monkeypatch.setattr("app.lookup.lookup", lambda conn, q, bucket="": {"found": False})
+    r = client.post("/setup/funds", data={"symbol": "1159094", "kind": "stocks", "units": "5"})
+    assert "1159094 was already added from your broker file." in plain(r.text)
+    # One typed before the file was imported is dropped rather than saved twice.
+    typed = {"symbol": "1159094", "kind": "stocks", "place": "long_term", "units": 5.0, "source": "maya", "name": "Typed",
+             "found": True, "currency": "ILS", "market": "", "exposure_currency": ""}
+    draft = json.loads(client.db.execute("SELECT value FROM settings WHERE key = 'setup_draft'").fetchone()[0])
+    client.db.execute("UPDATE settings SET value = ? WHERE key = 'setup_draft'", (json.dumps({**draft, "funds": [typed]}),))
+    client.db.commit()
     client.post("/setup/finish", follow_redirects=False)
     assert 'href="/setup">Continue setup' not in client.get("/").text
+    assert client.db.execute("SELECT COUNT(*) FROM accounts WHERE symbol = '1159094'").fetchone()[0] == 1
 
 
 def test_split_step_continue_and_first_session_buy_step(client):
@@ -487,3 +500,24 @@ def test_split_step_continue_and_first_session_buy_step(client):
     client.db.commit()
     buy = client.get(f"/session/{month}?step=buy").text
     assert "within its band" in buy or "outside the" in buy
+
+
+def test_negative_free_cash_is_unticked_and_saves(client):
+    from test_brokers import TX_HEAD, make_xlsx
+    buy = ["A", "1159094", "ק/רצף", "12/10/2025", "12/10/2025", "3", "1", "1", "0", "0", "0", "300", "300", "0"]
+    _import_upload(client, {"transactions": ("t.xlsx", make_xlsx([TX_HEAD, buy]))})
+    page = plain(client.get("/accounts/import/preview").text)
+    assert 'name="cash_take" >' in page and 'name="cash_amount" value="0"' in page
+    assert "so the cash can't be worked out" in page.replace("&#39;", "'")
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on", "cash_amount": "0"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/accounts?imported=1")
+
+
+def test_setup_funds_searches_by_name_and_refuses_free_text(client, monkeypatch):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    page = client.get("/setup?step=funds").text
+    assert 'data-lookup="setup"' in page and 'aria-controls="fund-matches-stocks"' in page
+    monkeypatch.setattr("app.lookup.lookup", lambda conn, q, bucket="": {"found": False})
+    r = client.post("/setup/funds", data={"symbol": "S&P 500", "kind": "stocks", "units": "5"})
+    assert "Pick a fund from the suggestions" in r.text and "add it once more" not in r.text
