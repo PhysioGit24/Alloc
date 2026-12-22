@@ -423,6 +423,7 @@ def create_app() -> FastAPI:
         _, hints = logic.suggested_allocation(conn, session["savings_amount"])
         if not alloc:
             alloc = {logic.DEFAULT_DESTINATION: session["savings_amount"]}
+        taken = logic.withdrawals(conn, session["id"])
         # One step per screen. Without ?step= the session opens where it left off:
         # the amount until one is saved, then the split.
         step = request.query_params.get("step")
@@ -431,10 +432,10 @@ def create_app() -> FastAPI:
         funds_to_update = manual_funds(estimates.current_values(conn))
         if step not in SESSION_STEPS:
             # Once one partner has approved, the other only has to approve.
-            step = ("approve" if approvers else "split") if session["savings_amount"] else ("amount" if typed or not funds_to_update else "balances")
+            step = ("approve" if approvers else "split") if session["savings_amount"] or taken else ("amount" if typed or not funds_to_update else "balances")
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
-            session=session, alloc=alloc, hints=hints,
+            session=session, alloc=alloc, hints=hints, taken=taken,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
             approvers=approvers,
@@ -471,7 +472,12 @@ def create_app() -> FastAPI:
             placed = sum(v for b, v in allocation.items() if b != "long_term")
             if not form.get("alloc_long_term", "").strip():
                 allocation["long_term"] = max(0, savings - placed)
-            logic.save_plan(conn, session, savings, allocation, {}, form.get("notes", ""), user["name"])
+            withdrawal = None
+            if form.get("withdraw_amount", "").strip():
+                withdrawal = (form.get("withdraw_bucket", ""), logic.parse_money(form.get("withdraw_amount")),
+                              form.get("withdraw_note", "").strip())
+            logic.save_plan(conn, session, savings, allocation, {}, form.get("notes", ""), user["name"],
+                            withdrawal, set(form.getlist("withdraw_remove")))
         except ValueError as exc:
             back = "amount" if form.get("next") == "split" else "split"
             return RedirectResponse(f"/session/{month}?step={back}&{_err(exc)}", status_code=303)

@@ -13,6 +13,9 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
+    # Money taken out
+    "We took money out this month": "הוצאנו כסף החודש", "Amount taken out": "הסכום שהוצא", "Taken from": "מאיפה",
+    "What was it for? (optional)": "בשביל מה? (לא חובה)", "Took out {amount} from {bucket}": "הוצאו {amount} מ{bucket}",
     # Menus
     "Monthly": "שוטף", "Overview": "סקירה", "Monthly session": "פגישה חודשית", "Calculator": "מחשבון",
     "Decision log": "יומן החלטות", "Money": "כסף", "Accounts": "חשבונות", "Net worth": "שווי נקי", "Goals": "יעדים",
@@ -579,6 +582,8 @@ JS = {
 # Sentences the app builds in Python, with {name} for each part that changes. Each part is
 # translated in turn, so a bucket name or a date inside a sentence comes out in Hebrew too.
 PATTERNS = [
+    ("to record money taken out, choose a bucket and an amount above zero",
+     "כדי לרשום כסף שהוצא, בוחרים ייעוד וסכום גדול מאפס"),
     ("{pct}% of {target} target", "{pct}% מהיעד של {target}"),
     ("{pct}% of {target} target.", "{pct}% מהיעד של {target}."),
     ("{pct}% of savings", "{pct}% מהחיסכון"),

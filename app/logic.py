@@ -324,8 +324,12 @@ def suggested_allocation(conn, savings: int) -> tuple[dict[str, int], list[str]]
     return alloc, hints
 
 
-def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: dict, notes: str, user: str) -> None:
+def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: dict, notes: str, user: str,
+              withdrawal: tuple[str, int, str] | None = None, remove_withdrawals: set[str] = frozenset()) -> None:
+    """`withdrawal` is (bucket, amount, note) and replaces that bucket's one for the month."""
     _require_draft(session)
+    if withdrawal and (withdrawal[0] not in BUCKETS or withdrawal[1] <= 0):
+        raise ValueError("to record money taken out, choose a bucket and an amount above zero")
     unknown = set(allocation) - set(BUCKETS)
     if unknown:
         raise ValueError(f"unknown bucket: {', '.join(sorted(unknown))}")
@@ -336,6 +340,7 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
         )
     row = conn.execute("SELECT savings_amount, notes FROM sessions WHERE id = ?", (session["id"],)).fetchone()
     before = (row["savings_amount"], row["notes"] or "", allocations(conn, session["id"]))
+    taken = _withdrawal_set(conn, session["id"])
     with transaction(conn):
         conn.execute(
             "UPDATE sessions SET savings_amount = ?, answers = ?, notes = ? WHERE id = ?",
@@ -348,8 +353,13 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
                     "INSERT INTO allocations (session_id, bucket, amount) VALUES (?, ?, ?)",
                     (session["id"], bucket, amount),
                 )
+        for bucket in remove_withdrawals | ({withdrawal[0]} if withdrawal else set()):
+            conn.execute("DELETE FROM withdrawals WHERE session_id = ? AND bucket = ?", (session["id"], bucket))
+        if withdrawal:
+            conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, note, created_at) VALUES (?, ?, ?, ?, ?)",
+                         (session["id"], *withdrawal, now()))
         # Only a real change needs both partners to approve again; saving the same plan keeps them.
-        if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before:
+        if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before or _withdrawal_set(conn, session["id"]) != taken:
             conn.execute("DELETE FROM approvals WHERE session_id = ?", (session["id"],))
         audit(conn, user, "plan_saved", {"month": session["month"]})
 
@@ -357,6 +367,15 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
 def allocations(conn, session_id: int) -> dict[str, int]:
     rows = conn.execute("SELECT bucket, amount FROM allocations WHERE session_id = ?", (session_id,))
     return {r["bucket"]: r["amount"] for r in rows}
+
+
+def withdrawals(conn, session_id: int) -> list:
+    return conn.execute("SELECT bucket, amount, note FROM withdrawals WHERE session_id = ? ORDER BY id",
+                        (session_id,)).fetchall()
+
+
+def _withdrawal_set(conn, session_id: int) -> set[tuple]:
+    return {tuple(r) for r in withdrawals(conn, session_id)}
 
 
 def calculator_results(conn, session) -> list[calculator.Result]:
@@ -599,6 +618,7 @@ def decision_log(conn) -> list[dict]:
                 "session": s,
                 "answers": json.loads(s["answers"] or "{}"),
                 "allocations": allocations(conn, s["id"]),
+                "withdrawals": withdrawals(conn, s["id"]),
                 "approvers": approvers(conn, s["id"]),
                 "transfers": conn.execute(
                     "SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (s["id"],)

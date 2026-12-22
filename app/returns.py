@@ -75,24 +75,28 @@ def xirr(flows: list[tuple[date, float]], guess: float = 0.1) -> float | None:
 
 
 def _deposit_flows(conn, bucket: str, start: str | None = None, end: str | None = None) -> list[tuple[date, int]]:
-    """Negative cash flows (agorot): each approved month's allocation into `bucket`,
-    dated by when it was actually approved (falling back to the session month's
+    """Cash flows (agorot): each approved month's allocation into `bucket` is negative
+    (money in) and each withdrawal from it positive (money out), dated by when it was actually approved (falling back to the session month's
     first day if that's somehow missing)."""
     rows = conn.execute(
-        "SELECT a.amount, s.month, s.approved_at FROM allocations a JOIN sessions s ON s.id = a.session_id "
-        "WHERE a.bucket = ? AND s.status = 'approved' ORDER BY s.month", (bucket,),
+        "SELECT m.amount, s.month, s.approved_at FROM ("
+        "SELECT session_id, bucket, amount FROM allocations WHERE amount > 0 "
+        "UNION ALL SELECT session_id, bucket, -amount FROM withdrawals"
+        ") m JOIN sessions s ON s.id = m.session_id "
+        "WHERE m.bucket = ? AND s.status = 'approved' ORDER BY s.month", (bucket,),
     ).fetchall()
     out = []
     for r in rows:
-        if r["amount"] <= 0:
-            continue
         d = date.fromisoformat(r["approved_at"][:10]) if r["approved_at"] else date.fromisoformat(f"{r['month']}-01")
         if start and d < date.fromisoformat(start):
             continue
         if end and d > date.fromisoformat(end):
             continue
         out.append((d, -r["amount"]))
-    return out
+    out.sort()
+    # History starts with the first deposit; earlier withdrawals came out of money we never saw go in.
+    first = next((d for d, cf in out if cf < 0), None)
+    return [f for f in out if first and f[0] >= first]
 
 
 def _bucket_ids(conn, bucket: str) -> set[int]:
