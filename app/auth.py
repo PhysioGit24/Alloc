@@ -28,13 +28,15 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from .db import app_name, audit, now, transaction
+from . import alerts
+from .db import app_name, audit, now, set_setting, transaction
 
 router = APIRouter(prefix="/auth")
 
 MAX_USERS = int(os.environ.get("FD_MAX_USERS", "2"))
 SESSION_HOURS = 12
 CHALLENGE_MINUTES = 5
+FRESH_MINUTES = 5  # how recent a sign-in must be to add or remove passkeys
 # Failed sign-ins or invite attempts allowed per address, and in total, per window.
 FAIL_WINDOW_MINUTES = 15
 FAIL_LIMIT_PER_IP = 10
@@ -206,6 +208,7 @@ async def register_verify(request: Request):
     with transaction(conn):
         # A new person starts in their browser's language; someone adding a passkey keeps theirs.
         language = "he" if request.headers.get("accept-language", "").lower().startswith(("he", "iw")) else "en"
+        existed = conn.execute("SELECT 1 FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
         conn.execute("INSERT OR IGNORE INTO users (name, created_at, language) VALUES (?, ?, ?)",
                      (invite["user_name"], now(), language))
         user = conn.execute("SELECT * FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
@@ -216,7 +219,11 @@ async def register_verify(request: Request):
         ).lastrowid
         conn.execute("UPDATE invites SET used = 1 WHERE code_hash = ?", (invite["code_hash"],))
         audit(conn, user["name"], "passkey_registered", {"ip": _ip(request)})
+        if existed:
+            set_setting(conn, f"passkey_added_notice:{user['id']}", now()[:10])
     _start_session(request, user, passkey)
+    if existed:
+        alerts.ping("A new passkey was added")
     return {"ok": True}
 
 
@@ -314,6 +321,13 @@ def current_passkey(request: Request) -> int | None:
         "SELECT credential_id FROM login_sessions WHERE token_hash = ?", (_hash(request.session.get("sid") or ""),)
     ).fetchone()
     return row["credential_id"] if row else None
+
+
+def fresh_sign_in(request: Request) -> bool:
+    row = request.state.db.execute(
+        "SELECT created_at FROM login_sessions WHERE token_hash = ?", (_hash(request.session.get("sid") or ""),)
+    ).fetchone()
+    return bool(row) and row["created_at"] > _in(-FRESH_MINUTES)
 
 
 def _ip(request: Request) -> str:

@@ -554,6 +554,10 @@ HE = {
     "A row in the transactions file could not be read.": "לא הצלחנו לקרוא שורה בקובץ התנועות.",
     "A row in the holdings file could not be read.": "לא הצלחנו לקרוא שורה בקובץ היתרות.",
     # Passkeys
+    "A new passkey was added on {date}. If it wasn't you, remove it.": "ב־{date} נוסף מפתח גישה. אם זה לא אתם, הסירו אותו.",
+    "For safety, sign in again first.": "מטעמי בטיחות, היכנסו קודם מחדש.",
+    "After signing in, come back to Your passkeys from Settings.": "אחרי הכניסה, חוזרים אל מפתחות הגישה שלכם דרך ההגדרות.",
+    "Sign out and sign in again": "יציאה וכניסה מחדש",
     "Your passkeys": "מפתחות הגישה שלכם",
     "Passkey": "מפתח גישה",
     "Dismiss": "סגירה",

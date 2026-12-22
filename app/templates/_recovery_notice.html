@@ -1,6 +1,8 @@
-{% if notice %}
+{% if notice or added_notice %}
 <form method="post" action="/passkeys/notice/dismiss" class="card stack" role="status">
-  <p>{{ _("A recovery link was made for you on {date}.", date=notice|date_label) }} <a href="/passkeys">{{ _("Your passkeys") }}</a></p>
+  {% if notice %}<p>{{ _("A recovery link was made for you on {date}.", date=notice|date_label) }}</p>{% endif %}
+  {% if added_notice %}<p>{{ _("A new passkey was added on {date}. If it wasn't you, remove it.", date=added_notice|date_label) }}</p>{% endif %}
+  <p><a href="/passkeys">{{ _("Your passkeys") }}</a></p>
   <button>{{ _("Dismiss") }}</button>
 </form>
 {% endif %}

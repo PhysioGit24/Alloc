@@ -165,7 +165,7 @@ def test_partner_recovery(raw, monkeypatch):
     assert raw.post("/passkeys/recover/2").status_code == 404  # yourself
     page = raw.post("/passkeys/recover/1")
     assert open_link(partner, Authenticator(b"partner-device-2"), page).status_code == 200
-    assert pushed == ["A recovery link was created"]
+    assert pushed == ["A recovery link was created", "A new passkey was added"]
     db.set_setting(raw.db, "setup_done", "1")  # or "/" is the first-time setup
     raw.db.commit()
     assert "A recovery link was made for you on" in partner.get("/").text
@@ -173,3 +173,40 @@ def test_partner_recovery(raw, monkeypatch):
     assert "A recovery link was made" not in raw.get("/passkeys").text
     partner.post("/passkeys/notice/dismiss")
     assert "A recovery link was made" not in partner.get("/passkeys").text
+
+
+def test_removing_a_passkey_voids_every_outstanding_link(raw):
+    register(another(raw), Authenticator(b"partner-device-1"), "Partner")
+    register(raw, Authenticator())
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    recovery = raw.post("/passkeys/recover/1")
+    raw.post("/passkeys/3/remove")
+    assert rows(raw, "SELECT COUNT(*) FROM invites WHERE used = 0") == [(0,)]
+    code = re.search(r"/register\?code=([\w-]+)", recovery.text)[1]
+    assert raw.post("/auth/register/options", json={"code": code}).status_code == 403
+
+
+def test_sensitive_actions_need_a_fresh_sign_in(raw):
+    register(another(raw), Authenticator(b"partner-device-1"), "Partner")
+    register(raw, Authenticator())
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    raw.db.execute("UPDATE login_sessions SET created_at = '2000-01-01T00:00:00+00:00'")
+    raw.db.commit()
+    before = rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials")
+    for path in ("/passkeys/add", "/passkeys/recover/1", "/passkeys/2/remove"):
+        assert "For safety, sign in again first." in raw.post(path).text, path
+    assert rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials") == before
+    assert raw.post("/passkeys/reauth", follow_redirects=False).headers["location"] == "/login"
+    assert raw.get("/passkeys", follow_redirects=False).status_code == 303
+
+
+def test_an_added_passkey_is_announced(raw, monkeypatch):
+    pushed = []
+    monkeypatch.setattr(alerts, "ping", pushed.append)
+    register(raw, Authenticator())
+    assert pushed == [] and "A new passkey was added" not in raw.get("/passkeys").text
+    open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    assert pushed == ["A new passkey was added"]
+    assert "A new passkey was added on" in raw.get("/passkeys").text
+    raw.post("/passkeys/notice/dismiss")
+    assert "A new passkey was added" not in raw.get("/passkeys").text

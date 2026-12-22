@@ -5,6 +5,13 @@
 <h1>{{ _('Your passkeys') }}</h1>
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% include "_recovery_notice.html" %}
+{% if reauth %}
+<form method="post" action="/passkeys/reauth" class="card stack">
+  <p class="error" role="alert">{{ _("For safety, sign in again first.") }}</p>
+  <p class="muted">{{ _("After signing in, come back to Your passkeys from Settings.") }}</p>
+  <button class="primary">{{ _("Sign out and sign in again") }}</button>
+</form>
+{% endif %}
 {% if made %}
 <section class="card stack">
   <p>{{ _("A one-time link for {name}. Open it on the new device. It is shown only now.", name=made.name) }}</p>
