@@ -284,7 +284,8 @@ def create_app() -> FastAPI:
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
-        return templates.TemplateResponse(request, "login.html", {"user": None})
+        new = not conn.execute("SELECT 1 FROM credentials LIMIT 1").fetchone()
+        return templates.TemplateResponse(request, "login.html", {"user": None, "new_install": new})
 
     @app.get("/register", response_class=HTMLResponse)
     def register_page(request: Request, code: str = ""):

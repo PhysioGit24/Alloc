@@ -430,3 +430,11 @@ def test_rows_show_who_owns_the_fund(client):
     for path in ("/accounts", "/accounts/goal/long_term", "/accounts/broker/Bank", "/funds", "/networth"):
         page = client.get(path).text
         assert 'title="Dana Levi">DL</span>' in page and 'title="Joint">Joint</span>' in page, path
+
+
+def test_login_explains_passkeys_on_a_new_install(client):
+    page = client.get("/login").text
+    assert "A passkey signs you in" in page and "family-finance#run-it" in page
+    client.db.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (1, x'01', x'02', 'x')")
+    client.db.commit()
+    assert "A passkey signs you in" not in client.get("/login").text

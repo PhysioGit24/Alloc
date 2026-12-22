@@ -130,7 +130,7 @@ Files: templates, Hebrew translations, `tests/test_web.py` where copy is asserte
 
 - [x] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
   return" and calculator titles), in English and Hebrew.
-- [ ] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
+- [x] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
   the README's first-time steps.
 
 ## Each phase
