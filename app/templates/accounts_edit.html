@@ -36,7 +36,7 @@
   <div><div class="lbl">{{ _('Cost') }}</div><div class="n">{{ gl.basis|money }}</div></div>
   <div><div class="lbl">{{ _('Gain') }}</div><div class="n">{{ chg(gl.gain, gl.gain|money(sign=True)) }}</div></div>
   <div><div class="lbl">{{ _('Gain %') }}</div><div class="n">{{ chg(gl.gain, gl.pct|pct) }}</div></div>
-  <div><div class="lbl">{{ _('Tax estimate') }}</div><div class="n">{{ tax_est|money if tax_est is not none else '—' }}</div></div>
+  <div><div class="lbl">{{ _('Tax estimate') }}</div><div class="n">{{ tax_est|money if tax_est is not none else '—' }}</div>{% if tax_why %}<div class="row-note">{{ tax_why|tr }}</div>{% endif %}</div>
 </div>
 {% endif %}
 {% if buys %}
@@ -78,6 +78,20 @@
   {% call line('target', _('Target'), '%g%%'|format(acc.target_pct) if acc.target_pct else _('not set'), acc.target_pct) %}
     <input name="value" aria-label="{{ _('Target percent of the bucket') }}" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" value="{{ '%g'|format(acc.target_pct) if acc.target_pct else '' }}" placeholder="{{ _('% of the bucket') }}">
     {% if other_targets %}<p class="hint">{{ _('The other funds in this bucket add up to {n}%', n='%g'|format(other_targets)) }}{% if other_targets < 100 %}{{ _(', so {n}% here completes it', n='%g'|format(100 - other_targets)) }}{% endif %}.</p>{% endif %}
+  {% endcall %}
+  {% endif %}
+  {% if acc.symbol and acc.bucket not in ('hishtalmut', 'pension') and acc.portfolio != 'ira' %}
+  {% call line('tax_index', _('Tax index'), _(index) if index else _('not set'), index) %}
+    <select name="value" aria-label="{{ _('Tax index') }}" required>
+      {% if not index %}<option value="" selected>{{ _('not set') }}</option>{% endif %}
+      {% for k in (['CPI', 'USD', 'EUR', 'GBP'] + ([index] if index and index not in ('CPI', 'USD', 'EUR', 'GBP') else [])) %}
+      <option value="{{ k }}" {% if k == index %}selected{% endif %}>{{ _(k) }}</option>{% endfor %}
+    </select>
+    {% if verified %}<p class="hint">{% if verified[0] != index %}{{ _("Suggested from the fund's tax annex: {index}", index=_(verified[0])) }}{% else %}{{ _("The fund's tax annex says: {index} (checked {date}).", index=_(verified[0]), date=verified[2]|date_label) }}{% endif %}
+      <a href="{{ verified[1] }}" rel="noreferrer" target="_blank">{{ _('Tax annex') }}</a></p>
+    {% elif acc.currency == 'ILS' and acc.tax_method == 'foreign_fx' %}
+    <p class="hint">{{ _("Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya.") }}</p>
+    {% endif %}
   {% endcall %}
   {% endif %}
   {% call line('bucket', _('Bucket'), bucket_names[bucket]|tr) %}

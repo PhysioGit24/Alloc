@@ -939,8 +939,11 @@ def create_app() -> FastAPI:
         line = pm.price_line(conn, acc, (date.today() - timedelta(days=days)).isoformat() if days else None)
         price_chart = band_chart({"Price": line}, marks=tuple(b["date"] for b in buys)) if len(line) > 1 else None
         tax_row = next((r for r in tax.portfolio_tax(conn)["rows"] if r["account"]["id"] == account_id), None)
-        return render(request, "accounts_edit.html", user, acc=acc, buys=buys, price_chart=price_chart,
-                      fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row else None, back=f"/accounts?g={group}" if group else "/retirement",
+        # A fund left out of the total has no estimate: say why instead of ₪0.
+        tax_why = tax_row["note"] if tax_row and (tax_row.get("cost_unknown") or tax_row.get("not_counted")) else None
+        return render(request, "accounts_edit.html", user, tax_why=tax_why, acc=acc, verified=tax.VERIFIED_TAX_INDEX.get(acc["symbol"]), index=tax.index_used(acc),
+                      buys=buys, price_chart=price_chart,
+                      fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row and not tax_why else None, back=f"/accounts?g={group}" if group else "/retirement",
                       back_label=pm.GROUPS[group] if group else "Pension", balance_now=value,
                       share=(value or 0) * 100 / total if total else None, gl=(gains.of(value, acc) or gains.since_typed(value, estimates.all_estimates(conn).get(account_id))) if value else None,
                       price_day=gains.price_days(conn, [acc])[account_id],
@@ -959,6 +962,15 @@ def create_app() -> FastAPI:
         if not acc:
             raise HTTPException(404)
         value = value.strip()
+        if field == "tax_index":
+            if value not in ("CPI", "USD", "EUR", "GBP", acc["currency"]) or value == "ILS":
+                raise HTTPException(400, "Unknown tax index.")
+            with transaction(conn):
+                conn.execute("UPDATE accounts SET tax_method = ?, tax_currency = ? WHERE id = ?",
+                             ("ils_cpi", "", account_id) if value == "CPI" else ("foreign_fx", value, account_id))
+                audit(conn, user["name"], "account_saved", {"name": acc["name"], "tax_index": value})
+            tax.fetch_purchase_rate(conn, account_id)
+            return RedirectResponse(f"/accounts/{account_id}/edit?saved=1", status_code=303)
         amount = lambda agorot: f"{agorot / 100:.2f}" if agorot else ""
         now = dict(
             name=acc["name"], bucket="ira" if acc["portfolio"] == "ira" else acc["bucket"], institution=acc["institution"],
@@ -1289,6 +1301,8 @@ def create_app() -> FastAPI:
                     gains.count_from(conn, account_id, invested_date_val, bought_at, rate)
                 elif old and old["invested_date"] and acc["tracked_since"] == old["invested_date"]:
                     gains.count_from_entry(conn, account_id)
+        if not old or old["invested_date"] != invested_date_val:
+            tax.fetch_purchase_rate(conn, account_id)
         dest = return_to if (return_to in SAFE_REDIRECTS or return_to.startswith("/accounts/broker/")) else "/accounts"
         if no_price and dest.startswith("/accounts") and "/accounts/" not in dest:
             dest += ("&" if "?" in dest else "?") + "nodate=1"
@@ -1437,7 +1451,10 @@ def create_app() -> FastAPI:
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
-        return render(request, "settings.html", user, values=values)
+        year = date.today().year
+        people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
+                  for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
+        return render(request, "settings.html", user, values=values, people=people, year=year)
 
     # ---- passkeys ------------------------------------------------------------
 
@@ -1560,6 +1577,7 @@ def create_app() -> FastAPI:
         anomaly_pct: str = Form("5"), assumed_inflation_pct: str = Form("2.5"),
         capital_gains_rate: str = Form("25"), include_surtax: str = Form("0"),
         surtax_threshold: str = Form("721560"), exposure_max_pct: str = Form("70"),
+        other_income: list[str] = Form([]), other_income_user: list[int] = Form([]),
     ):
         def read(label: str, text: str, lowest: float, highest: float, whole: bool = False) -> float:
             try:
@@ -1588,6 +1606,12 @@ def create_app() -> FastAPI:
         cg_rate = read("Capital gains tax rate", capital_gains_rate, 0, 100)
         threshold = read_money("Surtax threshold", surtax_threshold)
         exposure_max = read("Alert when one market is above", exposure_max_pct, 1, 100)
+        incomes = []  # blank stays blank: unknown, not zero
+        for person, text in zip(other_income_user, other_income):
+            amount = read_money("Other taxable income", text) if text.strip() else None
+            if amount is not None and amount < 0:
+                raise HTTPException(400, "Other taxable income: type an amount such as 12,000. Nothing was saved.")
+            incomes.append((person, "" if amount is None else str(amount)))
         if lo > hi:
             raise HTTPException(400, "Emergency fund: the minimum months can't be above the maximum. Nothing was saved.")
         with transaction(conn):
@@ -1604,6 +1628,8 @@ def create_app() -> FastAPI:
             db.set_setting(conn, "include_surtax", "1" if include_surtax == "1" else "0")
             db.set_setting(conn, "surtax_threshold", str(threshold))
             db.set_setting(conn, "exposure_max_pct", f"{exposure_max:g}")
+            for person, amount in incomes:
+                db.set_setting(conn, tax.other_income_key(date.today().year, person), amount)
             audit(conn, user["name"], "settings_saved")
         return RedirectResponse("/settings", status_code=303)
 
