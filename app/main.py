@@ -929,9 +929,11 @@ def create_app() -> FastAPI:
         line = pm.price_line(conn, acc, (date.today() - timedelta(days=days)).isoformat() if days else None)
         price_chart = band_chart({"Price": line}, marks=tuple(b["date"] for b in buys)) if len(line) > 1 else None
         tax_row = next((r for r in tax.portfolio_tax(conn)["rows"] if r["account"]["id"] == account_id), None)
-        return render(request, "accounts_edit.html", user, acc=acc, verified=tax.VERIFIED_TAX_INDEX.get(acc["symbol"]), index=tax.index_used(acc),
+        # A fund left out of the total has no estimate: say why instead of ₪0.
+        tax_why = tax_row["note"] if tax_row and (tax_row.get("cost_unknown") or tax_row.get("not_counted")) else None
+        return render(request, "accounts_edit.html", user, tax_why=tax_why, acc=acc, verified=tax.VERIFIED_TAX_INDEX.get(acc["symbol"]), index=tax.index_used(acc),
                       buys=buys, price_chart=price_chart,
-                      fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row else None, back=f"/accounts?g={group}" if group else "/retirement",
+                      fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row and not tax_why else None, back=f"/accounts?g={group}" if group else "/retirement",
                       back_label=pm.GROUPS[group] if group else "Pension", balance_now=value,
                       share=(value or 0) * 100 / total if total else None, gl=(gains.of(value, acc) or gains.since_typed(value, estimates.all_estimates(conn).get(account_id))) if value else None,
                       price_day=gains.price_days(conn, [acc])[account_id],

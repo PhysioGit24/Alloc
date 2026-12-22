@@ -36,7 +36,7 @@
   <div><div class="lbl">{{ _('Cost') }}</div><div class="n">{{ gl.basis|money }}</div></div>
   <div><div class="lbl">{{ _('Gain') }}</div><div class="n">{{ chg(gl.gain, gl.gain|money(sign=True)) }}</div></div>
   <div><div class="lbl">{{ _('Gain %') }}</div><div class="n">{{ chg(gl.gain, gl.pct|pct) }}</div></div>
-  <div><div class="lbl">{{ _('Tax estimate') }}</div><div class="n">{{ tax_est|money if tax_est is not none else '—' }}</div></div>
+  <div><div class="lbl">{{ _('Tax estimate') }}</div><div class="n">{{ tax_est|money if tax_est is not none else '—' }}</div>{% if tax_why %}<div class="row-note">{{ tax_why|tr }}</div>{% endif %}</div>
 </div>
 {% endif %}
 {% if buys %}

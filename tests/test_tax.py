@@ -377,3 +377,12 @@ def test_surtax_nets_each_owners_losses(conn):
             {"account": {"owner": "Partner"}, "taxable_gain": 0, "deductible_loss": 900_00},
             {"account": {"owner": "joint"}, "taxable_gain": 200_00, "deductible_loss": 0}]
     assert tax.gains_by_owner(conn, rows) == {"Alex": 500_00}
+
+
+def test_fund_screen_tax_tile_shows_why_there_is_no_estimate(client):
+    client.db.execute("INSERT INTO accounts (name, bucket, currency, tax_method, invested, invested_date) "
+                      "VALUES ('Dollar', 'long_term', 'USD', 'foreign_fx', 1000000, '2024-01-01')")
+    client.db.commit()
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "15000"})
+    page = client.get("/accounts/1/edit").text
+    assert "Tax estimate" in page and '<div class="row-note">rate missing</div>' in page

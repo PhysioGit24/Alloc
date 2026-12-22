@@ -12,7 +12,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The net worth page warns when the year is past the one the tax rules were checked for
 - The exchange rate of the purchase day is fetched from the Bank of Israel (on save, and by the daily job). Without one the fund shows "rate missing" and is listed as not counted, instead of using another day's rate
 - Surtax nets each person's losses against their gains, and isn't estimated for an owner who isn't a user
-- Test suite: 527 tests
+- Test suite: 528 tests
 
 ### Import from a broker file
 
