@@ -186,3 +186,36 @@ def test_import_page_explains_how_to_export(client):
     assert "How to get the files" in page and "תנועות היסטוריות" in page and "יתרות מקוונות" in page
     client.users["Alex"]["language"] = "he"
     assert "איך משיגים את הקבצים" in client.get("/accounts/import").text
+
+
+def test_per_month_headline_leaves_out_goals_that_cannot_be_reached(client):
+    client.post("/goals", data={"name": "Trip", "bucket": "short_term", "target_amount": "1200",
+                                "target_date": f"{date.today().year + 1}-{date.today():%m}-01"})
+    client.post("/goals", data={"name": "Old", "bucket": "short_term", "target_amount": "99999999",
+                                "target_date": "2020-01-01"})
+    page = client.get("/goals").text
+    headline = page.split("Your goals need</div>")[1].split("</div>")[0]
+    assert "99,999,999" not in headline
+    assert "1 goal can&#39;t be reached by its date." in page
+
+
+def test_saving_a_goal_that_sets_another_back_asks_first(client):
+    month = f"{date.today():%Y-%m}"
+    client.post("/accounts", data={"name": "Short savings", "bucket": "short_term"})
+    client.post(f"/session/{month}/balances", data={"acc_1": "45000"})
+    year = date.today().year
+    client.post("/goals", data={"name": "Demo Holiday", "bucket": "short_term", "target_amount": "45000",
+                                "target_date": f"{year + 2}-01-01"})
+    car = {"name": "Car", "bucket": "short_term", "target_amount": "45000.50", "target_date": f"{year + 1}-01-01"}
+    count = lambda: client.db.execute("SELECT COUNT(*) FROM goals").fetchone()[0]
+    page = client.post("/goals", data=car)
+    assert page.status_code == 200 and "Save anyway" in page.text and "away from Demo Holiday" in page.text
+    assert 'value="45000.50"' in page.text and count() == 1
+    client.post("/goals", data={**car, "confirm": "1"})
+    assert count() == 2
+
+
+def test_goal_rows_say_what_to_do(client):
+    client.post("/goals", data={"name": "Old", "bucket": "short_term", "target_amount": "500",
+                                "target_date": "2020-01-01"})
+    assert "Date passed. Mark it done or pick a new date." in client.get("/goals").text

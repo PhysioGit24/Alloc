@@ -87,3 +87,58 @@ def test_apply_suggestion_route(client):
     assert rows == {"emergency": 5000_00, "long_term": 3000_00}
     goals = client.get("/goals").text
     assert "Goal planner" not in goals  # no goals yet
+
+
+def _goals(conn, rows, pace):
+    setup(conn)
+    for r in rows:
+        conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES ('short_term', ?, ?, ?)", r)
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = 'x'")
+    return {p.goal["name"]: p for p in planner.goal_plans(conn, date(2026, 10, 17))}
+
+
+def test_status_is_per_goal(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda *a, **k: 1000_00)
+    # Trip needs ~833 a month and fits; Car needs ~2,000 a month on top of that and does not.
+    plans = _goals(conn, [("Trip", 20000_00, "2027-10-01"), ("Car", 25000_00, "2027-10-01")], 0)
+    assert plans["Trip"].status == "on_track" and plans["Car"].status == "behind"
+    car = plans["Car"]
+    assert 0 < car.short < car.monthly_needed
+
+
+def test_past_due_and_unreachable(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda *a, **k: 1000_00)
+    plans = _goals(conn, [("Old", 50000_00, "2026-01-01"), ("Huge", 300_000_00, "2027-04-01")], 0)
+    assert plans["Old"].status == "past_due"
+    huge = plans["Huge"]
+    assert huge.status == "unreachable"
+    assert huge.suggest_amount is not None and huge.suggest_amount < huge.goal["target_amount"]
+    assert huge.suggest_date and huge.suggest_date > "2027-04-01"
+
+
+def test_past_dated_goal_is_funded_after_current_ones(conn):
+    setup(conn)  # 10,000 in short term
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Holiday', 1333333, '2027-09-01')")
+    funded = lambda: {p.goal["name"]: p.funded for p in planner.goal_plans(conn, date(2026, 10, 17))}
+    before = funded()["Holiday"]
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Stale', 500000, '2026-01-01')")
+    assert funded() == {"Holiday": before, "Stale": 0}
+
+
+def test_small_goal_in_an_idle_bucket_is_behind_not_unreachable(conn, monkeypatch):
+    monkeypatch.setattr(planner, "recent_monthly", lambda c, b, *a: 5000_00 if b == "long_term" else 0)
+    setup(conn, short=0)
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Bike', 50000, '2027-04-01')")
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = 'x'")
+    assert planner.goal_plans(conn, date(2026, 10, 17))[0].status == "behind"
+
+
+def test_suggest_split_ignores_past_due_goals(conn):
+    setup(conn, emergency=36_000_00, short=0)
+    conn.execute("INSERT INTO goals (bucket, name, target_amount, target_date) VALUES "
+                 "('short_term', 'Stale', 500000, '2026-01-01')")
+    alloc = planner.as_allocation(planner.suggest_split(conn, 10_000_00, date(2026, 10, 17)))
+    assert alloc["short_term"] == 0 and alloc["long_term"] == 10_000_00

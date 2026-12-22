@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Pension and Hishtalmut') }}{% endblock %}
 {% block content %}
+{% from "_ui.html" import assumptions with context %}
 <nav class="chips" aria-label="{{ _('Buckets') }}">
   {% for key, label in GROUPS.items() %}
   <a class="chip" href="/accounts?g={{ key }}" aria-current="false">{{ _(label) }}</a>
@@ -14,8 +15,11 @@
     <section class="wallet-hero" aria-label="{{ _('Pension and Keren Hishtalmut') }}">
       <p class="label">{{ _('Pension + Keren Hishtalmut') }}</p>
       <p class="big">{{ (totals.pension + totals.hishtalmut)|money }}</p>
-      <p class="note">{{ _('Pension {pension} · Hishtalmut {hishtalmut}', pension=totals.pension|money, hishtalmut=totals.hishtalmut|money) }}{% if any_estimate %} · {{ _('includes estimates') }}{% endif %}.
-        {% if proj.scenarios %}{{ _('Expected at retirement: about {amount} a month.', amount=proj.scenarios[1].monthly_pension|money) }}{% endif %}</p>
+      <p class="note">{{ _('Pension {pension} · Hishtalmut {hishtalmut}', pension=totals.pension|money, hishtalmut=totals.hishtalmut|money) }}{% if any_estimate %} · {{ _('includes estimates') }}{% endif %}.</p>
+      {% set e = proj.scenarios[1] %}
+      <p><strong>{{ _("About {total} a month in retirement (today's shekels, before tax)", total=e.total|money) }}</strong></p>
+      <p class="note">{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=e.pension_income|money, savings=e.savings_income|money) }}</p>
+      {{ assumptions('%g'|format((e.rate * 100)|round(1))) }}
     </section>
     <div class="wallet-actions">
       <a class="button" href="#whatif-form">{{ _('What if?') }}</a>
@@ -48,7 +52,7 @@
 
 <section class="card">
   <h2>{{ _('Retirement projection') }}</h2>
-  {% set settings_link %}<a href="/settings">{{ _('Settings') }}</a>{% endset %}<p class="muted">{{ _("Pension balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.", balance=proj.balance|money, monthly=proj.monthly|money, years=proj.years, factor=proj.factor|round(0)|int, settings=settings_link) }}</p>
+  {% set settings_link %}<a href="/settings">{{ _('Settings') }}</a>{% endset %}<p class="muted">{{ _("Pension and Hishtalmut balance today {balance}, deposits {monthly} a month, {years} years to retirement, conversion factor {factor}. In today's shekels, before tax. Change these in {settings}.", balance=proj.balance|money, monthly=proj.monthly|money, years=proj.years, factor=proj.factor|round(0)|int, settings=settings_link) }}</p>
   {% if proj.basis == "historical" %}
   <p class="muted">{{ _("Expected starts from {rate}% a year after inflation and moves toward your pension fund's own record. The record is {years} years long, so it counts for that much out of {full}: a few good or bad years say little about the long run. Cautious and Strong are 2 points below and above.", rate=(proj.assumed_rate * 100)|round(0)|int, years='%.1f'|format(proj.history_years), full=proj.full_history) }}</p>
   {% else %}
@@ -57,25 +61,25 @@
   {% with chart=chart, chart_class='trend', chart_title=_('Retirement projection') %}{% include "_line_chart.html" %}{% endwith %}
   {% if not chart %}<p class="muted">{{ _('The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.') }}</p>{% endif %}
   <table>
-    <thead><tr><th>{{ _('Scenario') }}</th><th class="num">{{ _('Real return') }}</th><th class="num">{{ _('Balance at retirement') }}</th><th class="num">{{ _('Monthly pension') }}</th></tr></thead>
-    <tbody>{% for r in proj.scenarios %}<tr><td>{{ r.name|tr }}</td><td class="num">{{ (r.rate * 100)|round(1) }}%</td><td class="num">{{ r.balance|money }}</td><td class="num"><strong>{{ r.monthly_pension|money }}</strong></td></tr>{% endfor %}</tbody>
+    <thead><tr><th>{{ _('Scenario') }}</th><th class="num">{{ _('Real return') }}</th><th class="num">{{ _('Balance at retirement') }}</th><th class="num">{{ _('A month in retirement') }}</th></tr></thead>
+    <tbody>{% for r in proj.scenarios %}<tr><td>{{ r.name|tr }}</td><td class="num">{{ (r.rate * 100)|round(1) }}%</td><td class="num">{{ r.balance|money }}</td><td class="num"><strong>{{ r.total|money }}</strong><div class="row-note">{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=r.pension_income|money, savings=r.savings_income|money) }}</div></td></tr>{% endfor %}</tbody>
   </table>
   {% set extra %}<strong>{{ proj.extra_500.monthly_pension|money }}</strong>{% endset %}<p>{{ _('Adding ₪500 a month adds about {amount} to the monthly pension in the expected scenario.', amount=extra) }}</p>
   {% if proj.sufficiency.pct is not none %}
-  {% set safe %}<strong>{{ proj.sufficiency.safe_monthly|money }}</strong>{% endset %}<p class="muted">{{ _("At a 4% withdrawal rate (the Trinity Study's long-run benchmark) the Expected scenario supports about {amount}/month - {pct}% of your current {expenses}/month expenses.", amount=safe, pct=proj.sufficiency.pct, expenses=proj.sufficiency.expenses|money) }}</p>
+  {% set safe %}<strong>{{ proj.sufficiency.safe_monthly|money }}</strong>{% endset %}<p class="muted">{{ _("The Expected scenario comes to about {amount}/month: {pension} from pension and Hishtalmut (balance ÷ {factor}) and {savings} from savings at a 4% withdrawal rate (the Trinity Study's long-run benchmark). That is {pct}% of your current {expenses}/month expenses.", amount=safe, pension=proj.scenarios[1].pension_income|money, factor=proj.factor|round(0)|int, savings=proj.scenarios[1].savings_income|money, pct=proj.sufficiency.pct, expenses=proj.sufficiency.expenses|money) }}</p>
   {% endif %}
 </section>
 
 <section class="card">
   <h2>{{ _('What if?') }}</h2>
-  <p class="muted">{{ _('Try different assumptions - this never changes your saved Settings. Pension balance {pension}, long-term + IRA savings {savings}, today.', pension=whatif.pension_balance|money, savings=whatif.savings_balance|money) }}</p>
+  <p class="muted">{{ _('Try different assumptions - this never changes your saved Settings. Pension and Hishtalmut balance {pension}, long-term + IRA savings {savings}, today.', pension=whatif.pension_balance|money, savings=whatif.savings_balance|money) }}</p>
   <form method="get" action="/retirement" id="whatif-form"
         data-pension-balance="{{ whatif.pension_balance }}" data-savings-balance="{{ whatif.savings_balance }}"
-        data-factor="{{ whatif.factor }}" data-plan-total="{{ whatif.current_plan_total }}">
+        data-factor="{{ whatif.factor }}" data-withdrawal-rate="{{ whatif.withdrawal_rate }}" data-plan-total="{{ whatif.current_plan_total }}">
     <label>{{ _('Years to retirement:') }} <span id="age-value">{{ whatif.years }}</span>
       <input type="range" name="age" min="0" max="{{ whatif.max_years }}" step="1" value="{{ whatif.years }}"></label>
     <div class="whatif-money">
-      <label for="monthly" id="monthly-label">{{ _('Monthly long-term + IRA savings:') }} <span id="monthly-value">{{ whatif.monthly_savings|money }}</span></label>
+      <label for="monthly" id="monthly-label">{% set amount %}<span id="monthly-value">{{ whatif.monthly_savings|money }}</span>{% endset %}{{ _('Try saving {amount} a month (long-term + IRA)', amount=amount) }}</label>
       <input type="range" id="monthly" name="monthly" min="0" max="{{ whatif.max_savings }}" step="100" data-exact="{{ whatif.monthly_savings / 100 }}" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}">
       <div class="whatif-stepper" role="group" aria-labelledby="monthly-label">
         <button type="button" class="secondary" data-for="monthly" data-step="-500" aria-label="−₪500">−</button>
@@ -97,9 +101,11 @@
     <button class="primary whatif-submit">{{ _('Recalculate') }}</button>
     <a href="/retirement">{{ _('Reset to our plan') }}</a>
   </form>
+  {% set chip_rate %}<span id="whatif-chip-rate">{{ '%g'|format((whatif.rate * 100)|round(1)) }}</span>{% endset %}{{ assumptions(chip_rate) }}
   <p>{{ _('Projected total at retirement:') }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
-  <p>{{ _('Estimated monthly pension income') }}: <strong id="whatif-income">{{ whatif.monthly_income|money }}</strong></p>
-  <div class="row-note">{{ _('(annuity estimate, balance ÷ {factor})', factor=whatif.factor|round(0)|int) }}</div>
+  <p>{{ _('A month in retirement') }}: <strong id="whatif-income">{{ whatif.income.total|money }}</strong></p>
+  {% set p %}<span id="whatif-pension-income">{{ whatif.income.pension_income|money }}</span>{% endset %}{% set sv %}<span id="whatif-savings-income">{{ whatif.income.savings_income|money }}</span>{% endset %}<p>{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=p, savings=sv) }}</p>
+  <div class="row-note">{{ _('(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)', factor=whatif.factor|round(0)|int, rate=(whatif.withdrawal_rate * 100)|round(0)|int) }}</div>
   <p class="muted"><span id="whatif-difference">{{ whatif.difference|money(sign=True) }}</span> {{ _('vs. your current plan ({amount}).', amount=whatif.current_plan_total|money) }}</p>
 </section>
 <script src="/static/whatif.js"></script>

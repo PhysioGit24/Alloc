@@ -16,8 +16,8 @@
   <label>{{ _('Emergency fund: maximum months') }} <input name="emergency_months_max" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.emergency_months_max }}"></label>
   <label>{{ _('Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)') }}
     <input name="hishtalmut_monthly" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.hishtalmut_monthly|int / 100) }}"></label>
-  <p class="muted">{{ _("Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it only counts in the What if? projection.") }}</p>
-  <h2>{{ _('Retirement projection') }}</h2>
+  <p class="muted">{{ _("Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it counts in the retirement projection.") }}</p>
+  <h2 id="retirement-projection">{{ _('Retirement projection') }}</h2>
   <label>{{ _('Years until retirement') }} <input name="years_to_retirement" inputmode="numeric" value="{{ values.years_to_retirement }}"></label>
   <label>{{ _('Total monthly pension deposits, both of you (₪)') }} <input name="pension_monthly_contribution" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.pension_monthly_contribution|int / 100) }}"></label>
   <label>{{ _("Conversion factor (balance ÷ factor = monthly pension; check your fund's report)") }} <input name="pension_conversion_factor" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.pension_conversion_factor }}"></label>
