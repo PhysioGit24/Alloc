@@ -33,7 +33,7 @@
 
 <section class="sec">
   {% if chart %}
-  {% with chart_class='trend hero-chart', chart_title=_('Pension projection' if chart.band else 'Savings over time') %}{% include "_line_chart.html" %}{% endwith %}
+  {% with chart_class='trend hero-chart', chart_title=_('Retirement projection' if chart.band else 'Savings over time') %}{% include "_line_chart.html" %}{% endwith %}
   {% if not chart.band and chart.first_label == chart.last_label %}
   <p class="muted">{{ _('The line grows from here: the daily estimate adds a point each day.') }}</p>
   {% elif not chart.band %}<p class="cap"><span class="hint-touch">{{ _('Touch and drag the chart to read any day.') }}</span><span class="hint-hover">{{ _('Hover the chart to read any day.') }}</span></p>{% endif %}

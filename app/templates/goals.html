@@ -83,7 +83,7 @@
   {% endif %}
   {% endif %}
   <p class="fine-print">{{ _("The rule of 300: save 300 months of income and take out 4% a year. In today's shekels and before tax; the time assumes 4% growth a year after inflation. Pension isn't counted.") }}</p>
-  {{ assumptions(4, edit=false) }}
+  {{ assumptions(fire_rate, edit=false) }}
 </section>
 {% for g in goals if not g.active %}
 <details class="card">

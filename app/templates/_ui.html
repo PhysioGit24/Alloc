@@ -12,5 +12,5 @@
 {% endmacro %}
 {# What a projected number assumes. `rate` is a percentage; `edit` links to the Settings behind it. #}
 {% macro assumptions(rate, edit=true) %}
-<p class="muted assumptions">{{ _("{rate}% a year after inflation · today's shekels · before tax", rate=rate) }}{% if edit %} · <a href="/settings#retirement-projection">{{ _('Edit') }}</a>{% endif %}</p>
+<p class="muted assumptions">{{ _("{rate}% a year after inflation · today's shekels · before tax", rate=rate) }}{% if edit %} · <a href="/settings#retirement-projection">{{ _('Settings') }}</a>{% endif %}</p>
 {%- endmacro %}

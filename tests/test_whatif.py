@@ -1,5 +1,6 @@
 """The /retirement what-if sliders - a GET-query-param projection that never
 touches saved settings, and must match projection.future_value exactly."""
+import math
 from datetime import date
 import pytest
 
@@ -77,7 +78,8 @@ def test_whatif_never_writes_settings(client):
 
 def js_income(pension_total: int, savings_total: int, factor: float, rate: float) -> tuple[int, int]:
     """whatif.js's two income lines, transcribed like js_future_value above."""
-    return round(pension_total / factor), round(savings_total * rate / 12)
+    return (math.floor(pension_total / factor / 100 + 0.5) * 100,  # Math.round
+            math.floor(savings_total * rate / 12 / 100 + 0.5) * 100)
 
 
 def test_js_formula_matches_python_retirement_income():

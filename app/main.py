@@ -1317,7 +1317,7 @@ def create_app() -> FastAPI:
                 fire_error = "Type the monthly income in shekels, like 15,000."
         elif fire_goal and fire_goal["target_amount"]:  # what the present goal would pay
             income_text = f"{round(fire_goal['target_amount'] / planner.RULE_OF_300 / 100):,}"
-        return render(request, "goals.html", user, goals=rows, plans=plans, pace=pace, fire=fire, fire_goal=fire_goal,
+        return render(request, "goals.html", user, fire_rate="%g" % (planner.FIRE_REAL_RETURN * 100), goals=rows, plans=plans, pace=pace, fire=fire, fire_goal=fire_goal,
                       income_text=income_text, fire_error=fire_error, fire_saved=request.query_params.get("fire_saved"),
                       error=request.query_params.get("error"), **extra)
 

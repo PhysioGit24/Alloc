@@ -42,7 +42,7 @@ HE = {
     "What if?": "מה אם?", "Savings, without pension": "חיסכון, בלי פנסיה",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
     "With pension": "כולל פנסיה", "After tax, without pension (estimate)": "אחרי מס, בלי פנסיה (הערכה)",
-    "Pension projection": "תחזית הפנסיה", "Savings over time": "החיסכון לאורך זמן",
+    "Savings over time": "החיסכון לאורך זמן",
     "The line grows from here: the daily estimate adds a point each day.":
         "הקו יגדל מכאן: ההערכה היומית מוסיפה נקודה בכל יום.",
     "Add your {fund} or set its monthly deposits in {settings} to see a projection.":
@@ -186,8 +186,8 @@ HE = {
     "Monthly living expenses (₪)": "הוצאות מחיה חודשיות (₪)", "Emergency fund: minimum months": "קרן חירום: מינימום חודשים",
     "Emergency fund: maximum months": "קרן חירום: מקסימום חודשים",
     "Voluntary Keren Hishtalmut deposit per month (₪, 0 if none)": "הפקדה חודשית וולונטרית לקרן השתלמות (₪, 0 אם אין)",
-    "Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it only counts in the What if? projection.":
-        "כללי העדיפות לחלוקה המוצעת: קודם קרן החירום עד המינימום, אחר כך יעדים לטווח קצר, ואז חיסכון לטווח ארוך. ההפקדה להשתלמות לא חלק מהחלוקה, והיא נספרת רק בתחזית של „מה אם?”.",
+    "Priority rules for the suggested split: emergency fund to its minimum, then short-term goals, then long-term savings. The Hishtalmut deposit isn't part of the split; it counts in the retirement projection.":
+        "כללי העדיפות לחלוקה המוצעת: קודם קרן החירום עד המינימום, אחר כך יעדים לטווח קצר, ואז חיסכון לטווח ארוך. ההפקדה להשתלמות לא חלק מהחלוקה, היא נספרת בתחזית הפרישה.",
     "Retirement projection": "תחזית פרישה", "Years until retirement": "שנים עד הפרישה",
     "Total monthly pension deposits, both of you (₪)": "סך ההפקדות החודשיות לפנסיה, של שניכם (₪)",
     "Conversion factor (balance ÷ factor = monthly pension; check your fund's report)": "מקדם המרה (יתרה ÷ מקדם = קצבה חודשית; מופיע בדוח של הקרן)",
@@ -365,7 +365,6 @@ HE = {
     "{pension} from pension and Hishtalmut · {savings} from savings": "{pension} מפנסיה והשתלמות · {savings} מהחסכונות",
     "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
     "{rate}% a year after inflation · today's shekels · before tax": "{rate}% בשנה אחרי אינפלציה · בשקלים של היום · לפני מס",
-    "Edit": "עריכה",
     "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
     # Year-end
     "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",
@@ -495,7 +494,7 @@ HE = {
     "{name} would fall behind.": "היעד {name} ייכנס לפיגור.",
     "{name} could no longer be reached by its date.": "אי אפשר יהיה להגיע ליעד {name} עד התאריך שלו.",
     "1 goal can't be reached by its date.": "ליעד אחד אי אפשר להגיע עד התאריך שלו.",
-    "{n} goals can't be reached by their date.": "ל־{n} יעדים אי אפשר להגיע עד התאריך שלהם.", "New goal": "יעד חדש", "Your goals need": "המטרות שלכם צריכות",
+    "{n} goals can't be reached by their date.": "ל־{n} יעדים אי אפשר להגיע עד התאריך שלהם.", "New goal": "יעד חדש", "Your goals need": "היעדים שלכם דורשים",
     "Months left": "חודשים שנותרו", "From": "מקור",
     "Price": "מחיר", "Chg %": "שינוי %", "Chg ₪": "שינוי ₪",
     "Money market": "כספית", "Semiconductors": "שבבים", "Bitcoin": "ביטקוין", "+{n} more": "+{n} נוספות",

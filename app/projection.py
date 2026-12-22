@@ -1,5 +1,6 @@
 """Retirement projection and net worth. Projections are in today's shekels (real
 returns), before tax, and only as good as their assumptions, which the page shows."""
+import math
 from datetime import date, timedelta
 
 from . import estimates, history
@@ -14,8 +15,9 @@ WITHDRAWAL_RATE = 0.04  # a year, from liquid savings in retirement
 def retirement_income(pension_balance: int, savings_balance: int, factor: float) -> dict:
     """Monthly income in retirement. Only pension and Hishtalmut turn into an annuity; liquid
     savings are drawn down at WITHDRAWAL_RATE. app/static/whatif.js mirrors this."""
-    pension = round(pension_balance / factor)
-    savings = round(savings_balance * WITHDRAWAL_RATE / 12)
+    # Whole shekels each, so the split on screen adds up to the total. floor(x + .5) is JS's Math.round.
+    pension = math.floor(pension_balance / factor / 100 + 0.5) * 100
+    savings = math.floor(savings_balance * WITHDRAWAL_RATE / 12 / 100 + 0.5) * 100
     return {"pension_income": pension, "savings_income": savings, "total": pension + savings}
 
 
