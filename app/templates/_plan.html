@@ -1,5 +1,6 @@
 {# Renders one calculator Result as `r`. #}
 {% if r.note %}<p class="muted">{{ r.note|tr }}</p>{% endif %}
+{% if r.funds and (r.funds|sum(attribute='target_pct') - 100)|abs > 0.01 %}<p><a href="/accounts/goal/{{ r.portfolio }}">{{ _('Edit targets') }}</a></p>{% endif %}
 {% for p in r.plans %}
 <div class="plan">
   <h3>{{ _(p.label) }}{% if loop.first and r.plans|length > 1 %} <span class="tag">{{ _('no tax event') }}</span>{% endif %}</h3>
@@ -17,7 +18,8 @@
   {% elif r.amount %}<p class="muted">{{ _('No trades: the amount is too small for the minimum trade size and fees.') }}</p>{% else %}<p class="muted">{{ _('Nothing to invest, so nothing to buy.') }}</p>{% endif %}
   <p class="muted">
     {% if p.sells %}{{ _('Sold {amount}', amount=p.sells|money) }} · {% endif %}{{ _('Bought {amount}', amount=p.buys|money) }}{% if p.fees %} · {{ _('fees {amount}', amount=p.fees|money) }}{% endif %} · {{ _('cash left {amount}.', amount=p.cash_left|money) }}
-    {% if p.out_of_band_after %}{{ _('Still outside the ±{band}% band: {names}.', band=r.band_pct|round(1), names=p.out_of_band_after|join(', ')) }}
+    {% if new_household %}{# no past deposits yet, so bands and "within N years" mean little #}
+    {% elif p.out_of_band_after %}{{ _('Still outside the ±{band}% band: {names}.', band=r.band_pct|round(1), names=p.out_of_band_after|join(', ')) }}
       {% if p.mode == 'buy_only' %}{% if p.months_to_band == 1 %}{{ _('About 1 more deposit of this size would bring it back, without selling.') }}{% elif p.months_to_band %}{{ _('About {n} more deposits of this size would bring it back, without selling.', n=p.months_to_band) }}{% elif r.amount %}{{ _("Deposits of this size alone won't bring it back within 10 years.") }}{% endif %}{% endif %}
     {% else %}{{ _('Everything is within its band afterwards.') }}{% endif %}
   </p>

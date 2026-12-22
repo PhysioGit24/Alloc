@@ -477,6 +477,7 @@ def create_app() -> FastAPI:
                                       "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY name").fetchall(),
             error=request.query_params.get("error"), funds_to_update=funds_to_update,
             split_buckets=SESSION_ALLOC_BUCKETS,
+            new_household=not conn.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone(),
         )
 
     @app.post("/session/{month}/balances")
@@ -497,6 +498,8 @@ def create_app() -> FastAPI:
     async def session_plan(request: Request, month: str, user=Depends(current_user)):
         session = logic.get_or_create_session(conn, _month(month))
         form = await request.form()
+        if form.get("choice") == "suggested":
+            return session_apply_suggestion(month, user)
         try:
             try:
                 typed = str(form.get("savings_amount") or "")

@@ -41,7 +41,11 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             continue
         day = conn.execute("SELECT MAX(date) d FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'",
                            (acc["price_source"], acc["symbol"])).fetchone()["d"]
-        if not day:
+        tried = conn.execute("SELECT 1 FROM source_status WHERE source = ?",
+                             (f"{acc['price_source']} {acc['symbol']}",)).fetchone()
+        if not day and not tried:  # added since the last price run
+            found[f"price:{acc['id']}"] = ("stale", f"Prices arrive overnight for {acc['name']}.")
+        elif not day:
             found[f"price:{acc['id']}"] = ("stale", f"No price found for {acc['name']}. Check its number or ticker.")
         elif date.fromisoformat(day[:10]) < today - timedelta(days=STALE_PRICE_DAYS):
             found[f"price:{acc['id']}"] = ("stale", f"{acc['name']}'s latest price is from {logic.fmt_date_label(day)}, so its value may be out of date.")

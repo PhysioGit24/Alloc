@@ -27,12 +27,12 @@ entry in `app/i18n.py`. Never word anything as advice. Tests go next to the feat
 - [x] 2. **Keep the typed split.** When `read_split` raises, the three typed numbers come back in the
   boxes with the error (store them in the draft or the redirect, whichever is smaller).
   Test: post 70/20/5, the page shows the error and the values 70, 20, 5.
-- [ ] 3. **Day-one wording.** "New household" = no approved session yet, or no price run yet (pick the one
+- [x] 3. **Day-one wording.** "New household" = no approved session yet, or no price run yet (pick the one
   the code already tracks). While new: the alert says "Prices arrive overnight" for a fund with no
   price yet, instead of "No price found… check its number"; the Buy step hides the band and
   "within N years" lines. When fund targets don't add up to 100%, the note links to where targets are set.
   Test: fresh household shows the overnight wording and no band line; after a price exists the old wording returns.
-- [ ] 4. **Monthly split step.** Add a Continue button that submits the selected card, like the other steps.
+- [x] 4. **Monthly split step.** Add a Continue button that submits the selected card, like the other steps.
   Rename "Suggested by your priority rules" to "Suggested for your goals" (Hebrew too).
   Test: the split step renders a Continue button; posting it moves to the next step.
 - [ ] 5. **Negative free cash in broker import.** If the computed cash is negative: untick it, set it to 0,

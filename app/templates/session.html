@@ -127,25 +127,24 @@
 
 {% elif step == 'split' %}
 <p class="question">{{ _('Where should {amount} go?', amount=session.savings_amount|money) }}</p>
-{% if suggestion %}
-<form method="post" action="/session/{{ m }}/apply-suggestion">
-  <button class="choice recommended">
-    <span class="title"><span>{{ _('Suggested by your priority rules') }}</span><em>{{ _('Use this split') }}</em></span>
-    {% for sg in suggestion %}<span>{{ _(BUCKETS[sg.bucket]) }}: <strong>{{ sg.amount|money }}</strong></span>
-    <span class="why">{{ sg.reason|tr }}</span>{% endfor %}
-  </button>
-</form>
-{% endif %}
 <form method="post" action="/session/{{ m }}/plan">
   <input type="hidden" name="savings_amount" value="{{ '%.2f'|format(session.savings_amount / 100) }}">
   <input type="hidden" name="alloc_short_term" value="0">
   <input type="hidden" name="notes" value="{{ session.notes or '' }}">
   <input type="hidden" name="next" value="buy">
-  <button class="choice{{ '' if suggestion else ' recommended' }}">
-    <span class="title"><span>{{ _('All to long-term savings') }}</span><em>{{ _('Default') }}</em></span>
+  {% if suggestion %}
+  <label class="choice option"><input type="radio" name="choice" value="suggested" checked>
+    <span><span class="title">{{ _('Suggested for your goals') }}</span>
+    {% for sg in suggestion %}<span>{{ _(BUCKETS[sg.bucket]) }}: <strong>{{ sg.amount|money }}</strong></span>
+    <span class="why">{{ sg.reason|tr }}</span>{% endfor %}</span>
+  </label>
+  {% endif %}
+  <label class="choice option"><input type="radio" name="choice" value="long_term"{{ '' if suggestion else ' checked' }}>
+    <span><span class="title">{{ _('All to long-term savings') }} · {{ _('Default') }}</span>
     <span>{{ _('Long-term savings') }}: <strong>{{ session.savings_amount|money }}</strong></span>
-    <span class="why">{{ _('Keeps everything in the buy-only portfolio.') }}</span>
-  </button>
+    <span class="why">{{ _('Keeps everything in the buy-only portfolio.') }}</span></span>
+  </label>
+  <button class="primary block">{{ _('Continue') }}</button>
 </form>
 <details class="card">
   <summary>{{ _('Set your own split') }}</summary>

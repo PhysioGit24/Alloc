@@ -96,7 +96,7 @@ HE = {
     "{amount} on {date}": "{amount} ב־{date}", "no balance yet": "אין עדיין יתרה", "Save and continue": "שמירה והמשך",
     "Skip": "דילוג", "How much can you put aside this month?": "כמה תוכלו לשים בצד החודש?", "Back": "חזרה",
     "Continue": "המשך", "Where should {amount} go?": "לאן ילכו {amount}?",
-    "Suggested by your priority rules": "הצעה לפי כללי העדיפות שלכם", "Use this split": "לבחור בחלוקה הזו",
+    "Suggested for your goals": "הצעה לפי היעדים שלכם",
     "All to long-term savings": "הכול לחיסכון לטווח ארוך", "Default": "ברירת מחדל", "default": "ברירת מחדל",
     "Keeps everything in the buy-only portfolio.": "הכול נשאר בתיק של קנייה בלבד.",
     "Set your own split": "חלוקה משלכם",
@@ -419,6 +419,7 @@ HE = {
         "חמישה שלבים קצרים: היעדים, היחס שלכם לעליות וירידות, החלוקה, החשבונות והקרנות.",
     "You can skip any step and change every answer later. Setup never moves any money.":
         "אפשר לדלג על כל שלב ולשנות כל תשובה אחר כך. ההגדרה אף פעם לא מזיזה כסף.",
+    "Already added from your broker file": "כבר נוספו מקובץ בית ההשקעות",
     "Continue setup": "להמשיך בהגדרה", "Start": "להתחיל", "Skip setup, I'll add things myself": "לדלג על ההגדרה ולהוסיף לבד",
     "What are you saving for?": "בשביל מה אתם חוסכים?",
     "Most people save for several things at once, so pick as many as you like. Amounts and years are optional.":
@@ -634,6 +635,7 @@ PATTERNS = [
     ("since {date}", "מאז {date}"),
     ("{source} hasn't updated since {since}, so estimates use the last good data.",
      "{source} לא התעדכן מאז {since}, אז ההערכות מבוססות על הנתונים התקינים האחרונים."),
+    ("Prices arrive overnight for {name}.", "המחירים של {name} יגיעו במהלך הלילה."),
     ("No price found for {name}.", "לא נמצא מחיר עבור {name}."),
     ("Check its number or ticker.", "כדאי לבדוק את המספר או הטיקר."),
     ("{name}'s latest price is from {date}, so its value may be out of date.",

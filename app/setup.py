@@ -261,6 +261,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             bad_year=bad_year_drop(split) if split else None,
             funds=[{**f, "n": n, "target": fund_targets[n]} for n, f in enumerate(draft.get("funds", []))],
             summary=summary(draft) if step == "review" else [],
+            imported=conn.execute("SELECT name, shares FROM accounts WHERE active = 1 AND shares > 0 "
+                                  "AND id IN (SELECT account_id FROM trades) ORDER BY name").fetchall(),
         )
 
     @app.post("/setup/funds")

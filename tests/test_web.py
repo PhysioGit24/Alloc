@@ -464,5 +464,26 @@ def test_import_inside_setup_returns_to_setup(client):
     r = client.post("/accounts/import/confirm", data={"take_1159094": "on"}, follow_redirects=False)
     assert r.headers["location"] == "/setup?step=funds"
     assert 'href="/setup">Continue setup' in client.get("/").text
+    for step in ("funds", "review"):
+        page = client.get(f"/setup?step={step}").text
+        assert "Already added from your broker file" in page and "Fund A" in page
     client.post("/setup/finish", follow_redirects=False)
     assert 'href="/setup">Continue setup' not in client.get("/").text
+
+
+def test_split_step_continue_and_first_session_buy_step(client):
+    month = f"{date.today():%Y-%m}"
+    client.post("/accounts", data={"name": "Fund X", "bucket": "long_term", "target_pct": "50"})
+    client.post(f"/session/{month}/plan", data={"savings_amount": "1000"})
+    page = client.get(f"/session/{month}?step=split").text
+    assert 'value="long_term"' in page and ">Continue</button>" in page
+    r = client.post(f"/session/{month}/plan", data={"savings_amount": "1000", "choice": "long_term",
+                    "alloc_short_term": "0", "next": "buy"}, follow_redirects=False)
+    assert r.headers["location"] == f"/session/{month}?step=buy"
+    buy = client.get(r.headers["location"]).text
+    assert 'href="/accounts/goal/long_term">Edit targets' in buy
+    assert "within its band" not in buy and "outside the" not in buy
+    client.db.execute("INSERT INTO sessions (month, status, approved_at, created_at) VALUES ('2020-01', 'approved', '2020-01-02', '2020-01-02')")
+    client.db.commit()
+    buy = client.get(f"/session/{month}?step=buy").text
+    assert "within its band" in buy or "outside the" in buy

@@ -527,7 +527,7 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 .goal-picks input:checked + .chip + .goal-detail { display: block; }
 .option { display: flex; flex-direction: row; align-items: center; gap: 14px; margin: 0 0 10px; padding: 14px 18px; }
 .option input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
-.option .title, .option .why { display: block; }
+.option .title, .option .why, .option > span > span { display: block; }
 .option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .pick-detail { display: none; margin: -2px 4px 12px; }
 .pick:has(.option input:checked) .pick-detail { display: flex; }
