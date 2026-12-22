@@ -174,6 +174,19 @@ def year_bars(year: int, by_month: dict[str, int], width: int = 640, height: int
                      else bars[best]["center"]}}
 
 
+def stacked_bar(values: list[int]) -> list[tuple[float, float]] | None:
+    """(x, width) out of 100 for each part of one bar, None when there is nothing to show."""
+    total = sum(max(v, 0) for v in values)
+    if not total:
+        return None
+    out, x = [], 0.0
+    for v in values:
+        w = max(v, 0) * 100 / total
+        out.append((round(x, 2), round(w, 2)))
+        x += w
+    return out
+
+
 def pie_chart(items: list[tuple[str, str, int]], size: int = 160) -> dict | None:
     """Coordinates for a pie, largest slice first. `items` is (label, ticker, value).
     Beyond PIE_COLORS slices the smallest fold into "Other" (never a generated hue, per

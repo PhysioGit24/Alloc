@@ -50,6 +50,17 @@
   </nav>
 </section>
 
+{% if liquidity %}
+<section class="sec" id="liquidity">
+  <h2 class="head">{{ _('When you can use it') }}</h2>
+  <svg class="liquidity" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">{% for part, seg in liquidity %}<rect class="s{{ loop.index0 }}" x="{{ seg[0] }}" width="{{ seg[1] }}" height="8"></rect>{% endfor %}</svg>
+  <ul class="plain">
+    {% for part, seg in liquidity %}<li class="row-head"><span><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ _(part[0]) }}</span><span class="value">{{ part[1]|money }}</span></li>{% endfor %}
+  </ul>
+  {% for year, amount in unlocks.items() %}<p class="row-note">{{ _('{amount} unlocks in {year}', amount=amount|money, year=year) }}</p>{% endfor %}
+</section>
+{% endif %}
+
 {% include "_recovery_notice.html" %}
 {% if alerts %}
 <section class="sec">

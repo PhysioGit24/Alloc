@@ -366,3 +366,17 @@ def test_overview_headline_is_ours_to_use(client):
     # Cash, stocks, the unlocked study fund and the deposit; not IRA, young study fund or pension.
     assert "Ours to use" in hero and '<span class="cur">₪</span>83,000' in hero
     assert "₪127,000" in plain(client.get("/networth").text)  # everything stays on Net worth
+
+
+def test_liquidity_bar_adds_up_to_net_worth(client):
+    from app import estimates, portfolio, projection
+    unlocks = _liquidity_funds(client)
+    totals = portfolio.liquidity(client.db, estimates.current_values(client.db))
+    assert (totals["available"], totals["invested"], totals["locked"]) == (65_000_00, 18_000_00, 44_000_00)
+    assert totals["available"] + totals["invested"] + totals["locked"] == projection.net_worth(client.db)["net"]
+    assert totals["unlocks"] == {unlocks: 8_000_00}
+    page = plain(client.get("/").text)
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
+                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
+        assert text in bar, text

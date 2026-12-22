@@ -113,7 +113,7 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 
 - [x] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
   unlocked) as the one big number. After-tax and with-pension move to Net worth.
-- [ ] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
+- [x] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
   can sell" (long-term), "Locked" (Hishtalmut until its unlock date via
   `projection.hishtalmut_liquidity`, IRA, pension), with the unlock year where known.
   Server-rendered SVG via `charts.py`. Test: the three totals add up to net worth.

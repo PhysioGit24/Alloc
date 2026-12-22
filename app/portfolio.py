@@ -46,6 +46,19 @@ def locked_ids(conn) -> set[int]:
     return {a["id"] for a in conn.execute("SELECT * FROM accounts") if liquidity_of(a)[0] == "locked"}
 
 
+def liquidity(conn, values: dict, today: date | None = None) -> dict:
+    """Savings by how soon they can be used, plus what unlocks in which year."""
+    totals = {"available": 0, "invested": 0, "locked": 0}
+    unlocks: dict[int, int] = {}
+    for acc in conn.execute("SELECT * FROM accounts WHERE active = 1"):
+        if acc["id"] in values:
+            kind, year = liquidity_of(acc, today)
+            totals[kind] += values[acc["id"]][0]
+            if year:
+                unlocks[year] = unlocks.get(year, 0) + values[acc["id"]][0]
+    return {**totals, "unlocks": dict(sorted(unlocks.items()))}
+
+
 def market_price(conn, account) -> int | None:
     """Agorot per unit from the latest market price, converted to shekels."""
     source = account["price_source"]

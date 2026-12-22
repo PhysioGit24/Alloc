@@ -225,6 +225,9 @@ details.card > summary h2 { display: inline; }
 .status.on_track, .status.reached, .status.ok { color: var(--good); background: var(--good-soft); }
 ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { margin: 6px 0; }
 
+svg.liquidity { display: block; width: 100%; height: 12px; margin: 8px 0; border-radius: 4px; overflow: hidden; }
+svg.liquidity rect.s0 { fill: var(--series-1); } svg.liquidity rect.s1 { fill: var(--series-2); } svg.liquidity rect.s2 { fill: var(--series-3); }
+
 /* Rows: label + value on one line, a thin meter and a note below. */
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .rows a { color: inherit; text-decoration: none; display: block; }
@@ -545,7 +548,7 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 /* Sides above are logical (start/end), so the layout mirrors by itself. These are the exceptions. */
 :lang(he) :is(h1, h2, .question, .hero-amount, .amount, .wallet-hero .big, .fund-total, .brand, .nav-group-title) { letter-spacing: 0; }
 :lang(he) .nav-group-title { font-size: 12px; text-transform: none; }
-[dir="rtl"] svg.meter, [dir="rtl"] svg.drift { transform: scaleX(-1); }  /* bars fill from the right */
+[dir="rtl"] svg.meter, [dir="rtl"] svg.drift, [dir="rtl"] svg.liquidity { transform: scaleX(-1); }  /* bars fill from the right */
 [dir="rtl"] svg.chart { direction: ltr; }                                 /* time still runs left to right */
 
 /* ---- Trading look ------------------------------------------------------------ */

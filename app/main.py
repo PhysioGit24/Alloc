@@ -25,7 +25,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import i18n
 from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
-from .charts import band_chart, pie_chart, year_bars
+from .charts import band_chart, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
 from . import sources
 from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
@@ -368,8 +368,14 @@ def create_app() -> FastAPI:
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
         as_of = pm.prices_as_of(conn)
 
+        liquid = pm.liquidity(conn, values)
+        parts = [("Available now", liquid["available"]), ("Invested, can sell", liquid["invested"]),
+                 ("Locked", liquid["locked"])]
+        bar = stacked_bar([v for _, v in parts])
+
         return render(
-            request, "overview.html", user, **passkey_notices(user),
+            request, "overview.html", user,
+            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
