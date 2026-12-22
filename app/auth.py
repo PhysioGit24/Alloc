@@ -28,13 +28,15 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from .db import app_name, audit, now, transaction
+from . import alerts
+from .db import app_name, audit, now, set_setting, transaction
 
 router = APIRouter(prefix="/auth")
 
 MAX_USERS = int(os.environ.get("FD_MAX_USERS", "2"))
 SESSION_HOURS = 12
 CHALLENGE_MINUTES = 5
+FRESH_MINUTES = 5  # how recent a sign-in must be to add or remove passkeys
 # Failed sign-ins or invite attempts allowed per address, and in total, per window.
 FAIL_WINDOW_MINUTES = 15
 FAIL_LIMIT_PER_IP = 10
@@ -53,7 +55,7 @@ def _hash(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
-def create_invite(conn, user_name: str, hours: int = 24) -> str:
+def create_invite(conn, user_name: str, hours: float = 24) -> str:
     """Returns a one-time code. Allowed for a new user (up to MAX_USERS) or to add a
     backup passkey for an existing one."""
     exists = conn.execute("SELECT 1 FROM users WHERE name = ?", (user_name,)).fetchone()
@@ -69,6 +71,18 @@ def create_invite(conn, user_name: str, hours: int = 24) -> str:
         )
         audit(conn, "server", "invite_created", {"user": user_name})
     return code
+
+
+def device_label(user_agent: str) -> str:
+    """Browser and system family only, e.g. "Chrome on Android"; the owner can rename it."""
+    def first(pairs):
+        return next((name for needle, name in pairs if needle in user_agent), "")
+    # Order matters: Edge also says Chrome, Chrome also says Safari, Android also says Linux.
+    browser = first((("Edg", "Edge"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("Chrome", "Chrome"),
+                     ("CriOS", "Chrome"), ("Safari", "Safari")))
+    system = first((("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"),
+                    ("Mac OS X", "macOS"), ("Linux", "Linux")))
+    return " on ".join(part for part in (browser, system) if part)
 
 
 def _valid_invite(conn, code: str):
@@ -194,16 +208,22 @@ async def register_verify(request: Request):
     with transaction(conn):
         # A new person starts in their browser's language; someone adding a passkey keeps theirs.
         language = "he" if request.headers.get("accept-language", "").lower().startswith(("he", "iw")) else "en"
+        existed = conn.execute("SELECT 1 FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
         conn.execute("INSERT OR IGNORE INTO users (name, created_at, language) VALUES (?, ?, ?)",
                      (invite["user_name"], now(), language))
         user = conn.execute("SELECT * FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
-        conn.execute(
-            "INSERT INTO credentials (user_id, credential_id, public_key, sign_count, created_at) VALUES (?, ?, ?, ?, ?)",
-            (user["id"], verified.credential_id, verified.credential_public_key, verified.sign_count, now()),
-        )
+        passkey = conn.execute(
+            "INSERT INTO credentials (user_id, credential_id, public_key, sign_count, created_at, label) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["id"], verified.credential_id, verified.credential_public_key, verified.sign_count, now(),
+             device_label(request.headers.get("user-agent", ""))),
+        ).lastrowid
         conn.execute("UPDATE invites SET used = 1 WHERE code_hash = ?", (invite["code_hash"],))
         audit(conn, user["name"], "passkey_registered", {"ip": _ip(request)})
-    _start_session(request, user)
+        if existed:
+            set_setting(conn, f"passkey_added_notice:{user['id']}", now()[:10])
+    _start_session(request, user, passkey)
+    if existed:
+        alerts.ping("A new passkey was added")
     return {"ok": True}
 
 
@@ -249,9 +269,10 @@ async def login_verify(request: Request):
         _failed(request, row["name"], "login_failed")
         raise HTTPException(403, "Sign-in failed.")
     with transaction(conn):
-        conn.execute("UPDATE credentials SET sign_count = ? WHERE id = ?", (verified.new_sign_count, row["id"]))
+        conn.execute("UPDATE credentials SET sign_count = ?, last_used_at = ? WHERE id = ?",
+                     (verified.new_sign_count, now(), row["id"]))
         audit(conn, row["name"], "login", {"ip": _ip(request)})
-    _start_session(request, {"id": row["user_id"], "name": row["name"]})
+    _start_session(request, {"id": row["user_id"], "name": row["name"]}, row["id"])
     return {"ok": True}
 
 
@@ -267,7 +288,7 @@ async def logout(request: Request):
     return JSONResponse({"ok": True})
 
 
-def _start_session(request: Request, user) -> None:
+def _start_session(request: Request, user, credential_id: int | None = None) -> None:
     """A fresh random token per sign-in (no fixation); it expires after SESSION_HOURS
     however active the session is."""
     conn = request.state.db
@@ -275,8 +296,8 @@ def _start_session(request: Request, user) -> None:
     with transaction(conn):
         conn.execute("DELETE FROM login_sessions WHERE expires_at < ?", (now(),))
         conn.execute(
-            "INSERT INTO login_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (_hash(token), user["id"], now(), _in(SESSION_HOURS * 60)),
+            "INSERT INTO login_sessions (token_hash, user_id, created_at, expires_at, credential_id) VALUES (?, ?, ?, ?, ?)",
+            (_hash(token), user["id"], now(), _in(SESSION_HOURS * 60), credential_id),
         )
     request.session.clear()
     request.session["sid"] = token
@@ -292,6 +313,21 @@ def session_user(request: Request) -> dict | None:
         (_hash(token), now()),
     ).fetchone()
     return {"id": row["id"], "name": row["name"], "language": row["language"]} if row else None
+
+
+def current_passkey(request: Request) -> int | None:
+    """Which of the person's passkeys started this sign-in (None for one from before it was recorded)."""
+    row = request.state.db.execute(
+        "SELECT credential_id FROM login_sessions WHERE token_hash = ?", (_hash(request.session.get("sid") or ""),)
+    ).fetchone()
+    return row["credential_id"] if row else None
+
+
+def fresh_sign_in(request: Request) -> bool:
+    row = request.state.db.execute(
+        "SELECT created_at FROM login_sessions WHERE token_hash = ?", (_hash(request.session.get("sid") or ""),)
+    ).fetchone()
+    return bool(row) and row["created_at"] > _in(-FRESH_MINUTES)
 
 
 def _ip(request: Request) -> str:

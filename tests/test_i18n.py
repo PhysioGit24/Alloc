@@ -76,7 +76,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
             [f"/accounts/broker/{i}" for (i,) in client.db.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")] + \
             ["/calculator", "/calculator?portfolio=long_term&amount=10,000", "/goals", "/goals?income=15,000", "/returns", "/networth",
              "/tracks", "/exposure", "/exposure?by=country&by=region&by=sector&by=asset&by=market&by=currency", "/retirement",
-             f"/year/{month[:4]}", "/log", "/audit", "/settings"]
+             f"/year/{month[:4]}", "/log", "/audit", "/settings", "/passkeys"]
     client.post(f"/session/{month}/approve")
     client.switch("Partner")
     client.post(f"/session/{month}/approve")
