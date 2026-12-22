@@ -59,7 +59,7 @@ Files: `app/projection.py`, `app/templates/retirement.html`, `app/static/whatif.
   Test: each of those pages renders the chip with the values from Settings.
   (On Goals the chip is on the early-retirement rule only. The planner compounds at each bucket's past
   return, not adjusted for inflation, so "after inflation" would be wrong under its footnote.)
-- [ ] 9. Rename "monthly" labels so the three meanings are distinct: "You've been saving
+- [x] 9. Rename "monthly" labels so the three meanings are distinct: "You've been saving
   {x} a month" (log average), "Your goals need {x} a month" (planner), "Try saving {x} a
   month" (slider).
 

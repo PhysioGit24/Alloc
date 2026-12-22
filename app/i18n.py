@@ -233,12 +233,11 @@ HE = {
     "Goal": "יעד", "Saved": "נחסך", "Needed / month": "נדרש בחודש", "Status": "מצב", "no amount yet": "עדיין אין סכום",
     "by {date}": "עד {date}", "{pct}% saved": "{pct}% נחסך", "{n} months": "{n} חודשים",
     "On track": "בקצב", "Behind": "בפיגור", "No date": "בלי תאריך", "Starting": "בהתחלה", "No amount": "בלי סכום",
-    "{bucket}: you put in {amount} a month on average over your last approved months.":
-        "{bucket}: הפקדתם בממוצע {amount} בחודש בחודשים המאושרים האחרונים.",
+    "{bucket}: you've been saving {amount} a month (average of your last approved months).": "{bucket}: חסכתם {amount} בחודש (ממוצע החודשים האחרונים שאושרו).",
     "Early retirement": "פרישה מוקדמת", "Monthly income you'll need (₪)": "ההכנסה החודשית שתצטרכו (₪)", "e.g. 15,000": "למשל 15,000",
     "Set as my goal": "שמירה כיעד", "Only calculate": "רק לחשב", "You need": "צריך", "{amount} a month × 300": "{amount} בחודש × 300",
     "You have now, with the IRA": "יש לכם עכשיו, כולל ה־IRA", "That would pay today": "זה ישלם היום", "{amount} a month": "{amount} בחודש",
-    "Still to go": "נשאר", "At {amount} a month": "בקצב של {amount} בחודש", "You're there": "הגעתם", "No pace yet": "אין עדיין קצב",
+    "Still to go": "נשאר", "You've been saving {amount} a month": "חסכתם {amount} בחודש", "You're there": "הגעתם", "No pace yet": "אין עדיין קצב",
     "Saved as your {name} goal.": "נשמר כיעד {name}.", "Your {name} goal is still {amount}.": "היעד {name} עדיין {amount}.",
     "Your {name} goal has no amount yet.": "ליעד {name} עדיין אין סכום.", "Not saved as a goal yet.": "עדיין לא נשמר כיעד.",
     "The rule of 300: save 300 months of income and take out 4% a year. In today's shekels and before tax; the time assumes 4% growth a year after inflation. Pension isn't counted.":
@@ -359,7 +358,7 @@ HE = {
         "התרחיש הצפוי מגיע לבערך {amount} בחודש: {pension} מפנסיה והשתלמות (יתרה ÷ {factor}) ו־{savings} מחסכונות במשיכה של 4% בשנה (הסטנדרט לטווח ארוך של מחקר טריניטי). זה {pct}% מההוצאות הנוכחיות שלכם, {expenses} בחודש.",
     "Try different assumptions - this never changes your saved Settings. Pension and Hishtalmut balance {pension}, long-term + IRA savings {savings}, today.":
         "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה וההשתלמות {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
-    "Years to retirement:": "שנים עד הפרישה:", "Monthly long-term + IRA savings:": "חיסכון חודשי לטווח ארוך ו־IRA:",
+    "Years to retirement:": "שנים עד הפרישה:", "Try saving {amount} a month (long-term + IRA)": "נסו לחסוך {amount} בחודש (לטווח ארוך ו־IRA)",
     "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
     "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
     "About {total} a month in retirement (today's shekels, before tax)": "בערך {total} בחודש בפרישה (בשקלים של היום, לפני מס)",
@@ -496,7 +495,7 @@ HE = {
     "{name} would fall behind.": "היעד {name} ייכנס לפיגור.",
     "{name} could no longer be reached by its date.": "אי אפשר יהיה להגיע ליעד {name} עד התאריך שלו.",
     "1 goal can't be reached by its date.": "ליעד אחד אי אפשר להגיע עד התאריך שלו.",
-    "{n} goals can't be reached by their date.": "ל־{n} יעדים אי אפשר להגיע עד התאריך שלהם.", "New goal": "יעד חדש", "Per month": "בחודש",
+    "{n} goals can't be reached by their date.": "ל־{n} יעדים אי אפשר להגיע עד התאריך שלהם.", "New goal": "יעד חדש", "Your goals need": "המטרות שלכם צריכות",
     "Months left": "חודשים שנותרו", "From": "מקור",
     "Price": "מחיר", "Chg %": "שינוי %", "Chg ₪": "שינוי ₪",
     "Money market": "כספית", "Semiconductors": "שבבים", "Bitcoin": "ביטקוין", "+{n} more": "+{n} נוספות",

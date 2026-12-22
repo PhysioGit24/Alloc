@@ -79,7 +79,7 @@
     <label>{{ _('Years to retirement:') }} <span id="age-value">{{ whatif.years }}</span>
       <input type="range" name="age" min="0" max="{{ whatif.max_years }}" step="1" value="{{ whatif.years }}"></label>
     <div class="whatif-money">
-      <label for="monthly" id="monthly-label">{{ _('Monthly long-term + IRA savings:') }} <span id="monthly-value">{{ whatif.monthly_savings|money }}</span></label>
+      <label for="monthly" id="monthly-label">{% set amount %}<span id="monthly-value">{{ whatif.monthly_savings|money }}</span>{% endset %}{{ _('Try saving {amount} a month (long-term + IRA)', amount=amount) }}</label>
       <input type="range" id="monthly" name="monthly" min="0" max="{{ whatif.max_savings }}" step="100" data-exact="{{ whatif.monthly_savings / 100 }}" value="{{ '%.0f'|format(whatif.monthly_savings / 100) }}">
       <div class="whatif-stepper" role="group" aria-labelledby="monthly-label">
         <button type="button" class="secondary" data-for="monthly" data-step="-500" aria-label="−₪500">−</button>
