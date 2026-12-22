@@ -25,6 +25,10 @@ HE = {
     "Color theme": "ערכת צבעים", "Auto": "אוטומטי", "Light": "בהיר", "Dark": "כהה",
     # Footer
     "Signed in as {name}": "החשבון של {name}", "Activity log": "יומן פעילות", "Sign out": "יציאה",
+    # Disclaimer
+    "This app follows the rules and targets you set. It is not investment, tax or pension advice.":
+        "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה.",
+    "I understand": "הבנתי", "Tick “I understand” to continue.": "כדי להמשיך, סמנו ״הבנתי״.",
     # Language setting
     "Language": "שפה", "Each of you picks your own.": "השפה נשמרת בנפרד לכל חשבון.", "Save language": "שמירת השפה",
     # Buckets, portfolios and markets

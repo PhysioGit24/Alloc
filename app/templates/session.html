@@ -148,6 +148,7 @@
   </form>
 </details>
 <p class="muted">{{ _('Right now:') }} {% for bucket, amount in alloc.items() %}{{ _(BUCKETS[bucket]) }} {{ amount|money }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+{% include "_disclaimer.html" %}
 
 {% elif step in ('buy', 'approve') %}
 {# The approve step is the buy step with the confirm sheet over it; without JS the sheet
@@ -168,6 +169,7 @@
 <script src="/static/copy.js"></script>
 {% endif %}
 <p class="muted">{{ _("Targets are set on each bucket's Edit funds page.") }}</p>
+{% include "_disclaimer.html" %}
 <div class="step-nav"><a class="back" href="/session/{{ m }}?step=split">{{ _('Back') }}</a></div>
 <div class="dock"><a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a></div>
 </div>

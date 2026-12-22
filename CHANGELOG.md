@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- A "not investment, tax or pension advice" disclaimer: ticked once in setup, and shown on the split, buy, add-fund and Settings screens
+
 ### Money taken out
 
 - The monthly amount step can record money you took out of a bucket. It locks with the month, shows in the decision log, and lowers returns' net money in and your recent saving average
