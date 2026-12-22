@@ -25,7 +25,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import i18n
 from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
 from . import portfolio as pm
-from .charts import band_chart, pie_chart, year_bars
+from .charts import band_chart, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
 from . import sources
 from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
@@ -284,7 +284,8 @@ def create_app() -> FastAPI:
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
-        return templates.TemplateResponse(request, "login.html", {"user": None})
+        new = not conn.execute("SELECT 1 FROM credentials LIMIT 1").fetchone()
+        return templates.TemplateResponse(request, "login.html", {"user": None, "new_install": new})
 
     @app.get("/register", response_class=HTMLResponse)
     def register_page(request: Request, code: str = ""):
@@ -339,10 +340,9 @@ def create_app() -> FastAPI:
         q = request.query_params
         chosen_range = q.get("range") if q.get("range") in OVERVIEW_RANGES else "1y"
         values = estimates.current_values(conn)
-        nw = projection.net_worth(conn, values=values)
-        pension_total = estimates.bucket_totals(conn, values=values).get("pension", (0, False))[0]
-        nw_no_pension = {**nw, "savings": nw["savings"] - pension_total,
-                          "assets": nw["assets"] - pension_total, "net": nw["net"] - pension_total}
+        locked = pm.locked_ids(conn)
+        active = {r["id"] for r in conn.execute("SELECT id FROM accounts WHERE active = 1")}
+        ours = sum(v for i, (v, _) in values.items() if i in active - locked)
 
         # The chart on top: savings (entered and estimated) over a week to all time, or the pension
         # projection (Cautious/Expected/Strong) out to retirement.
@@ -352,30 +352,36 @@ def create_app() -> FastAPI:
             chart = band_chart(proj["chart"]) if proj["chart"] else None
         else:
             points = projection.value_history(conn, days=OVERVIEW_RANGES[chosen_range][1], values=values,
-                                              exclude=("pension",))
+                                              exclude=locked)
             if len(points) == 1:  # first day with data: a flat line that grows from here
                 points = points * 2
             chart = band_chart({"Savings": points}) if points else None
         # "+₪X today" and "+₪X this month" under the hero, from the same line as the chart.
-        hero_total, hero_base = nw_no_pension["net"], nw_no_pension["savings"]
-        timeline = projection.savings_timeline(conn, exclude=("pension",))
+        timeline = projection.savings_timeline(conn, exclude=locked)
         # One change: since the last approved month, or this month's before any was approved.
         approved = conn.execute("SELECT MAX(approved_at) FROM sessions WHERE status = 'approved'").fetchone()[0]
         before = [p for p in timeline if approved and p[0] <= approved[:10]]
         if before:
             since, value = before[-1]
-            changes = [{"label": None, "since": since, "amount": hero_base - value}] if hero_base != value else []
+            changes = [{"label": None, "since": since, "amount": ours - value}] if ours != value else []
         else:
-            changes = history.changes(timeline, hero_base, date.today())[-1:]
-        any_estimate = any(is_est for acc_id, (v, is_est) in values.items())
+            changes = history.changes(timeline, ours, date.today())[-1:]
+        any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
         as_of = pm.prices_as_of(conn)
 
+        liquid = pm.liquidity(conn, values)
+        parts = [("Available now", liquid["available"]), ("Invested, can sell", liquid["invested"]),
+                 ("Locked", liquid["locked"])]
+        bar = stacked_bar([v for _, v in parts])
+
         return render(
-            request, "overview.html", user, **passkey_notices(user),
+            request, "overview.html", user,
+            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
+            has_items=bool(conn.execute("SELECT 1 FROM net_items WHERE active = 1").fetchone()), **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
-            hero_total=hero_total, hero_base=hero_base,
+            ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
             prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_module.offered_year(date.today()),
@@ -416,6 +422,18 @@ def create_app() -> FastAPI:
                          "estimate": v[0] if v and v[1] else None})
         return rows
 
+    def usual_monthly() -> int:
+        """The average deposit over recent approved months (withdrawals don't lower it)."""
+        return round(conn.execute(
+            "SELECT COALESCE(AVG(savings_amount), 0) FROM (SELECT savings_amount FROM sessions "
+            "WHERE status = 'approved' ORDER BY month DESC LIMIT ?)", (planner.RECENT_MONTHS,)).fetchone()[0])
+
+    def unusual(savings: int) -> bool:
+        """Over three times the recent average, or more than all the savings there are."""
+        usual = usual_monthly()
+        total = sum(s.balance for s in logic.bucket_summaries(conn) if s.key != "pension")
+        return bool((usual and savings > 3 * usual) or (total and savings > total))
+
     @app.get("/session/{month}", response_class=HTMLResponse)
     def session_page(request: Request, month: str, user=Depends(current_user)):
         session = logic.get_session(conn, _month(month))
@@ -424,6 +442,13 @@ def create_app() -> FastAPI:
         if not alloc:
             alloc = {logic.DEFAULT_DESTINATION: session["savings_amount"]}
         taken = logic.withdrawals(conn, session["id"])
+        usual = usual_monthly()
+        # The same "Your goals need" figure as the Goals page.
+        goals_need = sum(p.monthly_needed for p in planner.goal_plans(conn)
+                         if p.months_left and p.status not in ("past_due", "unreachable"))
+        last = conn.execute("SELECT savings_amount FROM sessions WHERE status = 'approved' AND month < ? "
+                            "ORDER BY month DESC LIMIT 1", (month,)).fetchone()
+        saved = logic.plan_saved(conn, session)
         # One step per screen. Without ?step= the session opens where it left off:
         # the amount until one is saved, then the split.
         step = request.query_params.get("step")
@@ -431,14 +456,21 @@ def create_app() -> FastAPI:
         approvers = logic.approvers(conn, session["id"])
         funds_to_update = manual_funds(estimates.current_values(conn))
         if step not in SESSION_STEPS:
-            # Once one partner has approved, the other only has to approve.
-            step = ("approve" if approvers else "split") if session["savings_amount"] or taken else ("amount" if typed or not funds_to_update else "balances")
+            # A month with an approval on it (from the two-approval rule) only needs approving.
+            step = ("approve" if approvers else "split") if saved or taken else ("amount" if typed or not funds_to_update else "balances")
+        if saved and not session["savings_amount"] and step in ("split", "buy"):
+            step = "approve"  # ₪0: nothing to split or buy
+        if step == "approve" and not saved:
+            step = "amount"  # nothing to approve yet
+        pending = request.session.pop("unusual", None) if step == "amount" else None
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
             session=session, alloc=alloc, hints=hints, taken=taken,
+            usual=usual, goals_need=goals_need, last=last, saved=saved,
+            pending=pending if pending and pending["month"] == month else None,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
-            approvers=approvers,
+            approvers=approvers, plan=logic.plan_fingerprint(conn, session),
             transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
                        for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
@@ -466,12 +498,25 @@ def create_app() -> FastAPI:
         session = logic.get_or_create_session(conn, _month(month))
         form = await request.form()
         try:
-            savings = logic.parse_money(form.get("savings_amount"))
+            try:
+                typed = str(form.get("savings_amount") or "")
+                if not typed.strip():
+                    raise ValueError
+                savings = logic.parse_money(typed)
+            except ValueError:
+                raise ValueError("Type an amount such as 3,000. To record money taken out, use the toggle below.")
             allocation = {b: logic.parse_money(form.get(f"alloc_{b}")) for b in SESSION_ALLOC_BUCKETS}
             # Long-term savings is the default: anything not placed elsewhere goes there.
             placed = sum(v for b, v in allocation.items() if b != "long_term")
             if not form.get("alloc_long_term", "").strip():
                 allocation["long_term"] = max(0, savings - placed)
+            if (form.get("next") == "split" and not form.get("confirmed")
+                    and savings != session["savings_amount"] and unusual(savings)):
+                # Held in the cookie, like the invite link, so the note never lands in a URL.
+                request.session["unusual"] = {
+                    "month": month, "savings": savings, "remove": form.getlist("withdraw_remove"),
+                    "fields": {k: form.get(k, "") for k in ("withdraw_amount", "withdraw_bucket", "withdraw_note")}}
+                return RedirectResponse(f"/session/{month}?step=amount", status_code=303)
             withdrawal = None
             if form.get("withdraw_amount", "").strip():
                 withdrawal = (form.get("withdraw_bucket", ""), logic.parse_money(form.get("withdraw_amount")),
@@ -485,6 +530,8 @@ def create_app() -> FastAPI:
             back = "amount" if form.get("next") == "split" else "split"
             return RedirectResponse(f"/session/{month}?step={back}&{_err(exc)}", status_code=303)
         next_step = form.get("next") if form.get("next") in SESSION_STEPS else "buy"
+        if not savings:
+            next_step = "approve"
         return RedirectResponse(f"/session/{month}?step={next_step}", status_code=303)
 
     @app.post("/session/{month}/apply-suggestion")
@@ -498,15 +545,16 @@ def create_app() -> FastAPI:
         return RedirectResponse(f"/session/{month}?step=buy", status_code=303)
 
     @app.post("/session/{month}/approve")
-    def session_approve(month: str, user=Depends(current_user)):
+    def session_approve(month: str, plan: str = Form(""), user=Depends(current_user)):
         session = logic.get_or_create_session(conn, _month(month))
-        try:
-            locked = logic.approve(conn, session, user["id"], user["name"])
-        except ValueError as exc:
-            return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)
-        if not locked:  # the first of the two: tell the other partner it's their turn
-            alerts.ping(f"Your partner approved {logic.fmt_month_label(month, short=True)}'s session. "
-                        "Your turn to approve it in the app.")
+        if session["status"] != "approved":  # the partner's sheet, still open, or a double tap
+            try:
+                # An unsaved month has no sheet to be stale, so it gets approve()'s own message.
+                if logic.plan_saved(conn, session) and plan != logic.plan_fingerprint(conn, session):
+                    raise ValueError("The plan changed since you opened it. Check it and approve again.")
+                logic.approve(conn, session, user["id"], user["name"])
+            except ValueError as exc:
+                return RedirectResponse(f"/session/{month}?step=approve&{_err(exc)}", status_code=303)
         return RedirectResponse(f"/session/{month}?step=approve", status_code=303)
 
     @app.post("/transfers/{transfer_id}")
@@ -776,7 +824,7 @@ def create_app() -> FastAPI:
         else:
             hero_note, meter = f"{len(wallet_funds)} fund{'s' if len(wallet_funds) != 1 else ''}.", None
         if group == "long_term":
-            hero_note = "Buy only, so selling never triggers tax. " + hero_note
+            hero_note = "We only ever suggest buying here, so you won't owe tax from this plan. " + hero_note
         elif group == "ira":
             hero_note = "Not taxed; rebalancing by selling is allowed. " + hero_note
 

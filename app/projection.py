@@ -187,18 +187,18 @@ def net_worth(conn, values: dict | None = None) -> dict:
     return {"savings": savings, "items": items, "assets": assets, "liabilities": debts, "net": assets - debts}
 
 
-def savings_timeline(conn, exclude: tuple[str, ...] = ()) -> list[tuple[str, int]]:
-    """history.timeline() for everything outside the excluded buckets, starting once the
+def savings_timeline(conn, exclude: set[int] = frozenset()) -> list[tuple[str, int]]:
+    """history.timeline() for every account but the excluded ones, starting once the
     first accounts are all entered."""
-    ids = {r["id"] for r in conn.execute("SELECT id, bucket FROM accounts") if r["bucket"] not in exclude}
+    ids = {r["id"] for r in conn.execute("SELECT id FROM accounts")} - exclude
     return history.timeline(conn, ids, skip_setup=True)
 
 
 def value_history(conn, days: int | None = None, today: date | None = None,
-                  values: dict | None = None, exclude: tuple[str, ...] = ()) -> list[tuple[str, int]]:
+                  values: dict | None = None, exclude: set[int] = frozenset()) -> list[tuple[str, int]]:
     """Total savings over time, for the overview chart: entered balances and the daily
     estimates together, ending with today's estimate, so the line shows from the first
-    day there is data. `exclude` leaves out whole buckets (the overview leaves out pension)."""
+    day there is data. `exclude` leaves out accounts by id (the overview leaves out locked ones)."""
     today = today or date.today()
     points = savings_timeline(conn, exclude)
     if days is not None and points:
@@ -207,7 +207,9 @@ def value_history(conn, days: int | None = None, today: date | None = None,
         points = [p for p in points if p[0] >= cutoff]
         if before:
             points.insert(0, (cutoff, before[-1][1]))
-    now_total = sum(v for b, (v, _) in estimates.bucket_totals(conn, values=values).items() if b not in exclude)
+    values = values if values is not None else estimates.current_values(conn)
+    active = {r["id"] for r in conn.execute("SELECT id FROM accounts WHERE active = 1")}
+    now_total = sum(v for i, (v, _) in values.items() if i in active - exclude)
     if not points and not now_total:
         return []
     return history.thin([p for p in points if p[0] < today.isoformat()] + [(today.isoformat(), now_total)])

@@ -1,6 +1,8 @@
 """Glue between the database and the calculator: which funds are in each portfolio,
 what they are worth today, and what one unit costs."""
-from . import calculator, estimates, logic, makeup, sources
+from datetime import date
+
+from . import calculator, estimates, logic, makeup, projection, sources
 from .db import BUCKETS, get_setting
 
 # The four "goal" tiles on the Accounts page (Emergency/Short-term/Long-term/IRA).
@@ -26,6 +28,39 @@ def group_of(account) -> str | None:
 def portfolio_of(account) -> str | None:
     g = group_of(account)
     return g if g in CALC_KEYS else None
+
+
+def liquidity_of(account, today: date | None = None) -> tuple[str, int | None]:
+    """("available" | "invested" | "locked", the year it unlocks when that's known)."""
+    if account["bucket"] == "pension" or group_of(account) == "ira":
+        return "locked", None
+    if account["bucket"] == "hishtalmut":
+        lock = projection.hishtalmut_liquidity(account["opened_on"], today)
+        if lock and lock["liquid"]:
+            return "invested", None
+        return "locked", int(lock["date"][:4]) if lock else None
+    return ("invested" if account["bucket"] == "long_term" else "available"), None
+
+
+def locked_ids(conn) -> set[int]:
+    return {a["id"] for a in conn.execute("SELECT * FROM accounts") if liquidity_of(a)[0] == "locked"}
+
+
+def liquidity(conn, values: dict, today: date | None = None) -> dict:
+    """Savings by how soon they can be used, what unlocks in which year, and the Hishtalmut
+    funds that can't say because their opening date is missing."""
+    totals = {"available": 0, "invested": 0, "locked": 0}
+    unlocks: dict[int, int] = {}
+    undated = []
+    for acc in conn.execute("SELECT * FROM accounts WHERE active = 1"):
+        if acc["id"] in values:
+            kind, year = liquidity_of(acc, today)
+            totals[kind] += values[acc["id"]][0]
+            if acc["bucket"] == "hishtalmut" and kind == "locked" and not year:
+                undated.append(acc)
+            if year:
+                unlocks[year] = unlocks.get(year, 0) + values[acc["id"]][0]
+    return {**totals, "unlocks": dict(sorted(unlocks.items())), "undated": undated}
 
 
 def market_price(conn, account) -> int | None:
@@ -79,14 +114,14 @@ def _build_funds(conn, matches) -> list[calculator.Fund]:
                 out.append(calculator.Fund(
                     h["id"] + calculator.HOLDING_ID_OFFSET, f"{acc['name']} – {h['name']}", value,
                     h["target_pct"] or 0.0, price, kind="holding", symbol=h["symbol"],
-                    unpriced=_unpriced(h, value, price),
+                    unpriced=_unpriced(h, value, price), owner=acc["owner"],
                 ))
         else:
             value = values.get(acc["id"], (0, False))[0]
             price = market_price(conn, acc) or acc["unit_price"]
             out.append(calculator.Fund(
                 acc["id"], acc["name"], value, acc["target_pct"] or 0.0, price, symbol=acc["symbol"],
-                unpriced=_unpriced(acc, value, price)))
+                unpriced=_unpriced(acc, value, price), owner=acc["owner"]))
     return out
 
 

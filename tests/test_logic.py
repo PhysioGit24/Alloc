@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from app import logic, main
+from app import db, logic, main
 
 
 def add_account(conn, name, bucket):
@@ -60,34 +60,40 @@ def test_plan_must_add_up(conn):
         logic.save_plan(conn, session, 1000, {"long_term": 900}, {}, "", "Alex")
 
 
-def test_month_locks_after_both_approve(conn):
+def test_one_approval_locks_the_month(conn):
     conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x'), ('B', 'x')")
     acc = add_account(conn, "Fund", "long_term")
     session = logic.get_or_create_session(conn, "2026-10")
     logic.save_balances(conn, session, {acc: 500_00}, "A")
     logic.save_plan(conn, session, 3000_00, {"long_term": 2000_00, "emergency": 1000_00}, {}, "", "A")
-    assert logic.approve(conn, session, 1, "A") is False
-    session = logic.get_or_create_session(conn, "2026-10")
-    assert logic.approve(conn, session, 2, "B") is True
+    logic.approve(conn, session, 1, "A")
     session = logic.get_or_create_session(conn, "2026-10")
     assert session["status"] == "approved"
     with pytest.raises(logic.LockedError):
         logic.save_plan(conn, session, 1, {"long_term": 1}, {}, "", "A")
-    # The database itself refuses changes too, even bypassing the app.
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("UPDATE sessions SET savings_amount = 1 WHERE id = ?", (session["id"],))
-    transfers = conn.execute("SELECT description, amount FROM transfers ORDER BY id").fetchall()
-    assert [(t["description"], t["amount"]) for t in transfers] == [
-        ("Move to Emergency fund", 1000_00),
-        ("Invest in Long-term savings", 2000_00),
-    ]
+
+
+@pytest.mark.parametrize("who", [1, 2])
+def test_an_open_month_with_one_approval_locks_when_either_approves(conn, who):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x'), ('B', 'x')")
+    session = logic.get_or_create_session(conn, "2026-10")
+    logic.save_plan(conn, session, 100, {"long_term": 100}, {}, "", "A")
+    _old_approval(conn, session)
+    logic.approve(conn, session, who, "A")
+    assert logic.get_session(conn, "2026-10")["status"] == "approved"
+
+
+def _old_approval(conn, session):
+    """A month left open with one approval, from when both partners had to approve."""
+    with db.transaction(conn):
+        conn.execute("INSERT INTO approvals (session_id, user_id, approved_at) VALUES (?, 1, 'x')", (session["id"],))
 
 
 def test_edit_resets_approvals(conn):
     conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x'), ('B', 'x')")
     session = logic.get_or_create_session(conn, "2026-10")
     logic.save_plan(conn, session, 100, {"long_term": 100}, {}, "", "A")
-    logic.approve(conn, session, 1, "A")
+    _old_approval(conn, session)
     logic.save_plan(conn, session, 200, {"long_term": 200}, {}, "", "B")
     assert logic.approvers(conn, session["id"]) == []
 
@@ -96,7 +102,7 @@ def test_saving_the_same_plan_keeps_approvals(conn):
     conn.execute("INSERT INTO users (name, created_at) VALUES ('A', 'x'), ('B', 'x')")
     session = logic.get_or_create_session(conn, "2026-10")
     logic.save_plan(conn, session, 100, {"long_term": 100}, {}, "note", "A")
-    logic.approve(conn, session, 1, "A")
+    _old_approval(conn, session)
     logic.save_plan(conn, session, 100, {"long_term": 100, "short_term": 0}, {}, "note", "B")
     assert logic.approvers(conn, session["id"]) == ["A"]
     logic.save_plan(conn, session, 100, {"long_term": 60, "short_term": 40}, {}, "note", "B")

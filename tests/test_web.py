@@ -1,6 +1,8 @@
+import re
 import pytest
 import sqlite3
 from datetime import date
+from conftest import plain
 def test_requires_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
     from fastapi.testclient import TestClient
@@ -36,9 +38,7 @@ def test_full_monthly_session(client):
     r = client.post("/session/2026-10/plan", data={"savings_amount": "8000", "alloc_short_term": "6000", "alloc_long_term": "", "notes": "Top up short-term"}, follow_redirects=False)
     assert r.status_code == 303 and "error" not in r.headers["location"]
 
-    client.post("/session/2026-10/approve")
-    client.switch("Partner")
-    client.post("/session/2026-10/approve")
+    client.approve("2026-10")
     r = client.get("/session/2026-10")
     assert "This month is locked" in r.text
     assert "Move to Short-term savings" in r.text and "₪6,000" in r.text
@@ -48,10 +48,10 @@ def test_full_monthly_session(client):
     assert r.status_code == 409
 
     log = client.get("/log").text
-    assert "Top up short-term" in log and "Alex and Partner" in log
+    assert "Top up short-term" in log and "approved by Alex on" in log
 
     overview = client.get("/").text
-    assert "₪180,000" in overview  # net worth: 30k emergency + 150k hishtalmut, no pension accounts
+    assert "₪30,000" in overview  # ours to use: the hishtalmut has no opening date, so it counts as locked
 
 
 def test_invite_flow(conn):
@@ -77,13 +77,20 @@ def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
     assert "Our &lt;Savings&gt;" in other.get("/login").text and "Family Finance" not in other.get("/login").text
 
 
-def test_after_one_approval_the_other_partner_lands_on_approve(client):
+def test_an_open_month_with_one_approval_can_be_approved_again(client):
     client.post("/session/2026-10/plan", data={"savings_amount": "8000"})
-    assert 'action="/session/2026-10/approve"' not in client.get("/session/2026-10").text  # nobody approved: the split
-    client.post("/session/2026-10/approve")
-    client.switch("Partner")
-    r = client.get("/session/2026-10")
-    assert 'action="/session/2026-10/approve"' in r.text and "Waiting for the other partner" in r.text
+    _old_approval(client)
+    r = client.get("/session/2026-10")  # lands on approve, with the button even for who approved before
+    assert 'action="/session/2026-10/approve"' in r.text and "Waiting for" not in r.text
+    client.approve("2026-10")
+    assert "This month is locked" in client.get("/session/2026-10").text
+    client.switch("Partner")  # an approve sheet left open on the other phone
+    assert "This month is locked" in client.approve("2026-10").text
+
+
+def _old_approval(client):
+    client.db.execute("INSERT INTO approvals (session_id, user_id, approved_at) SELECT id, 1, 'x' FROM sessions")
+    client.db.commit()
 
 
 # ---- broker file import ------------------------------------------------------
@@ -229,7 +236,7 @@ TOOK_OUT = "Took out \u2066₪4,321\u2069 from Emergency fund"  # money is direc
 def test_withdrawal_saved_approved_and_locked(client):
     plan = "/session/2026-10/plan"
     client.post(plan, data={"savings_amount": "0", "next": "split"})
-    client.post("/session/2026-10/approve")
+    _old_approval(client)
     bad = client.post(plan, data={"savings_amount": "0", "next": "split", "withdraw_amount": "0",
                                   "withdraw_bucket": "emergency"}, follow_redirects=False)
     assert "error" in bad.headers["location"]
@@ -238,14 +245,9 @@ def test_withdrawal_saved_approved_and_locked(client):
     data = {"savings_amount": "0", "next": "split", "withdraw_amount": "4,321", "withdraw_bucket": "emergency",
             "withdraw_note": "car"}
     client.post(plan, data=data)
-    assert client.db.execute(count).fetchone()[0] == 0  # a real change asks both again
-    client.post("/session/2026-10/approve")
-    client.post(plan, data=data)  # the same again keeps the approval
-    assert client.db.execute(count).fetchone()[0] == 1
-    client.switch("Partner")
-    page = client.get("/session/2026-10").text
-    assert TOOK_OUT in page  # lands on approve
-    client.post("/session/2026-10/approve")
+    assert client.db.execute(count).fetchone()[0] == 0  # an old approval doesn't carry over to a changed plan
+    assert TOOK_OUT in client.get("/session/2026-10?step=approve").text
+    client.approve("2026-10")
     assert [tuple(r) for r in client.db.execute("SELECT bucket, amount, note FROM withdrawals")] == [("emergency", 432100, "car")]
     assert TOOK_OUT in client.get("/log").text
     assert not any("4321" in r[0] or "432100" in r[0] for r in client.db.execute("SELECT detail FROM audit_log"))
@@ -273,3 +275,182 @@ def test_adding_a_withdrawal_keeps_a_custom_split(client):
     assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 200000), ("short_term", 600000)]
     client.post(plan, data={"savings_amount": "9000", "next": "split"})
     assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 900000)]
+
+
+def _past_months(client, amount):
+    """Three approved months that each put `amount` agorot into long-term savings."""
+    for month in ("2026-07", "2026-08", "2026-09"):
+        s = client.db.execute("INSERT INTO sessions (month, savings_amount, created_at) VALUES (?, ?, 'x')",
+                              (month, amount)).lastrowid
+        client.db.execute("INSERT INTO allocations (session_id, bucket, amount) VALUES (?, 'long_term', ?)", (s, amount))
+        client.db.execute("UPDATE sessions SET status = 'approved', approved_at = 'x' WHERE id = ?", (s,))
+    client.db.commit()
+
+
+def test_amount_step_prefills_the_recent_average_and_shows_context(client):
+    _past_months(client, 500_000)
+    client.db.execute("INSERT INTO goals (name, bucket, target_amount, target_date) "
+                      "VALUES ('Trip', 'short_term', 1200000, '2099-01-01')")
+    client.db.commit()
+    page = client.get("/session/2026-10?step=amount").text
+    assert 'value="5000"' in page
+    assert "Your goals need \u2066₪" in page and "last month \u2066₪5,000" in page
+
+
+@pytest.mark.parametrize("typed", ["-3000", "lots", ""])
+def test_a_bad_amount_is_explained(client, typed):
+    r = client.post("/session/2026-10/plan", data={"savings_amount": typed, "next": "split"})
+    assert "step=amount" in str(r.url)
+    assert "Type an amount such as 3,000. To record money taken out, use the toggle below." in r.text
+    assert not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'plan_saved'").fetchone()
+
+
+def test_an_unusual_amount_asks_to_confirm(client):
+    _past_months(client, 500_000)
+    saved = "SELECT savings_amount FROM sessions WHERE month = '2026-10'"
+    data = {"savings_amount": "999,999,999", "next": "split", "withdraw_amount": "100",
+            "withdraw_bucket": "emergency", "withdraw_note": "car"}
+    page = client.post("/session/2026-10/plan", data=data).text
+    assert "more than usual" in page and "Did you mean" not in page  # ₪1,000,000 is unusual too
+    typo = client.post("/session/2026-10/plan", data={**data, "savings_amount": "10,000,000"}).text
+    assert "Did you mean \u2066₪10,000\u2069?" in typo
+    assert 'name="confirmed"' in page and 'name="withdraw_note" value="car"' in page
+    assert client.db.execute(saved).fetchone()[0] == 0  # nothing saved yet
+    client.post("/session/2026-10/plan", data={**data, "confirmed": "1"})
+    assert client.db.execute(saved).fetchone()[0] == 999_999_999_00
+    assert client.db.execute("SELECT note FROM withdrawals").fetchone()[0] == "car"
+    # The same amount again, and one within three times the average, go straight through.
+    for amount in ("999,999,999", "15,000"):
+        r = client.post("/session/2026-10/plan", data={"savings_amount": amount, "next": "split"})
+        assert "more than usual" not in r.text
+
+
+def test_more_than_the_total_savings_asks_to_confirm(client):
+    client.post("/accounts", data={"name": "Cash", "bucket": "emergency"})
+    client.post("/session/2026-10/balances", data={"acc_1": "1,000"})
+    r = client.post("/session/2026-10/plan", data={"savings_amount": "2,000", "next": "split"})
+    assert "more than usual" in r.text
+
+
+def test_a_zero_month_goes_straight_to_approval(client):
+    copy = "Nothing to invest this month. That&#39;s fine, we&#39;ll note it."
+    r = client.post("/session/2026-10/plan", data={"savings_amount": "0", "next": "split"})
+    assert str(r.url).endswith("step=approve") and copy in r.text
+    assert "Buy these this month" not in r.text
+    assert 'class="back sheet-cancel" href="/session/2026-10?step=amount"' in r.text
+    assert 'href="/session/2026-10?step=split"' not in r.text and 'href="/session/2026-10?step=buy"' not in r.text
+    for url in ("/session/2026-10", "/session/2026-10?step=split", "/session/2026-10?step=buy"):
+        assert copy in client.get(url).text
+    assert 'value="0"' in client.get("/session/2026-10?step=amount").text
+    client.approve("2026-10")
+    assert "This month is locked" in client.get("/session/2026-10").text
+
+
+def test_an_untouched_month_cannot_be_approved(client):
+    page = client.get("/session/2026-10?step=approve").text
+    assert 'action="/session/2026-10/approve"' not in page and "Nothing to invest" not in page
+    assert 'href="/session/2026-10?step=approve"' not in page
+    assert 'href="/session/2026-10?step=approve"' not in client.get("/session/2026-10?step=buy").text
+    assert "Save the plan before approving." not in page
+    assert "Save the plan before approving." in client.approve("2026-10").text
+    assert not client.db.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone()
+
+
+@pytest.mark.parametrize("change", [{"savings_amount": "9000"}, {"alloc_short_term": "100"},
+                                    {"withdraw_amount": "5", "withdraw_bucket": "emergency"}])
+def test_a_stale_approve_sheet_does_not_lock_the_new_plan(client, change):
+    plan = "/session/2026-10/plan"
+    client.post(plan, data={"savings_amount": "8000"})
+    sheet = client.get("/session/2026-10?step=approve").text
+    seen = re.search(r'name="plan" value="(\w+)"', sheet)[1]
+    client.post(plan, data={"savings_amount": "8000", **change})
+    r = client.post("/session/2026-10/approve", data={"plan": seen})
+    assert "The plan changed since you opened it. Check it and approve again." in r.text
+    assert 'role="dialog"' in r.text and "This month is locked" not in r.text
+    assert "This month is locked" in client.approve("2026-10").text
+
+
+def test_the_usual_amount_is_the_average_deposit_not_net_of_withdrawals(client):
+    for month, out in (("2026-08", 900_000), ("2026-09", 0)):
+        s = client.db.execute("INSERT INTO sessions (month, savings_amount, created_at) VALUES (?, 500000, 'x')",
+                              (month,)).lastrowid
+        client.db.execute("INSERT INTO allocations (session_id, bucket, amount) VALUES (?, 'long_term', 500000)", (s,))
+        if out:
+            client.db.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', ?, 'x')", (s, out))
+        client.db.execute("UPDATE sessions SET status = 'approved', approved_at = 'x' WHERE id = ?", (s,))
+    client.db.commit()
+    assert 'value="5000"' in client.get("/session/2026-10?step=amount").text
+
+
+def _liquidity_funds(client):
+    """One fund of each kind of liquidity; returns the year the young Hishtalmut unlocks."""
+    today = date.today()
+    young = date(today.year - 1, 1, 1).isoformat()
+    for name, bucket, portfolio, opened, balance in (
+            ("Cash", "emergency", "", None, 1_000), ("Stocks", "long_term", "", None, 2_000),
+            ("Own IRA", "long_term", "ira", None, 4_000), ("Young study fund", "hishtalmut", "", young, 8_000),
+            ("Old study fund", "hishtalmut", "", "2010-01-01", 16_000), ("Pension", "pension", "", None, 32_000),
+            ("Deposit", "short_term", "", None, 64_000)):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, portfolio, opened_on) VALUES (?, ?, ?, ?)",
+                                (name, bucket, portfolio, opened)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', 'x')",
+                          (acc, today.isoformat(), balance * 100))
+    client.db.commit()
+    return today.year + 5
+
+
+def test_overview_headline_is_ours_to_use(client):
+    _liquidity_funds(client)
+    hero = plain(client.get("/").text).split('class="hero"')[1].split("</section>")[0]
+    # Cash, stocks, the unlocked study fund and the deposit; not IRA, young study fund or pension.
+    assert "Ours to use" in hero and '<span class="cur">₪</span>83,000' in hero
+    assert "₪127,000" in plain(client.get("/networth").text)  # everything stays on Net worth
+
+
+def test_liquidity_bar_adds_up_to_net_worth(client):
+    from app import estimates, portfolio, projection
+    unlocks = _liquidity_funds(client)
+    totals = portfolio.liquidity(client.db, estimates.current_values(client.db))
+    assert (totals["available"], totals["invested"], totals["locked"]) == (65_000_00, 18_000_00, 44_000_00)
+    assert totals["available"] + totals["invested"] + totals["locked"] == projection.net_worth(client.db)["net"]
+    assert totals["unlocks"] == {unlocks: 8_000_00}
+    page = plain(client.get("/").text)
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
+                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
+        assert text in bar, text
+
+
+def test_rows_show_who_owns_the_fund(client):
+    for name, owner in (("Hers", "Dana Levi"), ("Ours", "joint")):
+        acc = client.db.execute("INSERT INTO accounts (name, bucket, owner, institution) VALUES (?, 'long_term', ?, 'Bank')",
+                                (name, owner)).lastrowid
+        client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    for path in ("/accounts", "/accounts/goal/long_term", "/accounts/broker/Bank", "/funds", "/networth"):
+        page = client.get(path).text
+        assert 'title="Dana Levi">DL</span>' in page and 'title="Joint">Joint</span>' in page, path
+
+
+def test_login_explains_passkeys_on_a_new_install(client):
+    page = client.get("/login").text
+    assert "A passkey signs you in" in page and "family-finance#run-it" in page
+    client.db.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (1, x'01', x'02', 'x')")
+    client.db.commit()
+    assert "A passkey signs you in" not in client.get("/login").text
+
+
+def test_overview_asks_for_a_missing_hishtalmut_date(client):
+    acc = client.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Undated fund', 'hishtalmut')").lastrowid
+    client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    page = client.get("/").text
+    assert 'aria-label="Ours to use"' in page
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    assert "Undated fund" in bar and f'href="/accounts/{acc}/edit">set the opening date</a>' in bar
+
+
+def test_overview_points_to_net_worth_for_assets_and_debts(client):
+    assert "Savings only." not in client.get("/").text
+    client.post("/networth", data={"name": "Mortgage", "kind": "liability", "value": "100"})
+    assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of

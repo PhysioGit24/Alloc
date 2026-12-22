@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import owner_badge with context %}
 {% block title %}{{ _('Accounts') }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -60,7 +61,7 @@
     <ul class="lines">
       {% for w in wallet_funds %}
       <li class="tap">
-        <div class="main"><strong><a class="plain" href="/accounts/{{ 'holdings/' if w.fund.kind != 'account' }}{{ w.fund.real_id }}/edit"><bdi>{{ w.fund.name }}</bdi></a></strong>
+        <div class="main"><strong><a class="plain" href="/accounts/{{ 'holdings/' if w.fund.kind != 'account' }}{{ w.fund.real_id }}/edit"><bdi>{{ w.fund.name }}</bdi></a>{{ owner_badge(w.fund.owner) }}</strong>
           <span>{% if w.fund.symbol %}<span class="fund-symbol"><bdi>{{ w.fund.symbol }}</bdi> · </span>{% endif %}{{ w.detail|tr }}</span>
           {% if w.gl %}<span><span class="{{ 'gain' if w.gl.gain >= 0 else 'loss' }}">{{ w.gl.gain|money(sign=True) }} ({{ w.gl.pct|pct }})</span> {{ _('since {date}', date=w.gl.since|date_label) if w.gl.since else _('on {amount} invested', amount=w.gl.basis|money) }}</span>{% endif %}</div>
         <div class="side-val">{{ w.fund.value|money }}

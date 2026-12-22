@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import owner_badge with context %}
 {% block title %}{{ label|tr }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -19,7 +20,7 @@
     <li class="card fund-row">
       <div class="fund-row-head">
         <div class="name">
-          {% if r.acc %}<a href="/accounts/{{ r.acc.id }}/edit"><bdi>{{ f.name }}</bdi></a>{% else %}<bdi>{{ f.name }}</bdi>{% endif %}
+          {% if r.acc %}<a href="/accounts/{{ r.acc.id }}/edit"><bdi>{{ f.name }}</bdi></a>{% else %}<bdi>{{ f.name }}</bdi>{% endif %}{{ owner_badge(f.owner) }}
           <span>{% if f.symbol %}<bdi>{{ f.symbol }}</bdi> · {% endif %}{{ _('{pct}% of the bucket now', pct='%.1f'|format(r.now_pct)) }}</span>
         </div>
         <div class="side-val">{{ f.value|money }}

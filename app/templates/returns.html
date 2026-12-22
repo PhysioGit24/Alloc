@@ -9,7 +9,7 @@
   <h2>{{ label|tr }}</h2>
   {% set r = investable[key] %}
   {% if not r.enough_history %}
-  <p class="muted">{{ _('Not enough history yet - needs at least one approved deposit and 3 months since it.') }}</p>
+  <p class="muted">{{ _("We'll show your real return 3 months after your first approved deposit.") }}</p>
   {% else %}
   {% if charts[key] %}{% with chart=charts[key], chart_class='compare', chart_title=_('{portfolio}, ours and the S&P 500', portfolio=label|tr) %}{% include "_line_chart.html" %}{% endwith %}{% endif %}
   <table>

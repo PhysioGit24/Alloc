@@ -276,9 +276,9 @@ def test_the_review_says_an_account_without_funds_is_not_saved():
 def approve_month(client, savings):
     month = logic.current_month()
     client.post(f"/session/{month}/plan", data={"savings_amount": savings})
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     client.switch("Partner")
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     return [tuple(r) for r in client.db.execute("SELECT description, amount, account_id FROM transfers")]
 
 
@@ -321,7 +321,7 @@ def test_the_what_if_starts_on_the_plan_itself(client):
     client.db.execute("UPDATE settings SET value = '15000000' WHERE key = 'pension_monthly_contribution'")
     client.db.commit()
     page = plain(client.get("/retirement").text)
-    assert '<span id="whatif-difference">+₪0</span>' in page and 'max="70"' in page and 'max="150000"' in page
+    assert '<span id="whatif-difference">₪0</span>' in page and 'max="70"' in page and 'max="150000"' in page
 
 
 def test_money_moved_to_units_keeps_the_digits_a_form_shows(conn):

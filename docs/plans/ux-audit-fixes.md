@@ -86,15 +86,15 @@ Files: `app/planner.py`, `app/main.py`, `app/templates/goals.html`,
 Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.py`,
 `tests/test_web.py`, `tests/test_logic.py`.
 
-- [ ] 13. Amount step: pre-fill with the recent average and show "Your goals need {x} ·
+- [x] 13. Amount step: pre-fill with the recent average and show "Your goals need {x} ·
   last month {y}" under the box. Test: the step renders both numbers and the pre-filled value.
-- [ ] 14. Server-side messages instead of a silent reload: a negative amount, text or an
+- [x] 14. Server-side messages instead of a silent reload: a negative amount, text or an
   empty box redirect with `_err` and a plain message ("Type an amount such as 3,000. To
   record money taken out, use the toggle below."). Test: posting "-3000" shows the message.
-- [ ] 15. Sanity check: an amount more than 3x the recent average (or above the total
+- [x] 15. Sanity check: an amount more than 3x the recent average (or above the total
   savings) asks "That's more than usual. Did you mean {amount/1000}? · Yes, it's right".
   Test: posting 999,999,999 asks to confirm.
-- [ ] 16. ₪0: skip the split and buy steps and go to approval with "Nothing to invest this
+- [x] 16. ₪0: skip the split and buy steps and go to approval with "Nothing to invest this
   month. That's fine, we'll note it." Test: a ₪0 plan lands on approve with that copy.
 - [ ] 17. Withdrawals: "We took money out this month" toggle on the amount step, with an
   amount and a bucket. Stored as a negative allocation row on the session (additive, no
@@ -102,6 +102,8 @@ Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.
   counted in `recent_monthly` and the returns cash flows. **Needs your OK on the approach
   before building** (see open questions). Test: an approved withdrawal month shows in the
   log, and `returns.xirr` treats it as a cash flow out.
+- [x] 24. One approval locks the month (Eshed dropped the both-partners rule). Test: an open
+  month with one approval locks when either partner approves.
 
 ## Phase 5: Household clarity
 
@@ -109,25 +111,26 @@ Files: `app/templates/overview.html`, `app/portfolio.py`, `app/templates/account
 `app/templates/funds.html`, `app/templates/networth.html`, `app/static/style.css`,
 `tests/test_web.py`.
 
-- [ ] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
+- [x] 18. Overview headline: "Ours to use" (emergency + short-term + long-term + IRA where
   unlocked) as the one big number. After-tax and with-pension move to Net worth.
-- [ ] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
+- [x] 19. Liquidity bar on Overview: "Available now" (emergency, short-term), "Invested,
   can sell" (long-term), "Locked" (Hishtalmut until its unlock date via
   `projection.hishtalmut_liquidity`, IRA, pension), with the unlock year where known.
   Server-rendered SVG via `charts.py`. Test: the three totals add up to net worth.
-- [ ] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
+- [x] 20. Owner badge (initials, or "Joint") on rows in Accounts, Funds and Net worth, from the
   existing `owner` column. No new totals, and no amounts next to names in push or audit
   (privacy promise). Test: an account with an owner shows the badge.
-- [ ] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
+- [x] 21. Mobile: a fade on the bucket tabs on Accounts so they read as scrollable, and fix the
   treemap label cut-off on Funds. Check at 390px.
+  (The tab fade was already in `style.css` from ui-audit item 5. 390px visual check still open.)
 
 ## Phase 6: Copy and empty states
 
 Files: templates, Hebrew translations, `tests/test_web.py` where copy is asserted.
 
-- [ ] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
+- [x] 22. Apply the copy table from the critique (labels, empty states, the "Real annual
   return" and calculator titles), in English and Hebrew.
-- [ ] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
+- [x] 23. Login page for a brand-new install: one line explaining passkeys, and a link to
   the README's first-time steps.
 
 ## Each phase

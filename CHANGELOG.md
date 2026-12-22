@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Monthly session
+
+- One approval now locks a month; it no longer takes both of you
+
 ### Tax estimate fixes
 
 - A fund's tax index (CPI or a currency) is set on its screen; suggested for TASE 1159250 and 1183441. A dollar-linked fund quoted in shekels now gets its currency adjustment
@@ -44,7 +48,6 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Funds and today's map show each fund's name; its TASE number or ticker is the grey line under it. Long names wrap to two lines
 - The daily job fills in the real name of a fund that was saved under its number or ticker ("1183441", "TASE 1183441", "IVOV") because the lookup failed when it was added. A name someone typed is never changed
 - A fifth tab, More, with icons on all five tabs; the More page no longer repeats the tabs
-- Saving the same split again keeps the approvals; only a real change asks both of you to approve again. Once one of you has approved, the month opens on the approve step for the other
 - Funds table columns are Share and Target (were Port and Goal)
 - No text smaller than 12px (13px for the tabs and the line under each fund), and labels, buttons and tabs are in sentence case instead of spaced-out capitals
 

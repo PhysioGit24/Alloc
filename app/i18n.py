@@ -14,6 +14,14 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
     # Money taken out
+    "Type an amount such as 3,000. To record money taken out, use the toggle below.": "הקלידו סכום כמו 3,000. כדי לרשום כסף שהוצא, השתמשו במתג שלמטה.",
+    "That's more than usual. Did you mean {amount}?": "זה יותר מהרגיל. התכוונתם ל־{amount}?",
+    "That's more than usual.": "זה יותר מהרגיל.",
+    "Save the plan before approving.": "צריך לשמור את התוכנית לפני האישור.",
+    "The plan changed since you opened it. Check it and approve again.": "התוכנית השתנתה מאז שפתחתם אותה. בדקו אותה ואשרו שוב.",
+    "Use {amount}": "להשתמש ב־{amount}", "Yes, it's right": "כן, זה נכון",
+    "Nothing to invest this month. That's fine, we'll note it.": "אין מה להשקיע החודש. זה בסדר, נרשום את זה.",
+    "Your goals need {amount}": "היעדים שלכם דורשים {amount}", "last month {amount}": "בחודש שעבר {amount}",
     "We took money out this month": "הוצאנו כסף החודש", "Amount taken out": "הסכום שהוצא", "Taken from": "מאיפה", "Taken out: {amount}": "הוצאו: {amount}",
     "What was it for? (optional)": "בשביל מה? (לא חובה)", "Took out {amount} from {bucket}": "הוצאו {amount} מ{bucket}",
     # Menus
@@ -46,7 +54,10 @@ HE = {
     "See {year}": "לסיכום {year}",
     "At retirement, expected": "בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
-    "What if?": "מה אם?", "Savings, without pension": "חיסכון, בלי פנסיה",
+    "What if?": "מה אם?", "Ours to use": "זמין לנו", "When you can use it": "מתי אפשר להשתמש",
+    "Available now": "זמין עכשיו", "Invested, can sell": "מושקע, אפשר למכור", "Locked": "נעול",
+    "Savings only. Other assets and debts are on {page}.": "חסכונות בלבד. נכסים וחובות אחרים נמצאים ב{page}.",
+    "{amount} unlocks in {year}": "{amount} ישתחררו ב־{year}",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
     "With pension": "כולל פנסיה", "After tax, without pension (estimate)": "אחרי מס, בלי פנסיה (הערכה)",
     "Savings over time": "החיסכון לאורך זמן",
@@ -83,7 +94,7 @@ HE = {
     "These funds have no units to price them, so their balance only changes when you type it. Leave one empty to keep it as it is.":
         "לקרנות האלה אין יחידות לתמחור, אז היתרה משתנה רק כשמקלידים אותה. שדה ריק משאיר את היתרה כמו שהיא.",
     "{amount} on {date}": "{amount} ב־{date}", "no balance yet": "אין עדיין יתרה", "Save and continue": "שמירה והמשך",
-    "Skip": "דילוג", "How much is left to invest this month?": "כמה נשאר להשקיע החודש?", "Back": "חזרה",
+    "Skip": "דילוג", "How much can you put aside this month?": "כמה תוכלו לשים בצד החודש?", "Back": "חזרה",
     "Continue": "המשך", "Where should {amount} go?": "לאן ילכו {amount}?",
     "Suggested by your priority rules": "הצעה לפי כללי העדיפות שלכם", "Use this split": "לבחור בחלוקה הזו",
     "All to long-term savings": "הכול לחיסכון לטווח ארוך", "Default": "ברירת מחדל", "default": "ברירת מחדל",
@@ -93,12 +104,8 @@ HE = {
         "ההשתלמות והפנסיה מופקדות אוטומטית. טווח ארוך שנשאר ריק מקבל את כל מה שלא חולק למקום אחר.",
     "Notes for the decision log": "הערות ליומן ההחלטות", "Save this split": "שמירת החלוקה", "Right now:": "כרגע:",
     "Buy these this month": "מה לקנות החודש",
-    "Targets are set on each bucket's Edit funds page. Once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
-        "את היעדים קובעים בעמוד עריכת הקרנות של כל ייעוד. אחרי ששניכם מאשרים, זו הופכת לרשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
-    "Approve {month} together": "אישור משותף של {month}",
-    "Approved so far by {names}. Waiting for the other partner.": "אישורים עד עכשיו: {names}. מחכים לאישור השני.",
-    "Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.":
-        "האישור נעשה מכל מכשיר בנפרד. החודש ננעל אחרי ששניכם אישרתם, וכל שינוי אחר כך מאפס את האישורים.",
+    "Approve {month}": "אישור {month}",
+    "Either of you can approve. The month locks right away.": "מספיק אישור של אחד מכם. החודש ננעל מיד.",
     "Approve as {name}": "אישור בתור {name}",
     # A calculator plan
     "no tax event": "בלי אירוע מס", "Fund": "קרן", "Share now → after": "חלק עכשיו ← אחרי", "Sell": "מכירה",
@@ -130,7 +137,7 @@ HE = {
     "Updated daily. Latest prices: {date}": "מתעדכן כל יום. המחירים האחרונים: {date}", "No daily price:": "אין מחיר יומי:",
     "No funds here yet. {add}.": "עדיין אין כאן קרנות. {add}.", "Add one": "להוספת קרן",
     "against what you put in": "ביחס למה שהופקד", "since you bought or entered each fund": "מאז שכל קרן נקנתה או נוספה",
-    "Buy only, so selling never triggers tax.": "קנייה בלבד, כך שאין מכירה שמחייבת במס.",
+    "We only ever suggest buying here, so you won't owe tax from this plan.": "כאן אנחנו מציעים רק לקנות, כך שהתוכנית הזו לא תחייב אתכם במס.",
     "Not taxed; rebalancing by selling is allowed.": "פטור ממס, ומותר לאזן גם במכירה.",
     "Set your monthly living costs in Settings to see how many months this covers.":
         "הגדירו את הוצאות המחיה החודשיות בהגדרות כדי לראות לכמה חודשים זה מספיק.",
@@ -258,7 +265,7 @@ HE = {
     "Type the monthly income in shekels, like 15,000.": "הקלידו את ההכנסה החודשית בשקלים, למשל 15,000.",
     "Target: type an amount such as 80,000.": "יעד: הקלידו סכום כמו 80,000.",
     # Logs
-    "No approved months yet.": "עדיין אין חודשים מאושרים.",
+    "Your first approved month will show up here, with who approved it and where the money went.": "החודש המאושר הראשון שלכם יופיע כאן, עם מי שאישר ולאן הלך הכסף.",
     "Saved {amount} · approved by {names} on {date}": "נחסכו {amount} · אישרו {names} ב־{date}",
     "Upcoming:": "צפוי:", "Expenses:": "הוצאות:", "Goals:": "יעדים:", "Notes:": "הערות:",
     "{done} of {total} transfers done": "בוצעו {done} מתוך {total} העברות",
@@ -267,8 +274,7 @@ HE = {
     # Returns
     "Our actual money-weighted annual return per portfolio, compared with the S&P 500 as if the same deposits had bought it instead. An estimate from the deposits and balances on file.":
         "התשואה השנתית בפועל של כל תיק, משוקללת לפי ההפקדות, לעומת S&P 500 כאילו אותן הפקדות היו קונות אותו. הערכה לפי ההפקדות והיתרות שנרשמו.",
-    "Not enough history yet - needs at least one approved deposit and 3 months since it.":
-        "עדיין אין מספיק היסטוריה: צריך לפחות הפקדה מאושרת אחת ו־3 חודשים מאז.",
+    "We'll show your real return 3 months after your first approved deposit.": "נציג את התשואה האמיתית שלכם 3 חודשים אחרי ההפקדה המאושרת הראשונה.",
     "{portfolio}, ours and the S&P 500": "{portfolio}, שלנו ו־S&P 500", "Period": "תקופה", "Us": "אנחנו", "Difference": "הפרש",
     "Since start": "מההתחלה", "Last 12 months": "12 החודשים האחרונים", "Pension & Keren Hishtalmut": "פנסיה וקרן השתלמות",
     "Deposits are payroll-automatic with no logged amounts, so this is each fund's own published return, not a money-weighted figure of ours.":
@@ -299,7 +305,7 @@ HE = {
     "For example the apartment's value, a car, or the mortgage balance. Old values are kept as history.":
         "למשל שווי הדירה, רכב או יתרת המשכנתא. ערכים קודמים נשמרים בהיסטוריה.",
     "Apartment": "דירה", "Type": "סוג", "Asset": "נכס", "Debt (mortgage, loan)": "חוב (משכנתא, הלוואה)", "Add": "הוספה",
-    "Cost unknown - set the day you bought this fund to include it in the tax total.": "העלות לא ידועה: הגדירו את יום הקנייה של הקרן כדי לכלול אותה בסך המס.",
+    "Add the purchase date to include this in the tax estimate.": "הוסיפו את תאריך הקנייה כדי לכלול את הקרן בהערכת המס.",
     "CPI unavailable - showing the nominal gain, not inflation-adjusted.": "אין נתוני מדד: מוצג הרווח הנומינלי, בלי התאמה לאינפלציה.",
     "Tax index": "בסיס ההצמדה", "Tax annex": "נספח המס", "CPI": "מדד", "USD": "דולר", "EUR": "אירו", "GBP": "ליש״ט",
     "The fund's tax annex says: {index} (checked {date}).": "לפי נספח המס של הקרן: {index} (נבדק ב־{date}).",
@@ -313,7 +319,7 @@ HE = {
     "Every account side by side. A Hishtalmut S&P 500 track and an S&P 500 ETF can differ in fees, currency hedging, cash held and tax, so each uses its own published returns.":
         "כל החשבונות זה לצד זה. מסלול S&P 500 בהשתלמות וקרן סל על S&P 500 יכולים להיות שונים בדמי ניהול, בגידור מטבע, במזומן ובמס, אז לכל אחד התשואות שהוא מפרסם.",
     "Account": "חשבון", "Share": "חלק", "Last month": "החודש שעבר", "12 months": "12 חודשים", "Data sources": "מקורות מידע",
-    "The daily job has not run yet.": "העדכון היומי עוד לא רץ.", "failing": "נכשל", "OK": "תקין",
+    "Prices update every morning. The first update hasn't happened yet.": "המחירים מתעדכנים בכל בוקר. העדכון הראשון עוד לא קרה.", "failing": "נכשל", "OK": "תקין",
     "last success {when}": "הצלחה אחרונה: {when}", "never": "אף פעם",
     # Exposure
     "What your money is invested in, not who manages it: an S&P 500 fund from an Israeli company counts as US. Pick one or more ways to split it.":
@@ -376,13 +382,13 @@ HE = {
     "Try different assumptions - this never changes your saved Settings. Pension and Hishtalmut balance {pension}, long-term + IRA savings {savings}, today.":
         "נסו הנחות אחרות; זה לא משנה את ההגדרות השמורות. יתרת הפנסיה וההשתלמות {pension}, חיסכון לטווח ארוך ו־IRA {savings}, נכון להיום.",
     "Years to retirement:": "שנים עד הפרישה:", "Try saving {amount} a month (long-term + IRA)": "נסו לחסוך {amount} בחודש (לטווח ארוך ו־IRA)",
-    "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Real annual return:": "תשואה שנתית ריאלית:",
-    "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "Projected total at retirement:": "הסכום הצפוי בפרישה:",
+    "Monthly pension + Hishtalmut deposits:": "הפקדות חודשיות לפנסיה והשתלמות:", "Growth after inflation:": "צמיחה מעל האינפלציה:",
+    "Recalculate": "חישוב מחדש", "Reset to our plan": "חזרה לתוכנית שלנו", "What you'd have at retirement (in today's shekels):": "כמה יהיה לכם בפרישה (בשקלים של היום):",
     "About {total} a month in retirement (today's shekels, before tax)": "בערך {total} בחודש בפרישה (בשקלים של היום, לפני מס)",
     "{pension} from pension and Hishtalmut · {savings} from savings": "{pension} מפנסיה והשתלמות · {savings} מהחסכונות",
     "(pension and Hishtalmut ÷ {factor}, plus {rate}% a year of savings)": "(פנסיה והשתלמות ÷ {factor}, ועוד {rate}% בשנה מהחסכונות)",
     "{rate}% a year after inflation · today's shekels · before tax": "{rate}% בשנה אחרי אינפלציה · בשקלים של היום · לפני מס",
-    "vs. your current plan ({amount}).": "לעומת התוכנית הנוכחית ({amount}).",
+    "less than your current plan ({amount}).": "פחות מהתוכנית הנוכחית ({amount}).", "a year": "בשנה", "A passkey signs you in with your face, fingerprint or device PIN instead of a password.": "מפתח גישה מכניס אתכם עם זיהוי פנים, טביעת אצבע או קוד המכשיר, במקום סיסמה.", "New here? See the first-time steps.": "פעם ראשונה כאן? ראו את צעדי ההתחלה.", "more than your current plan ({amount}).": "יותר מהתוכנית הנוכחית ({amount}).",
     # Year-end
     "{year} year-end": "סיכום {year}", "{year} year-end summary": "סיכום שנת {year}", "← {year}": "→ {year}", "{year} →": "{year} ←",
     "No activity recorded for {year} - nothing to summarize yet.": "לא נרשמה פעילות ב־{year}, אז עדיין אין מה לסכם.",
@@ -492,7 +498,7 @@ HE = {
     "Hishtalmut / IRA": "השתלמות / IRA", "1W": "שבוע", "1M": "חודש", "1Y": "שנה",
     "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
     "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
-    "Today's map": "המפה של היום", "Size = share · color = today": "גודל = חלק · צבע = היום",
+    "Today's map": "המפה של היום", "Bigger = more of your money · red/green = today's move": "גדול יותר = חלק גדול יותר מהכסף · אדום/ירוק = התנועה היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}",
     "Save anyway": "לשמור בכל זאת",
     "Date passed": "התאריך עבר", "Not reachable": "לא בר השגה", 
@@ -520,13 +526,13 @@ HE = {
     "Green rings are your purchases.": "העיגולים הירוקים הם הקניות שלכם.", "History": "היסטוריה",
     "Gain": "רווח", "Gain %": "רווח %", "Tax estimate": "הערכת מס",
     "Draft · saved": "טיוטה · נשמרה", "Locked {date}": "ננעל ב־{date}",
-    "The app doesn't place orders. Place these at your broker; once you both approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
-        "האפליקציה לא שולחת פקודות. מבצעים אותן אצל הברוקר; אחרי ששניכם מאשרים, זו רשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
+    "The app doesn't place orders. Place these at your broker; once you approve, this becomes your checklist, and ticking a purchase adds it to the fund.":
+        "האפליקציה לא שולחת פקודות. מבצעים אותן אצל הברוקר; אחרי האישור, זו רשימת המשימות, וסימון קנייה מוסיף אותה לקרן.",
     "Targets are set on each bucket's Edit funds page.": "היעדים נקבעים בעמוד עריכת הקרנות של כל ייעוד.",
     "Copy for broker": "העתקה לברוקר", "Copied": "הועתק", "Copy failed: select the orders by hand": "ההעתקה לא הצליחה: סמנו את הפקודות ידנית",
     "Approve {n} orders?": "לאשר {n} פקודות?", "Approve {n} orders · {amount}": "אישור {n} פקודות · {amount}",
-    "This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.":
-        "הפקודות נשמרות ביומן ההחלטות, ואחרי ששניכם מאשרים, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
+    "This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.":
+        "הפקודות נשמרות ביומן ההחלטות, ואחרי האישור, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
     # Importing a broker file
     "Import from broker file": "ייבוא מקובץ של הברוקר",
     "Download your transactions (תנועות היסטוריות) from your broker's site, and if you can, your holdings (יתרות מקוונות) too. You see everything before anything is saved. The files are read and thrown away, and your account number and name are never read.":

@@ -57,5 +57,11 @@ def client(tmp_path, monkeypatch):
     tc = TestClient(app, headers={"Origin": "http://testserver"})
     tc.switch = lambda name: state.update(user=users[name])
     tc.users = users
+
+    def approve(month):  # what the Approve button on an up-to-date sheet sends
+        from app import logic
+        return tc.post(f"/session/{month}/approve",
+                       data={"plan": logic.plan_fingerprint(c, logic.get_session(c, month))})
+    tc.approve = approve
     tc.db = c
     return tc

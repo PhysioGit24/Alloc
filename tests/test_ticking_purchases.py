@@ -30,9 +30,9 @@ def _load(db):
 
 def _approve(client, month):
     client.post(f"/session/{month}/plan", data={"savings_amount": "5000", "alloc_long_term": "5000"})
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     client.switch("Partner")
-    client.post(f"/session/{month}/approve")
+    client.approve(month)
     client.switch("Alex")
 
 

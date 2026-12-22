@@ -37,7 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const total = pensionTotal + savingsTotal;
     document.getElementById('whatif-total').textContent = fmtMoney(total);
     const difference = total - planTotal;
-    document.getElementById('whatif-difference').textContent = '\u2066' + (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference)) + '\u2069';
+    document.getElementById('whatif-difference').textContent = fmtMoney(Math.abs(difference));
+    document.getElementById('whatif-more').hidden = difference < 0;
+    document.getElementById('whatif-less').hidden = difference >= 0;
     const pensionIncome = Math.round(pensionTotal / factor / 100) * 100;  // whole shekels, like the server
     const savingsIncome = Math.round(savingsTotal * withdrawalRate / 12 / 100) * 100;
     document.getElementById('whatif-income').textContent = fmtMoney(pensionIncome + savingsIncome);
