@@ -58,8 +58,6 @@
   {% else %}
   <p class="muted">{{ _('Your pension fund has no price history yet, so these are assumed rates, not based on its own track record.') }}</p>
   {% endif %}
-  {% with chart=chart, chart_class='trend', chart_title=_('Retirement projection') %}{% include "_line_chart.html" %}{% endwith %}
-  {% if not chart %}<p class="muted">{{ _('The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.') }}</p>{% endif %}
   <table>
     <thead><tr><th>{{ _('Scenario') }}</th><th class="num">{{ _('Real return') }}</th><th class="num">{{ _('Balance at retirement') }}</th><th class="num">{{ _('A month in retirement') }}</th></tr></thead>
     <tbody>{% for r in proj.scenarios %}<tr><td>{{ r.name|tr }}</td><td class="num">{{ (r.rate * 100)|round(1) }}%</td><td class="num">{{ r.balance|money }}</td><td class="num"><strong>{{ r.total|money }}</strong><div class="row-note">{{ _('{pension} from pension and Hishtalmut · {savings} from savings', pension=r.pension_income|money, savings=r.savings_income|money) }}</div></td></tr>{% endfor %}</tbody>
@@ -101,6 +99,10 @@
     <button class="primary whatif-submit">{{ _('Recalculate') }}</button>
     <a href="/retirement">{{ _('Reset to our plan') }}</a>
   </form>
+  <div id="whatif-chart">
+  {% with chart=chart, chart_class='trend', chart_title=_('Retirement projection') %}{% include "_line_chart.html" %}{% endwith %}
+  {% if not chart %}<p class="muted">{{ _('The chart appears once you have a pension balance or monthly deposits, and the years to retirement are set.') }}</p>{% endif %}
+  </div>
   {% set chip_rate %}<span id="whatif-chip-rate">{{ '%g'|format((whatif.rate * 100)|round(1)) }}</span>{% endset %}{{ assumptions(chip_rate) }}
   <p>{{ _("What you'd have at retirement (in today's shekels):") }} <strong id="whatif-total">{{ whatif.total|money }}</strong></p>
   <p>{{ _('A month in retirement') }}: <strong id="whatif-income">{{ whatif.income.total|money }}</strong></p>

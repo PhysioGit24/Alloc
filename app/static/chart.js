@@ -1,6 +1,6 @@
 // Reads a value off a line chart: hover, tap or drag shows the nearest day's amounts
 // under the chart. The chart itself is complete without this file.
-for (const box of document.querySelectorAll(".chart-box")) {
+function readChart(box) {
   const points = JSON.parse(box.dataset.points);
   const svg = box.querySelector("svg");
   const cursor = svg.querySelector(".cursor");
@@ -42,3 +42,4 @@ for (const box of document.querySelectorAll(".chart-box")) {
   });
   if (hero) svg.addEventListener("pointerup", (event) => { if (event.pointerType !== "mouse") rest(); });
 }
+document.querySelectorAll(".chart-box").forEach(readChart);

@@ -578,3 +578,19 @@ def test_hebrew_fund_in_a_transfer_is_isolated():
     from app import logic
     assert logic.isolate_transfer("Buy 5 units of קרן 1") == "Buy 5 units of \u2068קרן 1\u2069"
     assert logic.isolate_transfer("Invest in Long-term savings") == "Invest in Long-term savings"
+
+
+def test_retirement_chart_follows_the_what_if_numbers(client):
+    client.db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('years_to_retirement', '20')")
+    client.db.commit()
+    chart = lambda q: client.get("/retirement" + q).text.split('id="whatif-chart"')[1].split("</figure>")[0]
+    assert chart("?pension_monthly=1000") != chart("?pension_monthly=9000")
+
+
+def test_activity_log_shows_the_last_fifty_and_the_week_range_is_gone(client):
+    for n in range(60):
+        client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('2026-01-01T00:00:00', 'Alex', ?)", (f"act{n:02}",))
+    client.db.commit()
+    log = client.get("/audit").text
+    assert "act59" in log and "act09" not in log
+    assert "range=1w" not in client.get("/").text
