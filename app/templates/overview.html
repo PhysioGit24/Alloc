@@ -57,6 +57,7 @@
   <ul class="plain">
     {% for part, seg in liquidity %}<li class="row-head"><span><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ _(part[0]) }}</span><span class="value">{{ part[1]|money }}</span></li>{% endfor %}
   </ul>
+  <p class="cap">{% set nw_link %}<a href="/networth">{{ _('Net worth') }}</a>{% endset %}{{ _('Savings only. Other assets and debts are on {page}.', page=nw_link) }}</p>
   {% for year, amount in unlocks.items() %}<p class="row-note">{{ _('{amount} unlocks in {year}', amount=amount|money, year=year) }}</p>{% endfor %}
 </section>
 {% endif %}

@@ -56,6 +56,7 @@ HE = {
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
     "What if?": "מה אם?", "Ours to use": "זמין לנו", "When you can use it": "מתי אפשר להשתמש",
     "Available now": "זמין עכשיו", "Invested, can sell": "מושקע, אפשר למכור", "Locked": "נעול",
+    "Savings only. Other assets and debts are on {page}.": "חסכונות בלבד. נכסים וחובות אחרים נמצאים ב{page}.",
     "{amount} unlocks in {year}": "{amount} ישתחררו ב־{year}",
     "today": "היום", "this month": "החודש", "since {date}": "מאז {date}", "estimate": "הערכה",
     "With pension": "כולל פנסיה", "After tax, without pension (estimate)": "אחרי מס, בלי פנסיה (הערכה)",

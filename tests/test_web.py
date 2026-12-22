@@ -417,7 +417,7 @@ def test_liquidity_bar_adds_up_to_net_worth(client):
     page = plain(client.get("/").text)
     bar = page.split('id="liquidity"')[1].split("</section>")[0]
     for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
-                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
+                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"', "Savings only."):
         assert text in bar, text
 
 
