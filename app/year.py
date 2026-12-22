@@ -131,7 +131,7 @@ def summary(conn, year: int, today: date | None = None) -> dict:
 
     return {
         "year": year, "has_data": True, "alloc": alloc, "nw_start": nw_start, "nw_end": nw_end,
-        "nw_change": nw_end["net"] - nw_start["net"], "income": income_val, "savings_rate": savings_rate,
+        "surtax_unknown": today_tax["surtax"] is None, "nw_change": nw_end["net"] - nw_start["net"], "income": income_val, "savings_rate": savings_rate,
         "portfolio_returns": portfolio_returns,
         "goals": planner.goal_plans(conn),  # today's state - no historical goal-progress log exists to look back at
         "decisions": [d for d in logic.decision_log(conn) if d["session"]["month"].startswith(f"{year}-")],

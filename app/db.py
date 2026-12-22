@@ -292,7 +292,7 @@ DEFAULT_SETTINGS = {
     "assumed_inflation_pct": "2.5",  # long-run developed-market assumption; used to turn a
                                       # fund's raw historical yield into a "real returns" rate
     "capital_gains_rate": "25",      # % tax on real capital gains (Israeli individuals)
-    "include_surtax": "0",           # מס יסף: extra 5% on gains above the threshold, per person
+    "include_surtax": "0",           # מס יסף (3% + 2% above the threshold), per person
     "surtax_threshold": "72156000",  # agorot (₪721,560/year); frozen 2025-2027, update when it changes
     "exposure_max_pct": "70",        # alert when one market is above this % of all the money
 }
@@ -312,6 +312,7 @@ MIGRATIONS = [
     ("accounts", "invested", "INTEGER"),                       # agorot, cost basis typed in; for gain/loss vs current value
     ("accounts", "tax_method", "TEXT NOT NULL DEFAULT ''"),    # '' | ils_cpi | foreign_fx - see app/tax.py
     ("accounts", "invested_date", "TEXT"),                     # purchase date (or weighted average); for CPI/FX lookup
+    ("accounts", "tax_currency", "TEXT NOT NULL DEFAULT ''"),  # foreign_fx: the currency the fund's tax is linked to
     ("accounts", "invested_fx", "INTEGER"),                    # cost basis in the fund's own currency (foreign_fx method)
     ("accounts", "exposure_market", "TEXT NOT NULL DEFAULT ''"),    # us_large|us_tech|global|israel|emerging|gold|crypto|bonds|cash|other
     ("accounts", "exposure_currency", "TEXT NOT NULL DEFAULT ''"),  # USD|ILS|EUR|other

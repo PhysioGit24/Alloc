@@ -213,7 +213,11 @@ HE = {
     "Emergency fund, maximum months": "קרן חירום, מקסימום חודשים", "Keren Hishtalmut deposit": "הפקדה לקרן השתלמות",
     "Monthly pension deposits": "הפקדות חודשיות לפנסיה", "Conversion factor": "מקדם המרה", "Assumed inflation": "אינפלציה משוערת",
     "Alert when an estimate moves": "התראה על שינוי בהערכה", "Capital gains tax rate": "שיעור מס רווחי הון",
-    "Surtax threshold": "סף מס יסף", "Alert when one market is above": "התראה על שוק אחד",
+    "Surtax threshold": "סף מס יסף", "Other taxable income": "הכנסה חייבת אחרת",
+    "Other taxable income of {name} in {year} (₪, for the surtax)": "הכנסה חייבת אחרת של {name} בשנת {year} (₪, לחישוב מס יסף)",
+    "Can't estimate surtax: add other taxable income in Settings": "אי אפשר להעריך את מס יסף: הוסיפו הכנסה חייבת אחרת בהגדרות",
+    "Tax rules last checked for {year}; they may have changed.": "כללי המס נבדקו לאחרונה עבור {year}, וייתכן שהשתנו.",
+    "Alert when one market is above": "התראה על שוק אחד",
     "Nothing was saved.": "שום דבר לא נשמר.",
     "Emergency fund: the minimum months can't be above the maximum.": "קרן חירום: המינימום לא יכול להיות גבוה מהמקסימום.",
     # Calculator
@@ -288,17 +292,23 @@ HE = {
     "Tax at {rate}%: {amount}": "מס של {rate}%: {amount}", "+ {amount} מס יסף surtax": "+ {amount} מס יסף", "= {amount} total.": "= {amount} בסך הכול.",
     "Your gain for the year is above the מס יסף threshold - selling over more than one year would avoid some of the surtax.":
         "הרווח השנתי שלכם מעל סף מס יסף: מכירה על פני יותר משנה אחת תחסוך חלק ממנו.",
-    "Cost unknown for: {names} - not counted in the tax total above. Set the day you bought each one: tap it on {accounts}.":
-        "העלות לא ידועה עבור: {names}, ולכן הן לא נכללות בסך המס למעלה. אפשר להגדיר את יום הקנייה של כל אחת בעמוד {accounts}.",
+    "Not counted in the tax total above: {names}. Each one's row says why; you can change a fund on {accounts}.":
+        "לא נכללות בסך המס למעלה: {names}. בשורה של כל אחת כתוב למה, ואפשר לשנות קרן בעמוד {accounts}.",
+    "Suggested from the fund's tax annex: {index}": "הצעה לפי נספח המס של הקרן: {index}",
+    "Surtax isn't estimated for {names}.": "מס יסף לא מוערך עבור {names}.",
     "How this is calculated": "איך זה מחושב",
-    "This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 5% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.":
-        "זו הערכה לתכנון, לא ייעוץ מס. קרנות שקליות (קרנות נאמנות, קרנות כספיות, קרנות סל ישראליות) מחושבות בשיטת ההצמדה למדד: הרווח החייב הוא הרווח הנומינלי פחות החלק האינפלציוני של העלות, כך שאינפלציה לא ממוסה כאילו הייתה רווח אמיתי, והיא גם לא מקטינה הפסד ולא הופכת רווח להפסד. בניירות ערך במטבע חוץ (מניות וקרנות סל בבורסה בחו״ל) הרווח נמדד בשתי דרכים, במטבע עצמו ובתוצאה בשקלים, ותמיד לוקחים את הקטן מביניהם, כך ששינוי בשער לבדו לא ממוסה כרווח. מס רווחי הון הוא {rate}% (בהגדרות), ומשולם רק במכירה; העמוד הזה מראה כמה תשלמו אם כל מה שחייב במס יימכר היום. מס יסף (5% נוספים על רווחים גדולים) הוא אופציונלי וכבוי כברירת מחדל; כשהוא פעיל, הסף הוא לאדם לשנה, ורווח בקרן משותפת מתחלק לשניים.",
+    "This is an estimate for planning, not tax advice. Shekel-denominated funds (Israeli mutual funds, keren kaspit, Israeli ETFs) use the CPI-linked method: the taxable gain is the nominal gain minus the inflationary part of the cost (so inflation never gets taxed as if it were real profit) - and inflation never turns a loss into something smaller, or a gain into a loss. Foreign-currency securities (US stocks and ETFs on a foreign exchange) measure the gain two ways - as if held in that currency, and as the actual shekel result - and always use whichever is smaller, so a currency move alone is never taxed as if it were a profit. Capital gains tax is {rate}% (Settings), due only if sold; this page shows what you'd owe if everything taxable were sold today. מס יסף (an extra 3% on income above the threshold, plus 2% on large gains) is optional and off by default; when on, the threshold is per person per year, and a joint fund's gain is split in half.":
+        "זו הערכה לתכנון, לא ייעוץ מס. קרנות שקליות (קרנות נאמנות, קרנות כספיות, קרנות סל ישראליות) מחושבות בשיטת ההצמדה למדד: הרווח החייב הוא הרווח הנומינלי פחות החלק האינפלציוני של העלות, כך שאינפלציה לא ממוסה כאילו הייתה רווח אמיתי, והיא גם לא מקטינה הפסד ולא הופכת רווח להפסד. בניירות ערך במטבע חוץ (מניות וקרנות סל בבורסה בחו״ל) הרווח נמדד בשתי דרכים, במטבע עצמו ובתוצאה בשקלים, ותמיד לוקחים את הקטן מביניהם, כך ששינוי בשער לבדו לא ממוסה כרווח. מס רווחי הון הוא {rate}% (בהגדרות), ומשולם רק במכירה; העמוד הזה מראה כמה תשלמו אם כל מה שחייב במס יימכר היום. מס יסף (3% נוספים על הכנסה מעל הסף, ועוד 2% על רווחים גדולים) הוא אופציונלי וכבוי כברירת מחדל; כשהוא פעיל, הסף הוא לאדם לשנה, ורווח בקרן משותפת מתחלק לשניים.",
     "Update {name}": "עדכון {name}", "Value today (₪)": "השווי היום (₪)", "Add an asset or debt": "הוספת נכס או חוב",
     "For example the apartment's value, a car, or the mortgage balance. Old values are kept as history.":
         "למשל שווי הדירה, רכב או יתרת המשכנתא. ערכים קודמים נשמרים בהיסטוריה.",
     "Apartment": "דירה", "Type": "סוג", "Asset": "נכס", "Debt (mortgage, loan)": "חוב (משכנתא, הלוואה)", "Add": "הוספה",
     "Cost unknown - set the day you bought this fund to include it in the tax total.": "העלות לא ידועה: הגדירו את יום הקנייה של הקרן כדי לכלול אותה בסך המס.",
     "CPI unavailable - showing the nominal gain, not inflation-adjusted.": "אין נתוני מדד: מוצג הרווח הנומינלי, בלי התאמה לאינפלציה.",
+    "Tax index": "בסיס ההצמדה", "Tax annex": "נספח המס", "CPI": "מדד", "USD": "דולר", "EUR": "אירו", "GBP": "ליש״ט",
+    "The fund's tax annex says: {index} (checked {date}).": "לפי נספח המס של הקרן: {index} (נבדק ב־{date}).",
+    "Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya.": "בסיס ההצמדה הוא המדד או מטבע? חפשו ״בסיס ההצמדה״ בנספח המס של הקרן במאיה.",
+    "tax currency missing": "חסר מטבע לחישוב המס",
     "rate missing": "חסר שער", "IRA - never taxed.": "IRA: לא ממוסה אף פעם.", "Tax-free - 6 years have passed.": "פטור ממס: עברו 6 שנים.",
     "Would owe nothing if withdrawn now.": "לא יהיה מס במשיכה עכשיו.",
     "Value: type an amount such as 1,250,000.": "שווי: הקלידו סכום כמו 1,250,000.", "Name and type are required.": "צריך שם וסוג.",
