@@ -22,6 +22,15 @@ def no_tase_list(monkeypatch):
     monkeypatch.setattr(sources, "fetch_tase_list", down)
 
 
+@pytest.fixture(autouse=True)
+def no_past_rates(monkeypatch):
+    """Never ask Bank of Israel for a past rate in tests; tests that need one patch their own."""
+    from app import sources
+    def down(currency, day):
+        raise sources.SourceError("no network in tests")
+    monkeypatch.setattr(sources, "fetch_fx_on", down)
+
+
 @pytest.fixture
 def conn(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "t.db"))

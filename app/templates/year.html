@@ -46,6 +46,7 @@
       <tr><td>{{ _('After tax, without pension') }} <span class="muted">{{ _('(estimate)') }}</span></td><td class="num">{{ s.nw_start.after_tax|money }}</td><td class="num">{{ s.nw_end.after_tax|money }}</td></tr>
     </tbody>
   </table>
+  {% if s.surtax_unknown %}<p class="muted">{{ _("Can't estimate surtax: add other taxable income in Settings") }}</p>{% endif %}
   <p>{{ _('Change:') }} <strong class="{{ 'state ok' if s.nw_change >= 0 else 'state below' }}">{{ s.nw_change|money(sign=True) }}</strong></p>
   <p class="muted">{{ _("After-tax figures apply today's overall effective tax rate to each date's savings - not a full historical reconstruction (that would need that date's own CPI/exchange rates and cost basis).") }}</p>
 </section>

@@ -929,7 +929,7 @@ def create_app() -> FastAPI:
         line = pm.price_line(conn, acc, (date.today() - timedelta(days=days)).isoformat() if days else None)
         price_chart = band_chart({"Price": line}, marks=tuple(b["date"] for b in buys)) if len(line) > 1 else None
         tax_row = next((r for r in tax.portfolio_tax(conn)["rows"] if r["account"]["id"] == account_id), None)
-        return render(request, "accounts_edit.html", user, acc=acc, verified=tax.VERIFIED_TAX_INDEX.get(acc["symbol"]),
+        return render(request, "accounts_edit.html", user, acc=acc, verified=tax.VERIFIED_TAX_INDEX.get(acc["symbol"]), index=tax.index_used(acc),
                       buys=buys, price_chart=price_chart,
                       fund_ranges=FUND_RANGES, fund_range=fund_range, tax_est=tax_row["tax"] if tax_row and "tax" in tax_row else None, back=f"/accounts?g={group}" if group else "/retirement",
                       back_label=pm.GROUPS[group] if group else "Pension", balance_now=value,
@@ -957,6 +957,7 @@ def create_app() -> FastAPI:
                 conn.execute("UPDATE accounts SET tax_method = ?, tax_currency = ? WHERE id = ?",
                              ("ils_cpi", "", account_id) if value == "CPI" else ("foreign_fx", value, account_id))
                 audit(conn, user["name"], "account_saved", {"name": acc["name"], "tax_index": value})
+            tax.fetch_purchase_rate(conn, account_id)
             return RedirectResponse(f"/accounts/{account_id}/edit?saved=1", status_code=303)
         amount = lambda agorot: f"{agorot / 100:.2f}" if agorot else ""
         now = dict(
@@ -1288,6 +1289,8 @@ def create_app() -> FastAPI:
                     gains.count_from(conn, account_id, invested_date_val, bought_at, rate)
                 elif old and old["invested_date"] and acc["tracked_since"] == old["invested_date"]:
                     gains.count_from_entry(conn, account_id)
+        if not old or old["invested_date"] != invested_date_val:
+            tax.fetch_purchase_rate(conn, account_id)
         dest = return_to if (return_to in SAFE_REDIRECTS or return_to.startswith("/accounts/broker/")) else "/accounts"
         if no_price and dest.startswith("/accounts") and "/accounts/" not in dest:
             dest += ("&" if "?" in dest else "?") + "nodate=1"

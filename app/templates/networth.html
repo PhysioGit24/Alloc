@@ -26,7 +26,7 @@
     <tbody>
     {% for r in tax_summary.rows %}
     <tr>
-      <td data-label="{{ _('Fund') }}"><bdi>{{ r.account.name }}</bdi>{% if r.note %}<div class="row-note">{{ r.note|tr }}</div>{% endif %}</td>
+      <td data-label="{{ _('Fund') }}"><bdi>{{ r.account.name }}</bdi>{% if r.note %}<div class="row-note">{{ r.note|tr }}</div>{% endif %}{% if r.suggested %}<div class="row-note">{{ _("Suggested from the fund's tax annex: {index}", index=_(r.suggested)) }}</div>{% endif %}</td>
       <td class="num" data-label="{{ _('Value') }}">{{ r.value|money }}</td>
       <td class="num minor" data-label="{{ _('Cost') }}">{{ r.cost|money if r.cost is not none else '—' }}</td>
       <td class="minor" data-label="{{ _('Method') }}">{{ _({'ils_cpi': 'Shekel (CPI)', 'foreign_fx': 'Foreign currency', 'ira': 'IRA'}.get(r.method, '—')) }}</td>
@@ -49,11 +49,12 @@
     {% if tax_summary.surtax %}{{ _('+ {amount} מס יסף surtax', amount=tax_summary.surtax|money) }}{% endif %}
     {{ _('= {amount} total.', amount=total) }}</p>
   {% if tax_summary.surtax is none %}<p class="muted">{{ _("Can't estimate surtax: add other taxable income in Settings") }}</p>{% endif %}
+  {% if tax_summary.surtax_unowned %}<p class="muted">{{ _("Surtax isn't estimated for {names}.", names=tax_summary.surtax_unowned|join(', ')) }}</p>{% endif %}
   {% if tax_summary.rules_stale %}<p class="muted">{{ _('Tax rules last checked for {year}; they may have changed.', year=tax_summary.rules_year) }}</p>{% endif %}
   {% if tax_summary.surtax_hint %}<p class="muted">{{ _('Your gain for the year is above the מס יסף threshold - selling over more than one year would avoid some of the surtax.') }}</p>{% endif %}
   {% if tax_summary.unknown_cost %}
   {% set accounts_link %}<a href="/accounts">{{ _('Accounts') }}</a>{% endset %}
-  <p class="muted">{{ _('Cost unknown for: {names} - not counted in the tax total above. Set the day you bought each one: tap it on {accounts}.', names=tax_summary.unknown_cost|map(attribute='account')|map(attribute='name')|join(', '), accounts=accounts_link) }}</p>
+  <p class="muted">{{ _("Not counted in the tax total above: {names}. Each one's row says why; you can change a fund on {accounts}.", names=tax_summary.unknown_cost|map(attribute='account')|map(attribute='name')|join(', '), accounts=accounts_link) }}</p>
   {% endif %}
   <details class="sub">
     <summary>{{ _('How this is calculated') }}</summary>

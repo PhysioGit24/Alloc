@@ -7,7 +7,7 @@ import argparse
 import sys
 from datetime import date, timedelta
 
-from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources
+from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax
 from .db import audit, now, transaction
 
 
@@ -31,6 +31,11 @@ def update_fx(conn) -> None:
     with transaction(conn):
         conn.executemany("INSERT OR REPLACE INTO fx (date, currency, rate) VALUES (?, ?, ?)", rows)
     _status(conn, "Bank of Israel rates", None)
+
+
+def update_purchase_rates(conn) -> None:
+    for row in conn.execute("SELECT id FROM accounts WHERE active = 1").fetchall():
+        tax.fetch_purchase_rate(conn, row["id"])
 
 
 def update_cpi(conn) -> None:
@@ -129,6 +134,7 @@ def daily(conn) -> None:
     update_fx(conn)
     update_cpi(conn)
     update_accounts(conn)
+    update_purchase_rates(conn)
     try:
         if not funds_list.refresh(conn):
             raise sources.SourceError("TASE fund list: empty")

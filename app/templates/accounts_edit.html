@@ -81,15 +81,13 @@
   {% endcall %}
   {% endif %}
   {% if acc.symbol and acc.bucket not in ('hishtalmut', 'pension') and acc.portfolio != 'ira' %}
-  {% set index = 'CPI' if acc.tax_method == 'ils_cpi' else (acc.tax_currency or (acc.currency if acc.currency != 'ILS'))
-       if acc.tax_method else (verified[0] if verified else ('CPI' if acc.currency == 'ILS' else acc.currency)) %}
   {% call line('tax_index', _('Tax index'), _(index) if index else _('not set'), index) %}
     <select name="value" aria-label="{{ _('Tax index') }}" required>
       {% if not index %}<option value="" selected>{{ _('not set') }}</option>{% endif %}
       {% for k in (['CPI', 'USD', 'EUR', 'GBP'] + ([index] if index and index not in ('CPI', 'USD', 'EUR', 'GBP') else [])) %}
       <option value="{{ k }}" {% if k == index %}selected{% endif %}>{{ _(k) }}</option>{% endfor %}
     </select>
-    {% if verified %}<p class="hint">{{ _("The fund's tax annex says: {index} (checked {date}).", index=_(verified[0]), date=verified[2]|date_label) }}
+    {% if verified %}<p class="hint">{% if verified[0] != index %}{{ _("Suggested from the fund's tax annex: {index}", index=_(verified[0])) }}{% else %}{{ _("The fund's tax annex says: {index} (checked {date}).", index=_(verified[0]), date=verified[2]|date_label) }}{% endif %}
       <a href="{{ verified[1] }}" rel="noreferrer" target="_blank">{{ _('Tax annex') }}</a></p>
     {% elif acc.currency == 'ILS' and acc.tax_method == 'foreign_fx' %}
     <p class="hint">{{ _("Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya.") }}</p>

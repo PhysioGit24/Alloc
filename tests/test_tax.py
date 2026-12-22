@@ -1,9 +1,10 @@
-"""After-tax net worth: Israeli capital gains tax (estimate, not advice)."""
+"""Israeli capital gains tax estimate (not advice): CPI and currency methods, the tax index
+per fund, historical CPI and rates, surtax, and the pages that show them."""
 from datetime import date
 
 import pytest
 
-from app import db, logic, sources, tax
+from app import db, jobs, logic, sources, tax
 
 
 def add(conn, name, bucket, **kw):
@@ -34,9 +35,11 @@ def test_parse_cbs_cpi():
 
 def test_parse_cbs_cpi_links_older_bases():
     row = lambda y, m, base, v: {"year": y, "month": m, "currBase": {"baseDesc": base, "value": v}}
-    rows = [row(2024, m, "2022 x", 110.0) for m in range(1, 13)] + [row(2025, 1, "2024 x", 101.0)]
+    rows = [row(2024, m, "2022 ממוצע", 110.0) for m in range(1, 13)] + [row(2025, 1, "2024 ממוצע", 101.0)]
     out = dict(sources.parse_cbs_cpi({"month": [{"date": rows}]}))
     assert out["2025-01"] == 101.0 and out["2024-06"] == pytest.approx(100.0)
+    with pytest.raises(sources.SourceError):  # a year short of months can't be linked
+        sources.parse_cbs_cpi({"month": [{"date": rows[1:]}]})
 
 
 # ---- ils_cpi_tax (pure) ---------------------------------------------------------
@@ -323,7 +326,7 @@ def test_fund_screen_suggests_tax_index_and_saves_only_the_choice(client):
     client.db.commit()
     saved = lambda: tuple(client.db.execute("SELECT tax_method, tax_currency FROM accounts WHERE id = 1").fetchone())
     page = client.get("/accounts/1/edit").text
-    assert "tax annex says: USD" in page and 'value="CPI" selected' in page
+    assert "Suggested from the fund&#39;s tax annex: USD" in page and 'value="CPI" selected' in page
     assert saved() == ("ils_cpi", "")  # looking never changes a saved choice
     assert "Is the tax index CPI" in client.get("/accounts/2/edit").text
     client.post("/accounts/1/set", data={"field": "tax_index", "value": "USD"})
@@ -333,4 +336,44 @@ def test_fund_screen_suggests_tax_index_and_saves_only_the_choice(client):
     assert client.post("/accounts/1/set", data={"field": "tax_index", "value": "ILS"}).status_code == 400
     client.db.execute("UPDATE accounts SET tax_method = '' WHERE id = 1")
     client.db.commit()
-    assert 'value="USD" selected' in client.get("/accounts/1/edit").text  # nothing saved: prefilled
+    assert 'value="CPI" selected' in client.get("/accounts/1/edit").text  # nothing saved: what is used
+
+
+def test_only_a_current_rate_means_rate_missing_until_fetched(conn, monkeypatch):
+    conn.execute("INSERT INTO fx (date, currency, rate) VALUES ('2026-01-01', 'USD', 3.60)")
+    acc_id = add(conn, "Dollar linked", "long_term", currency="ILS", tax_method="foreign_fx", tax_currency="USD",
+                 invested=10_000_00, invested_date="2024-01-01")
+    get = lambda: conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+    r = tax.fund_tax(conn, get(), value=15_000_00, today="2026-01-01")
+    assert r["note"] == "rate missing" and r["taxable_gain"] == 0
+    result = tax.portfolio_tax(conn, today="2026-01-01")
+    assert [x["account"]["id"] for x in result["unknown_cost"]] == [acc_id]
+    monkeypatch.setattr(sources, "fetch_fx_on", lambda currency, day: 3.00)
+    jobs.update_purchase_rates(conn)
+    assert tax.fund_tax(conn, get(), value=15_000_00, today="2026-01-01")["taxable_gain"] == 3_000_00
+
+
+def test_saving_the_index_or_date_fetches_the_rate_and_networth_notes_it(client, monkeypatch):
+    client.db.execute("INSERT INTO accounts (name, bucket, currency, symbol, invested, invested_date) "
+                      "VALUES ('iShares', 'long_term', 'ILS', '1159250', 1000000, '2024-01-01')")
+    client.db.commit()
+    assert "Suggested from the fund&#39;s tax annex: USD" in client.get("/networth").text
+    asked = []
+    monkeypatch.setattr(sources, "fetch_fx_on", lambda currency, day: asked.append((currency, day)) or 3.00)
+    client.post("/accounts/1/set", data={"field": "tax_index", "value": "USD"})
+    client.post("/accounts/1/set", data={"field": "bought", "value": "2023-05-01"})
+    assert asked == [("USD", "2024-01-01"), ("USD", "2023-05-01")]
+    assert "Suggested from" not in client.get("/networth").text
+    client.db.execute("DELETE FROM fx")
+    client.db.commit()
+    page = client.get("/networth").text
+    assert "Not counted in the tax total above: iShares" in page
+
+
+def test_surtax_nets_each_owners_losses(conn):
+    conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x'), ('Partner', 'x')")
+    rows = [{"account": {"owner": "Alex"}, "taxable_gain": 1000_00, "deductible_loss": 0},
+            {"account": {"owner": "Alex"}, "taxable_gain": 0, "deductible_loss": 600_00},
+            {"account": {"owner": "Partner"}, "taxable_gain": 0, "deductible_loss": 900_00},
+            {"account": {"owner": "joint"}, "taxable_gain": 200_00, "deductible_loss": 0}]
+    assert tax.gains_by_owner(conn, rows) == {"Alex": 500_00}

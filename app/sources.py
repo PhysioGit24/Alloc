@@ -496,10 +496,12 @@ def parse_cbs_cpi(data: dict) -> list[tuple[str, float]]:
                 months[year, month] = (base.get("baseDesc", ""), float(base["value"]))
     out, factor, newer = [], 1.0, None
     for (year, month), (desc, value) in sorted(months.items(), reverse=True):
-        if newer and desc != newer:
-            n = newer.split()[0]
+        if newer is not None and desc != newer:
+            n = (newer.split() or [""])[0]
             old = [v for (y, _), (d, v) in months.items() if str(y) == n and d == desc]
-            if len(old) != 12:  # nothing to link with (the 1950s): stop rather than guess
+            if len(old) != 12:  # nothing to link with: fine in the 1950s, never store a mix of bases
+                if year >= 1960:
+                    raise SourceError(f"CBS: can't link the CPI base before {year + 1}")
                 break
             factor *= 1200 / sum(old)
         newer = desc

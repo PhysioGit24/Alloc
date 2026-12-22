@@ -20,10 +20,10 @@ The math functions here are pure (plain numbers in, a dict out) so they're easy 
 test independently of the database; `fund_tax`/`portfolio_tax` do the DB lookups
 (current value, cost basis, CPI, FX rates) and call them.
 """
-from datetime import date
+from datetime import date, timedelta
 
-from . import estimates, projection
-from .db import get_setting
+from . import estimates, projection, sources
+from .db import get_setting, transaction
 
 # Amounts in agorot. Sources: Form 1325 (2025)
 # https://www.gov.il/BlobFolder/service/reporting-and-payment-2025-annual-tax-report-for-individuals/he/Service_Pages_Income_tax_annual-report-2026_1325-2025-ACC.pdf
@@ -79,16 +79,66 @@ def cpi_at(conn, day: str) -> float | None:
     return row["value"] if row else None
 
 
+def tax_method(account) -> str:
+    return account["tax_method"] or ("ils_cpi" if (account["currency"] or "ILS").upper() == "ILS" else "foreign_fx")
+
+
+def index_used(account) -> str | None:
+    """What this fund's tax is linked to today: "CPI", a currency, or None if a currency is needed and unknown."""
+    if tax_method(account) == "ils_cpi":
+        return "CPI"
+    currency = account["tax_currency"] or estimates.in_major_units(account["currency"] or "USD", 0)[0]
+    return None if currency == "ILS" else currency
+
+
+def purchase_day(conn, account, today: str) -> tuple[str, bool]:
+    """-> (day the cost is measured from, whether it is only approximate)."""
+    if account["invested_date"]:
+        return account["invested_date"], False
+    row = conn.execute(
+        "SELECT MIN(date) d FROM snapshots WHERE account_id = ? AND kind = 'entered'", (account["id"],)
+    ).fetchone()
+    return (row["d"] if row and row["d"] else today), True
+
+
+def rate_near(conn, currency: str, day: str) -> float | None:
+    """The stored rate for a past day. Unlike estimates.fx_rate, never one from another time."""
+    start = date.fromisoformat(day) - timedelta(days=sources.PAST_WINDOW_DAYS)
+    row = conn.execute("SELECT rate FROM fx WHERE currency = ? AND date BETWEEN ? AND ? ORDER BY date DESC LIMIT 1",
+                       (currency, start.isoformat(), day)).fetchone()
+    return row["rate"] if row else None
+
+
+def fetch_purchase_rate(conn, account_id: int) -> None:
+    """Store the Bank of Israel rate of a fund's purchase day, if its tax needs one and it isn't there."""
+    account = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
+    currency = index_used(account)
+    if currency in (None, "CPI"):
+        return
+    day = purchase_day(conn, account, date.today().isoformat())[0]
+    if rate_near(conn, currency, day) is not None:
+        return
+    try:
+        rate = sources.fetch_fx_on(currency, day)
+    except (sources.SourceError, ValueError):
+        return  # fund_tax says "rate missing"; the daily job tries again
+    with transaction(conn):
+        conn.execute("INSERT OR IGNORE INTO fx (date, currency, rate) VALUES (?, ?, ?)", (day, currency, rate))
+
+
 def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
     """One fund's gain/loss and taxable gain or deductible loss, in isolation
     (before any loss offset against other funds - see portfolio_tax)."""
     today = today or date.today().isoformat()
-    method = account["tax_method"] or ("ils_cpi" if (account["currency"] or "ILS").upper() == "ILS" else "foreign_fx")
+    method = tax_method(account)
     out = {
         "account": account, "value": value, "method": method, "cost": None, "cost_unknown": False,
         "approx_date": False, "approx_fx": False, "approx_cpi": False, "nominal_gain": 0, "taxable_gain": 0,
         "deductible_loss": 0, "note": "",
     }
+    verified = VERIFIED_TAX_INDEX.get(account["symbol"])
+    if verified and verified[0] != index_used(account):
+        out["suggested"] = verified[0]  # shown, never applied
     # Units bought on a known day have a known cost; only without one does the typed amount count.
     from_date = bool(account["invested_date"] and account["shares"] and account["tracked_basis"]
                      and account["tracked_since"] == account["invested_date"])
@@ -98,13 +148,7 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
         out["note"] = "Cost unknown - set the day you bought this fund to include it in the tax total."
         return out
 
-    invested_date = account["invested_date"]
-    if not invested_date:
-        row = conn.execute(
-            "SELECT MIN(date) d FROM snapshots WHERE account_id = ? AND kind = 'entered'", (account["id"],)
-        ).fetchone()
-        invested_date = (row["d"] if row and row["d"] else today)
-        out["approx_date"] = True
+    invested_date, out["approx_date"] = purchase_day(conn, account, today)
 
     out["cost"] = invested
     nominal_gain = value - invested
@@ -125,32 +169,32 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
     quoted = estimates.in_major_units(account["currency"] or "USD", 0)[0]
     currency = account["tax_currency"] or quoted
     if currency == "ILS":
-        out["note"] = "tax currency missing"
+        out["note"], out["not_counted"] = "tax currency missing", True
         return out
     # tracked_fx and invested_fx are in the quoted currency, so useless for another tax currency.
     from_date, same = from_date and currency == quoted, currency == quoted
     rate_now = estimates.fx_rate(conn, currency, today)
-    rate_then = (account["tracked_fx"] if from_date else None) or estimates.fx_rate(conn, currency, invested_date)
-    if rate_now is None or rate_then is None:
-        out["note"] = "rate missing"
-        return out
     invested_fx = None if from_date or not same else account["invested_fx"]
-    if not invested_fx:
-        invested_fx = invested / rate_then
-        out["approx_fx"] = True
+    if rate_now is not None and not invested_fx:
+        rate_then = (account["tracked_fx"] if from_date else None) or rate_near(conn, currency, invested_date)
+        if rate_then:
+            invested_fx, out["approx_fx"] = invested / rate_then, True
+    if rate_now is None or not invested_fx:
+        out["note"], out["not_counted"] = "rate missing", True
+        return out
     out.update(foreign_fx_tax(invested_fx, value / rate_now, rate_now, invested, value))
     return out
 
 
 def gains_by_owner(conn, rows: list[dict]) -> dict[str, int]:
-    """Each fund's taxable gain attributed to a person, for the surtax threshold
+    """Each person's gains net of their own losses, only where positive. Attributed to a person, for the surtax threshold
     (which is per person). A 'joint' fund splits between the two registered users;
     with any other number of users registered, it's simply kept under 'joint'."""
     users = [r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id LIMIT 2").fetchall()]
     out: dict[str, int] = {}
     for r in rows:
-        gain = r.get("taxable_gain", 0)
-        if gain <= 0:
+        gain = r.get("taxable_gain", 0) - r.get("deductible_loss", 0)
+        if not gain:
             continue
         owner = (r["account"]["owner"] or "joint").strip() or "joint"
         if owner == "joint" and len(users) == 1:
@@ -161,7 +205,7 @@ def gains_by_owner(conn, rows: list[dict]) -> dict[str, int]:
             out[users[1]] = out.get(users[1], 0) + (gain - half)
         else:
             out[owner] = out.get(owner, 0) + gain
-    return out
+    return {owner: gain for owner, gain in out.items() if gain > 0}
 
 
 def other_income_key(year: int | str, user_id: int) -> str:
@@ -234,21 +278,25 @@ def portfolio_tax(conn, today: str | None = None, values: dict | None = None) ->
     base_tax = round(rate * net_gain)
     threshold = int(get_setting(conn, "surtax_threshold") or TAX_RULES["surtax_threshold"])
     surtax_on = get_setting(conn, "include_surtax") == "1"
-    surtax = 0
+    surtax, unowned = 0, []
     if surtax_on:
         other = {}
         for u in conn.execute("SELECT id, name FROM users"):
             saved = get_setting(conn, other_income_key(today[:4], u["id"]))
             if saved:
                 other[u["name"]] = int(saved)
-        surtax = surtax_amount(gains_by_owner(conn, taxable_rows), threshold, other)
+        names = {u["name"] for u in conn.execute("SELECT name FROM users")}
+        gains = gains_by_owner(conn, taxable_rows)
+        unowned = [o for o in gains if o not in names]  # no one to enter other income for
+        surtax = surtax_amount({o: g for o, g in gains.items() if o in names}, threshold, other)
 
     return {
         "rows": rows, "pension_value": pension_value, "rate": rate,
         "total_gain": total_gain, "total_loss": total_loss, "net_gain": net_gain,
         "carry_forward": carry_forward, "base_tax": base_tax, "surtax": surtax,
         "total_tax": base_tax + (surtax or 0),
-        "rules_year": TAX_RULES["tax_year"], "rules_stale": int(today[:4]) > TAX_RULES["tax_year"], "unknown_cost": [r for r in rows if r.get("cost_unknown")],
+        "rules_year": TAX_RULES["tax_year"], "rules_stale": int(today[:4]) > TAX_RULES["tax_year"], "surtax_unowned": unowned,
+        "unknown_cost": [r for r in rows if r.get("cost_unknown") or r.get("not_counted")],
         "surtax_threshold": threshold,
         "surtax_hint": surtax_on and net_gain > threshold,
     }

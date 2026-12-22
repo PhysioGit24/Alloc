@@ -10,6 +10,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The CPI used is the last one published before the day, and older index bases are linked to the latest, so inflation across a base change is no longer lost. The stored index is only corrected once the daily job has run after deploying
 - Surtax is 3% on all income plus 2% on capital income above the threshold, and needs each person's other taxable income for the year (Settings). The saved threshold is kept
 - The net worth page warns when the year is past the one the tax rules were checked for
+- The exchange rate of the purchase day is fetched from the Bank of Israel (on save, and by the daily job). Without one the fund shows "rate missing" and is listed as not counted, instead of using another day's rate
+- Surtax nets each person's losses against their gains, and isn't estimated for an owner who isn't a user
+- Test suite: 527 tests
 
 ### Import from a broker file
 
