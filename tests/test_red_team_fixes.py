@@ -321,7 +321,7 @@ def test_the_what_if_starts_on_the_plan_itself(client):
     client.db.execute("UPDATE settings SET value = '15000000' WHERE key = 'pension_monthly_contribution'")
     client.db.commit()
     page = plain(client.get("/retirement").text)
-    assert '<span id="whatif-difference">+₪0</span>' in page and 'max="70"' in page and 'max="150000"' in page
+    assert '<span id="whatif-difference">₪0</span>' in page and 'max="70"' in page and 'max="150000"' in page
 
 
 def test_money_moved_to_units_keeps_the_digits_a_form_shows(conn):

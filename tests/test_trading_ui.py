@@ -140,6 +140,7 @@ def test_a_tile_label_fits_or_is_left_out_never_cut():
     assert tile_label("S&P 400 Value", 70, 60) == (13, ["S&P 400", "Value"])  # wrapped when one line is too wide
     assert tile_label("Money market אלטשולר", 100, 100) == (13, ["Money market", "אלטשולר"])
     assert tile_label("Semiconductors", 40, 60) is None  # one long word: nothing rather than "Sem…"
+    assert tile_label("S&P 400 Value", 70, 45) is None  # two lines and the day's change under them don't fit
     assert tile_label("Gold", 60, 18) is None  # too short for a line of text
 
 

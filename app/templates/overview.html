@@ -18,16 +18,16 @@
 <p class="year-card"><a href="/year/{{ year_card }}">{{ _('Your {year} in review is ready.', year=year_card) }} ›</a></p>
 {% endif %}
 
-<section class="hero" aria-label="{{ _('Net worth') }}">
+<section class="hero" aria-label="{{ _('Ours to use') }}">
   {% if chosen_range == 'retire' and proj and chart %}
     <h1 class="lbl">{{ _('At retirement, expected') }}{% if proj.years %} · {{ _('in {duration}', duration=(proj.years * 12)|months) }}{% endif %}</h1>
     <p class="hero-amount" id="hero">{{ hero_money(proj.scenarios[1].balance) }}</p>
     <p class="delta">{{ _('Range {low} to {high}', low=proj.scenarios[0].balance|money, high=proj.scenarios[2].balance|money) }} · {{ _('about {amount} a month', amount=proj.scenarios[1].total|money) }} · <a href="/retirement#whatif-form">{{ _('What if?') }}</a></p>
     {{ assumptions('%g'|format((proj.scenarios[1].rate * 100)|round(1))) }}
   {% else %}
-    <h1 class="lbl">{{ _('Savings, without pension') }}</h1>
-    <p class="hero-amount" id="hero">{{ hero_money(hero_total) }}</p>
-    <p class="delta" id="hero-change">{% for c in changes %}{% set base = hero_base - c.amount %}<span class="nowrap">{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span></span>{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
+    <h1 class="lbl">{{ _('Ours to use') }}</h1>
+    <p class="hero-amount" id="hero">{{ hero_money(ours) }}</p>
+    <p class="delta" id="hero-change">{% for c in changes %}{% set base = ours - c.amount %}<span class="nowrap">{{ chg(c.amount, c.amount|money(sign=True) ~ ((' (' ~ (c.amount * 100 / base)|pct(2) ~ ')') if base > 0 else '')) }} <span class="muted">{{ _(c.label) if c.label else _('since {date}', date=c.since|date_label) }}</span></span>{% endfor %}{% if any_estimate %} <span class="tag">{{ _('estimate') }}</span>{% endif %}</p>
   {% endif %}
 </section>
 
@@ -49,6 +49,23 @@
     {% endfor %}
   </nav>
 </section>
+
+{% if liquidity or has_items %}
+<section class="sec" id="liquidity">
+  {% if liquidity %}
+  <h2 class="head">{{ _('When you can use it') }}</h2>
+  <svg class="liquidity" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">{% for part, seg in liquidity %}<rect class="s{{ loop.index0 }}" x="{{ seg[0] }}" width="{{ seg[1] }}" height="8"></rect>{% endfor %}</svg>
+  <ul class="plain">
+    {% for part, seg in liquidity %}<li class="row-head"><span><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ _(part[0]) }}</span><span class="value">{{ part[1]|money }}</span></li>{% endfor %}
+  </ul>
+  {% for year, amount in unlocks.items() %}<p class="row-note">{{ _('{amount} unlocks in {year}', amount=amount|money, year=year) }}</p>{% endfor %}
+  {% for a in undated %}{% set date_link %}<a href="/accounts/{{ a.id }}/edit">{{ _('set the opening date') }}</a>{% endset %}<p class="row-note"><bdi>{{ a.name }}</bdi>: {{ _('{link} to see when it unlocks', link=date_link) }}</p>{% endfor %}
+  {% endif %}
+  {% if has_items %}
+  <p class="cap">{% set nw_link %}<a href="/networth">{{ _('Net worth') }}</a>{% endset %}{{ _('Savings only. Other assets and debts are on {page}.', page=nw_link) }}</p>
+  {% endif %}
+</section>
+{% endif %}
 
 {% include "_recovery_notice.html" %}
 {% if alerts %}

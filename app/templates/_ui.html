@@ -14,3 +14,5 @@
 {% macro assumptions(rate, edit=true) %}
 <p class="muted assumptions">{{ _("{rate}% a year after inflation · today's shekels · before tax", rate=rate) }}{% if edit %} · <a href="/settings#retirement-projection">{{ _('Settings') }}</a>{% endif %}</p>
 {%- endmacro %}
+{# Whose fund it is: initials, or "Joint". #}
+{% macro owner_badge(owner) %}{% if owner %}{% set full = _('Joint') if owner == 'joint' else owner %} <span class="tag" title="{{ full }}">{{ full if owner == 'joint' else owner.split()|map('first')|join|upper }}</span>{% endif %}{% endmacro %}

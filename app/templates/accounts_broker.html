@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import owner_badge with context %}
 {% block title %}{{ institution }}{% endblock %}
 {% block content %}
 <h1>{{ institution }}</h1>
@@ -32,7 +33,7 @@
   {% for row in fund_rows %}{% set f = row.fund %}
   {% if row.acc %}
   <details class="line" name="broker-line">
-    <summary><span><bdi>{{ f.name }}</bdi></span><strong>{{ f.value|money }}</strong></summary>
+    <summary><span><bdi>{{ f.name }}</bdi>{{ owner_badge(f.owner) }}</span><strong>{{ f.value|money }}</strong></summary>
     <form method="post" action="/accounts/{{ row.acc.id }}/set">
       <input type="hidden" name="field" value="held_at"><input type="hidden" name="back" value="broker">
       <label>{{ _('Held at') }} <input name="value" value="{{ row.acc.institution }}" placeholder="{{ _('e.g. your bank or broker') }}" list="brokers"></label>
@@ -41,7 +42,7 @@
     </form>
   </details>
   {% else %}
-  <a class="line plain" href="/accounts/holdings/{{ f.real_id }}/edit"><span><bdi>{{ f.name }}</bdi></span><strong>{{ f.value|money }}</strong></a>
+  <a class="line plain" href="/accounts/holdings/{{ f.real_id }}/edit"><span><bdi>{{ f.name }}</bdi>{{ owner_badge(f.owner) }}</span><strong>{{ f.value|money }}</strong></a>
   {% endif %}
   {% endfor %}
   <datalist id="brokers">{% for b in brokers %}<option value="{{ b }}">{% endfor %}</datalist>
