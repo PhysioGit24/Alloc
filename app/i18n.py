@@ -17,6 +17,7 @@ HE = {
     "Type an amount such as 3,000. To record money taken out, use the toggle below.": "הקלידו סכום כמו 3,000. כדי לרשום כסף שהוצא, השתמשו במתג שלמטה.",
     "That's more than usual. Did you mean {amount}?": "זה יותר מהרגיל. התכוונתם ל־{amount}?",
     "Use {amount}": "להשתמש ב־{amount}", "Yes, it's right": "כן, זה נכון",
+    "Nothing to invest this month. That's fine, we'll note it.": "אין מה להשקיע החודש. זה בסדר, נרשום את זה.",
     "Your goals need {amount}": "היעדים שלכם דורשים {amount}", "last month {amount}": "בחודש שעבר {amount}",
     "We took money out this month": "הוצאנו כסף החודש", "Amount taken out": "הסכום שהוצא", "Taken from": "מאיפה", "Taken out: {amount}": "הוצאו: {amount}",
     "What was it for? (optional)": "בשביל מה? (לא חובה)", "Took out {amount} from {bucket}": "הוצאו {amount} מ{bucket}",

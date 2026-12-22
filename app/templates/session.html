@@ -165,9 +165,11 @@
 {% include "_disclaimer.html" %}
 
 {% elif step in ('buy', 'approve') %}
+{% set before = 'buy' if session.savings_amount else 'amount' %}
 {# The approve step is the buy step with the confirm sheet over it; without JS the sheet
    is still there and its Cancel link goes back. #}
 <div{% if step == 'approve' %} inert{% endif %}>
+{% if session.savings_amount or step == 'buy' %}
 <p class="question">{{ _('Buy these this month') }}</p>
 {% for r in calcs %}
 <section class="card">
@@ -186,13 +188,15 @@
 {% include "_disclaimer.html" %}
 <div class="step-nav"><a class="back" href="/session/{{ m }}?step=split">{{ _('Back') }}</a></div>
 <div class="dock"><a class="button block" href="/session/{{ m }}?step=approve">{{ _('Continue') }}</a></div>
+{% endif %}
 </div>
 
 {% if step == 'approve' %}
-<a class="sheet-backdrop" href="/session/{{ m }}?step=buy" tabindex="-1" aria-hidden="true"></a>
+<a class="sheet-backdrop" href="/session/{{ m }}?step={{ before }}" tabindex="-1" aria-hidden="true"></a>
 <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
 <div class="sheet-grip" aria-hidden="true"></div>
 <p class="question" id="sheet-title">{{ _('Approve {n} orders?', n=orders|length) if orders else _('Approve {month} together', month=m|month_label(short=True)) }}</p>
+{% if not session.savings_amount %}<p>{{ _("Nothing to invest this month. That's fine, we'll note it.") }}</p>{% endif %}
 {% if orders %}
 <p class="muted">{{ _("This saves them to the decision log and, once you both approve, locks {month}. You can't edit it afterwards.", month=m|month_label(short=True)) }}</p>
 <ul class="confirm-list">{% for l in orders %}
@@ -212,7 +216,7 @@
 {% if user.name not in approvers %}
 <form method="post" action="/session/{{ m }}/approve"><button class="primary block">{% if orders %}{{ _('Approve {n} orders · {amount}', n=orders|length, amount=session.savings_amount|money) }}{% else %}{{ _('Approve as {name}', name=user.name) }}{% endif %}</button></form>
 {% endif %}
-<div class="step-nav"><a class="back sheet-cancel" href="/session/{{ m }}?step=buy">{{ _('Cancel') if orders else _('Back') }}</a></div>
+<div class="step-nav"><a class="back sheet-cancel" href="/session/{{ m }}?step={{ before }}">{{ _('Cancel') if orders else _('Back') }}</a></div>
 </section>
 <script src="/static/sheet.js"></script>
 {% endif %}

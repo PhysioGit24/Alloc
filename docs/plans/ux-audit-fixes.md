@@ -94,7 +94,7 @@ Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.
 - [x] 15. Sanity check: an amount more than 3x the recent average (or above the total
   savings) asks "That's more than usual. Did you mean {amount/1000}? · Yes, it's right".
   Test: posting 999,999,999 asks to confirm.
-- [ ] 16. ₪0: skip the split and buy steps and go to approval with "Nothing to invest this
+- [x] 16. ₪0: skip the split and buy steps and go to approval with "Nothing to invest this
   month. That's fine, we'll note it." Test: a ₪0 plan lands on approve with that copy.
 - [ ] 17. Withdrawals: "We took money out this month" toggle on the amount step, with an
   amount and a bucket. Stored as a negative allocation row on the session (additive, no

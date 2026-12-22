@@ -451,7 +451,9 @@ def create_app() -> FastAPI:
         funds_to_update = manual_funds(estimates.current_values(conn))
         if step not in SESSION_STEPS:
             # Once one partner has approved, the other only has to approve.
-            step = ("approve" if approvers else "split") if session["savings_amount"] or taken else ("amount" if typed or not funds_to_update else "balances")
+            step = ("approve" if approvers else "split") if saved or taken else ("amount" if typed or not funds_to_update else "balances")
+        if saved and not session["savings_amount"] and step in ("split", "buy"):
+            step = "approve"  # ₪0: nothing to split or buy
         pending = request.session.pop("unusual", None) if step == "amount" else None
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
@@ -520,6 +522,8 @@ def create_app() -> FastAPI:
             back = "amount" if form.get("next") == "split" else "split"
             return RedirectResponse(f"/session/{month}?step={back}&{_err(exc)}", status_code=303)
         next_step = form.get("next") if form.get("next") in SESSION_STEPS else "buy"
+        if not savings:
+            next_step = "approve"
         return RedirectResponse(f"/session/{month}?step={next_step}", status_code=303)
 
     @app.post("/session/{month}/apply-suggestion")

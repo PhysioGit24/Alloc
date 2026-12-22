@@ -326,3 +326,18 @@ def test_more_than_the_total_savings_asks_to_confirm(client):
     client.post("/session/2026-10/balances", data={"acc_1": "1,000"})
     r = client.post("/session/2026-10/plan", data={"savings_amount": "2,000", "next": "split"})
     assert "more than usual" in r.text
+
+
+def test_a_zero_month_goes_straight_to_approval(client):
+    copy = "Nothing to invest this month. That&#39;s fine, we&#39;ll note it."
+    r = client.post("/session/2026-10/plan", data={"savings_amount": "0", "next": "split"})
+    assert str(r.url).endswith("step=approve") and copy in r.text
+    assert "Buy these this month" not in r.text
+    assert 'class="back sheet-cancel" href="/session/2026-10?step=amount"' in r.text
+    for url in ("/session/2026-10", "/session/2026-10?step=split", "/session/2026-10?step=buy"):
+        assert copy in client.get(url).text
+    assert 'value="0"' in client.get("/session/2026-10?step=amount").text
+    client.post("/session/2026-10/approve")
+    client.switch("Partner")
+    client.post("/session/2026-10/approve")
+    assert "This month is locked" in client.get("/session/2026-10").text
