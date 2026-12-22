@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const pensionBalance = parseInt(form.dataset.pensionBalance, 10);
   const savingsBalance = parseInt(form.dataset.savingsBalance, 10);
   const factor = parseFloat(form.dataset.factor);
+  const withdrawalRate = parseFloat(form.dataset.withdrawalRate);
 
   const planTotal = parseInt(form.dataset.planTotal, 10);
   // A slider snaps to its steps. Until it's moved, count with the exact number behind it.
@@ -31,16 +32,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const monthlySavings = Math.round(read(form.monthly) * 100);
     const monthlyPension = Math.round(read(form.pension_monthly) * 100);
     const rate = read(form.rate) / 100;
-    const total = futureValue(pensionBalance, monthlyPension, years, rate)
-                 + futureValue(savingsBalance, monthlySavings, years, rate);
+    const pensionTotal = futureValue(pensionBalance, monthlyPension, years, rate);
+    const savingsTotal = futureValue(savingsBalance, monthlySavings, years, rate);
+    const total = pensionTotal + savingsTotal;
     document.getElementById('whatif-total').textContent = fmtMoney(total);
     const difference = total - planTotal;
     document.getElementById('whatif-difference').textContent = '\u2066' + (difference < 0 ? '−' : '+') + fmtMoney(Math.abs(difference)) + '\u2069';
-    document.getElementById('whatif-income').textContent = fmtMoney(Math.round(total / factor));
+    const pensionIncome = Math.round(pensionTotal / factor / 100) * 100;  // whole shekels, like the server
+    const savingsIncome = Math.round(savingsTotal * withdrawalRate / 12 / 100) * 100;
+    document.getElementById('whatif-income').textContent = fmtMoney(pensionIncome + savingsIncome);
+    document.getElementById('whatif-pension-income').textContent = fmtMoney(pensionIncome);
+    document.getElementById('whatif-savings-income').textContent = fmtMoney(savingsIncome);
     document.getElementById('age-value').textContent = years;
     document.getElementById('monthly-value').textContent = fmtMoney(monthlySavings);
     document.getElementById('pension-monthly-value').textContent = fmtMoney(monthlyPension);
     document.getElementById('rate-value').textContent = Math.round(read(form.rate) * 10) / 10;
+    document.getElementById('whatif-chip-rate').textContent = Math.round(read(form.rate) * 10) / 10;
     // Never rewrite the box someone is typing in.
     numbers.forEach((n) => { if (n !== document.activeElement) n.value = Math.round(read(form[n.dataset.for])); });
   }

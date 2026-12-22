@@ -2,7 +2,7 @@
 {% block title %}{{ _('Goals') }}{% endblock %}
 {% block main_class %}trade{% endblock %}
 {% block content %}
-{% from "_ui.html" import meter with context %}
+{% from "_ui.html" import meter, assumptions with context %}
 {% set STATUS = {'reached': 'Reached', 'on_track': 'On track', 'behind': 'Behind', 'past_due': 'Date passed', 'unreachable': 'Not reachable', 'no_date': 'No date', 'starting': 'Starting', 'no_amount': 'No amount'} %}
 <header class="topbar"><h1>{{ _('Goals') }}</h1><a class="ghost" href="#add-goal">+ {{ _('New goal') }}</a></header>
 <div class="sec">
@@ -26,7 +26,7 @@
 <div class="stats">
   <div><div class="lbl">{{ _('On track') }}</div><div class="n">{{ plans|selectattr('status', 'in', ['on_track', 'reached'])|list|length }}</div></div>
   <div><div class="lbl">{{ _('Behind') }}</div><div class="n">{{ plans|selectattr('status', 'equalto', 'behind')|list|length }}</div></div>
-  <div><div class="lbl">{{ _('Per month') }}</div><div class="n">{{ plans|selectattr('months_left')|rejectattr('status', 'in', ['past_due', 'unreachable'])|sum(attribute='monthly_needed')|money }}</div></div>
+  <div><div class="lbl">{{ _('Your goals need') }}</div><div class="n">{{ _('{amount} a month', amount=plans|selectattr('months_left')|rejectattr('status', 'in', ['past_due', 'unreachable'])|sum(attribute='monthly_needed')|money) }}</div></div>
 </div>
 {% if late %}<p class="cap">{{ _("1 goal can't be reached by its date.") if late == 1 else _("{n} goals can't be reached by their date.", n=late) }}</p>{% endif %}
 <h2 class="head">{{ _('Goal planner') }}</h2>
@@ -54,7 +54,7 @@
 </details>
 {% endfor %}
 <p class="cap">{{ _("Each bucket's balance counts toward its goals, earliest date first and past dates last. “Needed” is the monthly amount that reaches the goal on time.") }}</p>
-{% for b, amt in pace.items() %}<p class="cap">{{ _('{bucket}: you put in {amount} a month on average over your last approved months.', bucket=BUCKETS[b]|tr, amount=amt|money) }}</p>{% endfor %}
+{% for b, amt in pace.items() %}<p class="cap">{{ _("{bucket}: you've been saving {amount} a month (average of your last approved months).", bucket=BUCKETS[b]|tr, amount=amt|money) }}</p>{% endfor %}
 {% endif %}
 <p class="cap">{{ _('The emergency fund target comes from Settings (months of living expenses), so it needs no goal here.') }}</p>
 <section class="card" id="early-retirement">
@@ -75,7 +75,7 @@
     <li><span>{{ _('You have now, with the IRA') }}</span><strong>{{ fire.saved|money }} ({{ '%.0f'|format(fire.percent) }}%)</strong></li>
     <li><span>{{ _('That would pay today') }}</span><strong>{{ _('{amount} a month', amount=fire.income_now|money) }}</strong></li>
     <li><span>{{ _('Still to go') }}</span><strong>{{ fire.remaining|money }}</strong></li>
-    <li><span>{{ _('At {amount} a month', amount=fire.pace|money) }}</span><strong>{% if fire.months == 0 %}{{ _("You're there") }}{% elif fire.months is none %}{{ _('No pace yet') }}{% else %}{{ _('in {duration}', duration=fire.months|months) }}{% endif %}</strong></li>
+    <li><span>{{ _("You've been saving {amount} a month", amount=fire.pace|money) }}</span><strong>{% if fire.months == 0 %}{{ _("You're there") }}{% elif fire.months is none %}{{ _('No pace yet') }}{% else %}{{ _('in {duration}', duration=fire.months|months) }}{% endif %}</strong></li>
   </ul>
   {% if fire_saved %}<p class="banner ok" role="status">{{ _('Saved as your {name} goal.', name=fire_goal.name) }}</p>
   {% elif not fire_goal or fire_goal.target_amount != fire.needed %}
@@ -83,6 +83,7 @@
   {% endif %}
   {% endif %}
   <p class="fine-print">{{ _("The rule of 300: save 300 months of income and take out 4% a year. In today's shekels and before tax; the time assumes 4% growth a year after inflation. Pension isn't counted.") }}</p>
+  {{ assumptions(fire_rate, edit=false) }}
 </section>
 {% for g in goals if not g.active %}
 <details class="card">

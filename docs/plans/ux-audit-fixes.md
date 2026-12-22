@@ -43,21 +43,23 @@ Files: `app/projection.py`, `app/templates/retirement.html`, `app/static/whatif.
 `app/templates/_ui.html` (new assumptions partial), `app/templates/overview.html`,
 `app/templates/goals.html`, `tests/test_projection.py`, `tests/test_web.py`.
 
-- [ ] 6. `projection.retirement`: return two parts that add up. `pension_income` (pension
+- [x] 6. `projection.retirement`: return two parts that add up. `pension_income` (pension
   and Hishtalmut balance ÷ conversion factor) plus `savings_income` (long-term and IRA at a
   4% withdrawal rate). Stop dividing liquid savings by the annuity factor. Test: the total
   equals the sum of the parts. Savings use 4%, pension uses the factor.
-- [ ] 7. `retirement.html`: one headline, "About {total} a month in retirement (today's
+- [x] 7. `retirement.html`: one headline, "About {total} a month in retirement (today's
   shekels, before tax)", with the split under it. The scenarios table and the Trinity
   paragraph use the same two parts. The What if? shows the same three numbers, and
   `whatif.js` mirrors the new formula. Test: the page shows one monthly figure for the
   Expected scenario, and the JS formula matches `projection` on a fixed input (existing
   mirror test pattern, if any; otherwise a Python test of the server-side GET).
-- [ ] 8. Assumptions chip partial: "4% a year after inflation · today's shekels · before tax ·
+- [x] 8. Assumptions chip partial: "4% a year after inflation · today's shekels · before tax ·
   Edit" linking to the matching Settings fields. Show it next to every projected number:
   retirement headline, What if?, the goal planner footnote, the Overview retirement range.
   Test: each of those pages renders the chip with the values from Settings.
-- [ ] 9. Rename "monthly" labels so the three meanings are distinct: "You've been saving
+  (On Goals the chip is on the early-retirement rule only. The planner compounds at each bucket's past
+  return, not adjusted for inflation, so "after inflation" would be wrong under its footnote.)
+- [x] 9. Rename "monthly" labels so the three meanings are distinct: "You've been saving
   {x} a month" (log average), "Your goals need {x} a month" (planner), "Try saving {x} a
   month" (slider).
 
