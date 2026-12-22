@@ -55,6 +55,7 @@ entry in `app/i18n.py`. Never word anything as advice. Tests go next to the feat
   g. After "Skip setup", a visible way back (e.g. a link on Settings or Overview while nothing is entered).
   Test: one test each for a-d and g; e and f by a render check.
 - [ ] 8. Full test run, update `STATUS.md` (what changed, test count), review, PR, preview.
+  Full test run done; the rest is open. The public repo has no `STATUS.md`, so changes are in `CHANGELOG.md`.
 
 ## How to test the whole thing
 

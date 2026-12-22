@@ -555,6 +555,16 @@ def undo_purchase(conn, applied: dict) -> None:
 TRANSFER_WORDING = re.compile(r"^(Buy|Sell)\s+(?:([\d.]+)\s+units?\s+of\s+)?(.+)$", re.IGNORECASE)
 
 
+def isolate(text: str, name: str) -> str:
+    """`text` with a Hebrew `name` isolated, so the two directions don't mix in an English sentence."""
+    return text.replace(name, f"\u2068{name}\u2069") if re.search("[\u0590-\u05ff]", name) else text
+
+
+def isolate_transfer(description: str) -> str:
+    m = TRANSFER_WORDING.match(description or "")
+    return isolate(description, m.group(3)) if m else description
+
+
 def transfer_fund(conn, t) -> dict:
     """Which fund a checklist line is about: {account_id, holding_id, units, action}. Lines
     made before transfers named their fund (or by an older version) only have the wording,

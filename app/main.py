@@ -374,7 +374,10 @@ def create_app() -> FastAPI:
         set_up_by = conn.execute("SELECT user FROM audit_log WHERE action IN ('setup_finished', 'setup_skipped') "
                                  "ORDER BY id DESC LIMIT 1").fetchone()
         welcome = None
-        if set_up_by and set_up_by["user"] != user["name"] and not db.get_setting(conn, f"welcomed:{user['id']}"):
+        if (set_up_by and set_up_by["user"] != user["name"] and not db.get_setting(conn, f"welcomed:{user['id']}")
+                # Someone who has done more than sign in already knows the app.
+                and not conn.execute("SELECT 1 FROM audit_log WHERE user = ? AND action NOT IN "
+                                     "('passkey_registered', 'login', 'logout')", (user["name"],)).fetchone()):
             welcome = set_up_by["user"]
             with transaction(conn):
                 db.set_setting(conn, f"welcomed:{user['id']}", date.today().isoformat())
@@ -483,7 +486,7 @@ def create_app() -> FastAPI:
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
             approvers=approvers, plan=logic.plan_fingerprint(conn, session),
-            transfers=[{**dict(t), **logic.transfer_fund(conn, t)}
+            transfers=[{**dict(t), **logic.transfer_fund(conn, t), "description": logic.isolate_transfer(t["description"])}
                        for t in conn.execute("SELECT * FROM transfers WHERE session_id = ? ORDER BY id", (session["id"],))],
             fund_choices=conn.execute("SELECT id, name FROM accounts WHERE active = 1 AND bucket NOT IN ('pension', 'hishtalmut') "
                                       "AND id NOT IN (SELECT account_id FROM holdings WHERE active = 1) ORDER BY name").fetchall(),

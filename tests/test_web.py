@@ -564,3 +564,17 @@ def test_hebrew_names_are_isolated_and_setup_says_to_tick(client):
     client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
     client.db.commit()
     assert "Tick “I understand” to continue." in client.get("/setup?step=goals").text
+
+
+def test_no_welcome_for_someone_already_using_the_app(client):
+    client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('x', 'Alex', 'setup_finished'), "
+                      "('x', 'Partner', 'login'), ('x', 'Partner', 'plan_saved')")
+    client.db.commit()
+    client.switch("Partner")
+    assert "set up this app" not in client.get("/").text
+
+
+def test_hebrew_fund_in_a_transfer_is_isolated():
+    from app import logic
+    assert logic.isolate_transfer("Buy 5 units of קרן 1") == "Buy 5 units of \u2068קרן 1\u2069"
+    assert logic.isolate_transfer("Invest in Long-term savings") == "Invest in Long-term savings"
