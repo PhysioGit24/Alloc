@@ -424,6 +424,16 @@ def create_app() -> FastAPI:
         if not alloc:
             alloc = {logic.DEFAULT_DESTINATION: session["savings_amount"]}
         taken = logic.withdrawals(conn, session["id"])
+        usual = sum(planner.recent_monthly(conn, b) for b in BUCKETS)
+        # The same "Your goals need" figure as the Goals page.
+        goals_need = sum(p.monthly_needed for p in planner.goal_plans(conn)
+                         if p.months_left and p.status not in ("past_due", "unreachable"))
+        last = conn.execute("SELECT savings_amount FROM sessions WHERE status = 'approved' AND month < ? "
+                            "ORDER BY month DESC LIMIT 1", (month,)).fetchone()
+        # A plan can be saved as ₪0, so the amount alone doesn't say whether one was.
+        saved = bool(session["savings_amount"]) or conn.execute(
+            "SELECT 1 FROM audit_log WHERE action = 'plan_saved' AND json_extract(detail, '$.month') = ? LIMIT 1",
+            (month,)).fetchone() is not None
         # One step per screen. Without ?step= the session opens where it left off:
         # the amount until one is saved, then the split.
         step = request.query_params.get("step")
@@ -436,6 +446,7 @@ def create_app() -> FastAPI:
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
             session=session, alloc=alloc, hints=hints, taken=taken,
+            usual=usual, goals_need=goals_need, last=last, saved=saved,
             calcs=logic.calculator_results(conn, session),
             suggestion=planner.suggest_split(conn, session["savings_amount"]) if session["savings_amount"] else [],
             approvers=approvers,

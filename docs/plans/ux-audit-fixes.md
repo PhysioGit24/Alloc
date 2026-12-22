@@ -86,7 +86,7 @@ Files: `app/planner.py`, `app/main.py`, `app/templates/goals.html`,
 Files: `app/main.py` (session routes), `app/templates/session.html`, `app/logic.py`,
 `tests/test_web.py`, `tests/test_logic.py`.
 
-- [ ] 13. Amount step: pre-fill with the recent average and show "Your goals need {x} ·
+- [x] 13. Amount step: pre-fill with the recent average and show "Your goals need {x} ·
   last month {y}" under the box. Test: the step renders both numbers and the pre-filled value.
 - [ ] 14. Server-side messages instead of a silent reload: a negative amount, text or an
   empty box redirect with `_err` and a plain message ("Type an amount such as 3,000. To

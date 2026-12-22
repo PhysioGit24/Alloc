@@ -273,3 +273,23 @@ def test_adding_a_withdrawal_keeps_a_custom_split(client):
     assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 200000), ("short_term", 600000)]
     client.post(plan, data={"savings_amount": "9000", "next": "split"})
     assert [tuple(r) for r in client.db.execute(split)] == [("long_term", 900000)]
+
+
+def _past_months(client, amount):
+    """Three approved months that each put `amount` agorot into long-term savings."""
+    for month in ("2026-07", "2026-08", "2026-09"):
+        s = client.db.execute("INSERT INTO sessions (month, savings_amount, created_at) VALUES (?, ?, 'x')",
+                              (month, amount)).lastrowid
+        client.db.execute("INSERT INTO allocations (session_id, bucket, amount) VALUES (?, 'long_term', ?)", (s, amount))
+        client.db.execute("UPDATE sessions SET status = 'approved', approved_at = 'x' WHERE id = ?", (s,))
+    client.db.commit()
+
+
+def test_amount_step_prefills_the_recent_average_and_shows_context(client):
+    _past_months(client, 500_000)
+    client.db.execute("INSERT INTO goals (name, bucket, target_amount, target_date) "
+                      "VALUES ('Trip', 'short_term', 1200000, '2099-01-01')")
+    client.db.commit()
+    page = client.get("/session/2026-10?step=amount").text
+    assert 'value="5000"' in page
+    assert "Your goals need \u2066₪" in page and "last month \u2066₪5,000" in page
