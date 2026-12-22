@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from app import logic, returns
+from app import logic, planner, returns
 
 
 def add_account(conn, name, bucket, **kw):
@@ -121,3 +121,30 @@ def test_returns_page_renders(client):
     page = client.get("/returns").text
     assert "Not enough history yet" in page and "Pension" in page
 
+
+
+def test_withdrawal_lowers_net_inflow_and_recent_average(conn):
+    add_approved_allocation(conn, "2025-01", "long_term", 10_000_00, "2025-01-01T00:00:00")
+    add_approved_allocation(conn, "2025-02", "long_term", 2_000_00, "2025-02-01T00:00:00")
+    inflow = -sum(cf for _, cf in returns._deposit_flows(conn, "long_term"))
+    pace = planner.recent_monthly(conn, "long_term")
+    # A locked month can't be reopened, so the same month is built again with the withdrawal.
+    conn.execute("INSERT INTO sessions (month, savings_amount, status, created_at) VALUES ('2025-03', 0, 'draft', 'x')")
+    new = conn.execute("SELECT id FROM sessions WHERE month = '2025-03'").fetchone()["id"]
+    conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', ?, 'x')",
+                 (new, 3_000_00))
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = '2025-03-01T00:00:00' WHERE id = ?", (new,))
+    assert -sum(cf for _, cf in returns._deposit_flows(conn, "long_term")) == inflow - 3_000_00
+    assert planner.recent_monthly(conn, "long_term") == (10_000_00 + 2_000_00 - 3_000_00) // 3 < pace
+
+
+def test_window_keeps_withdrawals_before_its_first_deposit(conn):
+    add_approved_allocation(conn, "2025-01", "long_term", 10_000_00, "2025-01-01T00:00:00")
+    conn.execute("INSERT INTO sessions (month, savings_amount, status, created_at) VALUES ('2026-01', 0, 'draft', 'x')")
+    sid = conn.execute("SELECT id FROM sessions WHERE month = '2026-01'").fetchone()["id"]
+    conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, created_at) VALUES (?, 'long_term', ?, 'x')",
+                 (sid, 3_000_00))
+    conn.execute("UPDATE sessions SET status = 'approved', approved_at = '2026-01-10T00:00:00' WHERE id = ?", (sid,))
+    add_approved_allocation(conn, "2026-06", "long_term", 1_000_00, "2026-06-01T00:00:00")
+    assert returns._deposit_flows(conn, "long_term", "2026-01-01", "2026-12-31") == [
+        (date(2026, 1, 10), 3_000_00), (date(2026, 6, 1), -1_000_00)]

@@ -119,6 +119,14 @@ CREATE TABLE IF NOT EXISTS allocations (
     amount INTEGER NOT NULL,
     PRIMARY KEY (session_id, bucket)
 );
+CREATE TABLE IF NOT EXISTS withdrawals (
+    id INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL REFERENCES sessions(id),
+    bucket TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS snapshots (
     id INTEGER PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES accounts(id),
@@ -231,6 +239,15 @@ CREATE TRIGGER IF NOT EXISTS allocations_locked_del BEFORE DELETE ON allocations
 WHEN (SELECT status FROM sessions WHERE id = OLD.session_id) = 'approved'
 BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
 CREATE TRIGGER IF NOT EXISTS allocations_locked_upd BEFORE UPDATE ON allocations
+WHEN EXISTS (SELECT 1 FROM sessions WHERE id IN (OLD.session_id, NEW.session_id) AND status = 'approved')
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS withdrawals_locked_ins BEFORE INSERT ON withdrawals
+WHEN (SELECT status FROM sessions WHERE id = NEW.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS withdrawals_locked_del BEFORE DELETE ON withdrawals
+WHEN (SELECT status FROM sessions WHERE id = OLD.session_id) = 'approved'
+BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
+CREATE TRIGGER IF NOT EXISTS withdrawals_locked_upd BEFORE UPDATE ON withdrawals
 WHEN EXISTS (SELECT 1 FROM sessions WHERE id IN (OLD.session_id, NEW.session_id) AND status = 'approved')
 BEGIN SELECT RAISE(ABORT, 'approved months are locked'); END;
 CREATE TRIGGER IF NOT EXISTS approvals_locked_ins BEFORE INSERT ON approvals

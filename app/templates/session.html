@@ -18,6 +18,7 @@
     <li><div class="main"><strong>{{ _(BUCKETS[bucket]) }}</strong></div><div class="side-val">{{ amount|money }}</div></li>
     {% endfor %}
   </ul>
+  {% for w in taken %}<p>{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}</p>{% endfor %}
   {% if session.notes %}<p class="muted">{{ session.notes }}</p>{% endif %}
 </section>
 {% if transfers %}
@@ -91,6 +92,17 @@
          placeholder="₪0" value="{{ session.savings_amount|money_input }}">
   <input type="hidden" name="notes" value="{{ session.notes or '' }}">
   <input type="hidden" name="next" value="split">
+  <details class="card"{{ ' open' if taken }}>
+    <summary>{{ _('We took money out this month') }}</summary>
+    {% for w in taken %}
+    <label class="inline">{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}
+      <span><input type="checkbox" name="withdraw_remove" value="{{ w.bucket }}"> {{ _('Remove') }}</span></label>
+    {% endfor %}
+    <label>{{ _('Amount taken out') }} <input name="withdraw_amount" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off"></label>
+    <label>{{ _('Taken from') }} <select name="withdraw_bucket">
+      {% for key, label in BUCKETS.items() %}<option value="{{ key }}">{{ _(label) }}</option>{% endfor %}</select></label>
+    <label>{{ _('What was it for? (optional)') }} <input name="withdraw_note" maxlength="200" autocomplete="off"></label>
+  </details>
   {% for h in hints %}<p class="banner">{{ h|tr }}</p>{% endfor %}
   <div class="step-nav"><a class="back" href="/session/{{ m }}?step=balances">{{ _('Back') }}</a></div>
   <button class="primary block">{{ _('Continue') }}</button>
@@ -180,6 +192,7 @@
     <li><div class="main"><strong>{{ _(BUCKETS[bucket]) }}</strong></div><div class="side-val">{{ amount|money }}</div></li>
     {% endfor %}
   </ul>
+  {% for w in taken %}<p>{{ _('Took out {amount} from {bucket}', amount=w.amount|money, bucket=_(BUCKETS[w.bucket])) }}{% if w.note %} · <bdi>{{ w.note }}</bdi>{% endif %}</p>{% endfor %}
 </section>
 <p class="muted">{% if approvers %}{{ _('Approved so far by {names}. Waiting for the other partner.', names=approvers|and_list) }}{% else %}{{ _('Each of you approves on your own device. The month locks once you both have; any later change resets the approvals.') }}{% endif %}</p>
 {% if user.name not in approvers %}

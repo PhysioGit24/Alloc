@@ -6,6 +6,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - A "not investment, tax or pension advice" disclaimer: ticked once in setup, and shown on the split, buy, add-fund and Settings screens
 
+### Money taken out
+
+- The monthly amount step can record money you took out of a bucket. It locks with the month, shows in the decision log, and lowers returns' net money in and your recent saving average
+
 ### Import from a broker file
 
 - Import funds and every purchase from an Excellence export file (transactions, and optionally holdings). Nothing is saved until you confirm the preview; the files and your account number are never stored

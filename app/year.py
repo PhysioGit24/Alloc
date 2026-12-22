@@ -71,7 +71,10 @@ def yearly_allocations(conn, year: int) -> dict:
     for r in rows:
         by_bucket[r["bucket"]] = by_bucket.get(r["bucket"], 0) + r["amount"]
         by_month[r["month"]] = by_month.get(r["month"], 0) + r["amount"]
-    return {"total": sum(by_bucket.values()), "by_bucket": by_bucket, "by_month": by_month}
+    taken_out = conn.execute(
+        "SELECT COALESCE(SUM(w.amount), 0) FROM withdrawals w JOIN sessions s ON s.id = w.session_id "
+        "WHERE s.status = 'approved' AND s.month LIKE ?", (f"{year}-%",)).fetchone()[0]
+    return {"total": sum(by_bucket.values()), "taken_out": taken_out, "by_bucket": by_bucket, "by_month": by_month}
 
 
 def checklist_state(conn, year: int) -> set[str]:
@@ -124,7 +127,7 @@ def summary(conn, year: int, today: date | None = None) -> dict:
 
     income = get_setting(conn, f"income_{year}")
     income_val = int(income) if income and income.strip().lstrip("-").isdigit() else None
-    savings_rate = (alloc["total"] / income_val * 100) if income_val else None
+    savings_rate = ((alloc["total"] - alloc["taken_out"]) / income_val * 100) if income_val else None
 
     return {
         "year": year, "has_data": True, "alloc": alloc, "nw_start": nw_start, "nw_end": nw_end,
