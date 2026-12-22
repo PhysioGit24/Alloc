@@ -595,7 +595,9 @@ main.trade { max-width: 720px; }
 .trade > .sec > .card { background: none; border: 0; padding: 0; margin: 24px 0 0; }  /* no boxes inside the page */
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .topbar h1 { margin: 0; }
-.mark { font-weight: 700; font-size: 13px; }
+.mark { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+@media (min-width: 900px) { .mark img { display: none; } }
+.logo { display: block; margin-bottom: 16px; }
 .status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--muted); background: none; padding: 0; }
 .sq { width: 6px; height: 6px; background: var(--good); display: inline-block; }
 .stale .sq { background: var(--ctl); }

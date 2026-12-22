@@ -578,3 +578,10 @@ def test_hebrew_fund_in_a_transfer_is_isolated():
     from app import logic
     assert logic.isolate_transfer("Buy 5 units of קרן 1") == "Buy 5 units of \u2068קרן 1\u2069"
     assert logic.isolate_transfer("Invest in Long-term savings") == "Invest in Long-term savings"
+
+
+def test_logo_files_are_served(client):
+    for icon in client.get("/manifest.json").json()["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    assert client.get("/static/apple-touch-icon.png").status_code == 200
+    assert 'src="/static/icon.svg"' in client.get("/login").text
