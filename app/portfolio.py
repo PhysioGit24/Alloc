@@ -47,16 +47,20 @@ def locked_ids(conn) -> set[int]:
 
 
 def liquidity(conn, values: dict, today: date | None = None) -> dict:
-    """Savings by how soon they can be used, plus what unlocks in which year."""
+    """Savings by how soon they can be used, what unlocks in which year, and the Hishtalmut
+    funds that can't say because their opening date is missing."""
     totals = {"available": 0, "invested": 0, "locked": 0}
     unlocks: dict[int, int] = {}
+    undated = []
     for acc in conn.execute("SELECT * FROM accounts WHERE active = 1"):
         if acc["id"] in values:
             kind, year = liquidity_of(acc, today)
             totals[kind] += values[acc["id"]][0]
+            if acc["bucket"] == "hishtalmut" and kind == "locked" and not year:
+                undated.append(acc)
             if year:
                 unlocks[year] = unlocks.get(year, 0) + values[acc["id"]][0]
-    return {**totals, "unlocks": dict(sorted(unlocks.items()))}
+    return {**totals, "unlocks": dict(sorted(unlocks.items())), "undated": undated}
 
 
 def market_price(conn, account) -> int | None:

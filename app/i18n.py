@@ -270,7 +270,7 @@ HE = {
     # Returns
     "Our actual money-weighted annual return per portfolio, compared with the S&P 500 as if the same deposits had bought it instead. An estimate from the deposits and balances on file.":
         "התשואה השנתית בפועל של כל תיק, משוקללת לפי ההפקדות, לעומת S&P 500 כאילו אותן הפקדות היו קונות אותו. הערכה לפי ההפקדות והיתרות שנרשמו.",
-    "We'll show your real return after 3 months of approved sessions.": "נציג את התשואה האמיתית שלכם אחרי 3 חודשים של מפגשים מאושרים.",
+    "We'll show your real return 3 months after your first approved deposit.": "נציג את התשואה האמיתית שלכם 3 חודשים אחרי ההפקדה המאושרת הראשונה.",
     "{portfolio}, ours and the S&P 500": "{portfolio}, שלנו ו־S&P 500", "Period": "תקופה", "Us": "אנחנו", "Difference": "הפרש",
     "Since start": "מההתחלה", "Last 12 months": "12 החודשים האחרונים", "Pension & Keren Hishtalmut": "פנסיה וקרן השתלמות",
     "Deposits are payroll-automatic with no logged amounts, so this is each fund's own published return, not a money-weighted figure of ours.":

@@ -376,7 +376,8 @@ def create_app() -> FastAPI:
 
         return render(
             request, "overview.html", user,
-            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], **passkey_notices(user),
+            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
+            has_items=bool(conn.execute("SELECT 1 FROM net_items WHERE active = 1").fetchone()), **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,

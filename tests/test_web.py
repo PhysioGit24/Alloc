@@ -417,7 +417,7 @@ def test_liquidity_bar_adds_up_to_net_worth(client):
     page = plain(client.get("/").text)
     bar = page.split('id="liquidity"')[1].split("</section>")[0]
     for text in ("Available now", "₪65,000", "Invested, can sell", "₪18,000", "Locked", "₪44,000",
-                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"', "Savings only."):
+                 f"₪8,000 unlocks in {unlocks}", 'class="liquidity"'):
         assert text in bar, text
 
 
@@ -438,3 +438,19 @@ def test_login_explains_passkeys_on_a_new_install(client):
     client.db.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (1, x'01', x'02', 'x')")
     client.db.commit()
     assert "A passkey signs you in" not in client.get("/login").text
+
+
+def test_overview_asks_for_a_missing_hishtalmut_date(client):
+    acc = client.db.execute("INSERT INTO accounts (name, bucket) VALUES ('Undated fund', 'hishtalmut')").lastrowid
+    client.db.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, date('now'), 100000, 'entered', 'x')", (acc,))
+    client.db.commit()
+    page = client.get("/").text
+    assert 'aria-label="Ours to use"' in page
+    bar = page.split('id="liquidity"')[1].split("</section>")[0]
+    assert "Undated fund" in bar and f'href="/accounts/{acc}/edit">set the opening date</a>' in bar
+
+
+def test_overview_points_to_net_worth_for_assets_and_debts(client):
+    assert "Savings only." not in client.get("/").text
+    client.post("/networth", data={"name": "Mortgage", "kind": "liability", "value": "100"})
+    assert "Savings only." in client.get("/").text  # even with no savings to draw a bar of
