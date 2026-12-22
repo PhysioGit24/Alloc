@@ -475,7 +475,8 @@ def fetch_fund_info(source: str, fund_id: str) -> dict:
 # (confirmed directly), but a browser-like User-Agent is - the default urllib one
 # gets a connection reset.
 
-CBS_CPI_URL = "https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false"
+# Without PageSize only the latest 100 months come back.
+CBS_CPI_URL = "https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&PageSize=1000"
 CBS_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -483,20 +484,29 @@ CBS_USER_AGENT = (
 
 
 def parse_cbs_cpi(data: dict) -> list[tuple[str, float]]:
-    """-> [(YYYY-MM, index value)]. `currBase.value` is the index on the series'
-    current base (currently "2024 average" = 100) - the base itself doesn't matter
-    for this app, since only the ratio between two dates is ever used."""
-    out = []
+    """-> [(YYYY-MM, index value)], all on the latest base. CBS gives each month on the
+    base in force then; a new base is "year N average = 100", so older values are
+    linked by N's average on the old base (within 0.03% of CBS's own calculator)."""
+    months = {}
     for series in data.get("month", []):
         for row in series.get("date", []):
             year, month = row.get("year"), row.get("month")
             base = row.get("currBase") or {}
-            value = base.get("value")
-            if year and month and value is not None:
-                out.append((f"{year:04d}-{month:02d}", float(value)))
+            if year and month and base.get("value") is not None:
+                months[year, month] = (base.get("baseDesc", ""), float(base["value"]))
+    out, factor, newer = [], 1.0, None
+    for (year, month), (desc, value) in sorted(months.items(), reverse=True):
+        if newer and desc != newer:
+            n = newer.split()[0]
+            old = [v for (y, _), (d, v) in months.items() if str(y) == n and d == desc]
+            if len(old) != 12:  # nothing to link with (the 1950s): stop rather than guess
+                break
+            factor *= 1200 / sum(old)
+        newer = desc
+        out.append((f"{year:04d}-{month:02d}", value * factor))
     if not out:
         raise SourceError("CBS: no CPI values in response")
-    return sorted(set(out))
+    return out[::-1]
 
 
 def fetch_cbs_cpi() -> list[tuple[str, float]]:

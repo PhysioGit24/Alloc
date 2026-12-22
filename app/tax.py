@@ -60,10 +60,14 @@ def foreign_fx_tax(cost_fx: float, value_fx: float, rate_now: float, cost_ils: i
     return {"taxable_gain": 0, "deductible_loss": 0}
 
 
-def cpi_at(conn, on_or_before: str) -> float | None:
+def cpi_at(conn, day: str) -> float | None:
+    """The index last published before `day` (YYYY-MM-DD)."""
+    d = date.fromisoformat(day)
+    # CBS publishes on the 15th, sometimes a day early, so the 15th may be a month off.
+    year, month = divmod(d.year * 12 + d.month - 1 - (1 if d.day >= 16 else 2), 12)
     row = conn.execute(
         "SELECT value FROM market_data WHERE source = 'cbs' AND kind = 'cpi' AND date <= ? ORDER BY date DESC LIMIT 1",
-        (on_or_before[:7],),
+        (f"{year:04d}-{month + 1:02d}",),
     ).fetchone()
     return row["value"] if row else None
 
@@ -75,7 +79,7 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
     method = account["tax_method"] or ("ils_cpi" if (account["currency"] or "ILS").upper() == "ILS" else "foreign_fx")
     out = {
         "account": account, "value": value, "method": method, "cost": None, "cost_unknown": False,
-        "approx_date": False, "approx_fx": False, "nominal_gain": 0, "taxable_gain": 0,
+        "approx_date": False, "approx_fx": False, "approx_cpi": False, "nominal_gain": 0, "taxable_gain": 0,
         "deductible_loss": 0, "note": "",
     }
     # Units bought on a known day have a known cost; only without one does the typed amount count.
@@ -105,6 +109,7 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
             r = ils_cpi_tax(invested, nominal_gain, cpi_now / cpi_then - 1)
         else:
             r = {"taxable_gain": max(0, nominal_gain), "deductible_loss": max(0, -nominal_gain), "inflationary_amount": 0}
+            out["approx_cpi"] = True
             out["note"] = "CPI unavailable - showing the nominal gain, not inflation-adjusted."
         out.update(r)
         return out

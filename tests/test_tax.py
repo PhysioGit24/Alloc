@@ -32,6 +32,13 @@ def test_parse_cbs_cpi():
         sources.parse_cbs_cpi({"month": []})
 
 
+def test_parse_cbs_cpi_links_older_bases():
+    row = lambda y, m, base, v: {"year": y, "month": m, "currBase": {"baseDesc": base, "value": v}}
+    rows = [row(2024, m, "2022 x", 110.0) for m in range(1, 13)] + [row(2025, 1, "2024 x", 101.0)]
+    out = dict(sources.parse_cbs_cpi({"month": [{"date": rows}]}))
+    assert out["2025-01"] == 101.0 and out["2024-06"] == pytest.approx(100.0)
+
+
 # ---- ils_cpi_tax (pure) ---------------------------------------------------------
 
 def test_ils_cpi_tax_positive_inflation():
@@ -91,12 +98,12 @@ def test_fund_tax_cpi_unavailable_falls_back_to_nominal(conn):
     acc_id = add(conn, "ILS fund", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
     acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
     r = tax.fund_tax(conn, acc, value=150_00, today="2026-01-01")  # no CPI rows seeded at all
-    assert r["taxable_gain"] == 5000 and "CPI unavailable" in r["note"]
+    assert r["taxable_gain"] == 5000 and "CPI unavailable" in r["note"] and r["approx_cpi"]
 
 
 def test_fund_tax_ils_cpi_uses_seeded_cpi(conn):
     conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
-                     [("2024-01", 100.0), ("2026-01", 105.0)])
+                     [("2023-11", 100.0), ("2025-11", 105.0)])
     acc_id = add(conn, "ILS fund", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
     acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc_id,)).fetchone()
     r = tax.fund_tax(conn, acc, value=150_00, today="2026-01-01")
@@ -115,7 +122,7 @@ def test_fund_tax_foreign_fx_missing_rate(conn):
 
 def test_portfolio_tax_offsets_gains_and_losses_and_carries_forward(conn):
     conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
-                     [("2024-01", 100.0), ("2026-01", 105.0)])
+                     [("2023-11", 100.0), ("2025-11", 105.0)])
     gain = add(conn, "Gainer", "long_term", currency="ILS", invested=100_00, invested_date="2024-01-01")
     enter(conn, gain, 150_00, "2026-01-01")  # nominal gain 50_00, inflation-adjusted taxable_gain 4500
     loss = add(conn, "Loser", "short_term", currency="ILS", invested=200_00, invested_date="2024-01-01")
@@ -252,8 +259,8 @@ def test_foreign_fx_on_ils_quoted_fund_uses_tax_currency(conn):
     assert r["taxable_gain"] == 3_000_00
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="sell-calculator PR 1 step 4")
-@pytest.mark.parametrize("day, index", [("2024-01-10", 101.0), ("2024-01-20", 102.0)])
+@pytest.mark.parametrize("day, index", [("2024-01-10", 101.0), ("2024-01-15", 101.0),
+                                        ("2024-01-16", 102.0), ("2024-01-20", 102.0)])
 def test_cpi_at_is_last_published_before_the_day(conn, day, index):
     conn.executemany("INSERT INTO market_data VALUES ('cbs', '120010', ?, 'cpi', ?, '', 'x')",
                      [("2023-10", 100.0), ("2023-11", 101.0), ("2023-12", 102.0), ("2024-01", 103.0)])

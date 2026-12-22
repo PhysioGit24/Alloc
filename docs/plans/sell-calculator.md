@@ -93,8 +93,8 @@ Files: `app/tax.py`, `app/db.py`, account form and routes, Settings, `app/i18n.p
 - [x] 1. Add `accounts.tax_currency` (additive, default empty). `foreign_fx` uses it, falling back to `currency` only when that isn't ILS. If neither gives a foreign currency, return "tax currency missing" instead of using 1.0.
 - [x] 2. Add a small dated table of verified tax indexes by TASE number, with the source link. Start with the two funds above. Suggest the value; never change a saved choice silently.
 - [x] 3. Ask about any other Irish fund: "Is the tax index CPI or a currency? Look for בסיס ההצמדה in the fund's tax annex on Maya."
-- [ ] 4. Replace `cpi_at(day)` with "last published before the day": from the 16th, last month's index; until the 15th, the month before. CBS sometimes publishes a day early, so the 15th can be one month off. Accept and document that.
-- [ ] 5. Check that the CBS request returns history back to the oldest lot. A missing index must show as an estimate.
+- [x] 4. Replace `cpi_at(day)` with "last published before the day": from the 16th, last month's index; until the 15th, the month before. CBS sometimes publishes a day early, so the 15th can be one month off. Accept and document that.
+- [x] 5. Check that the CBS request returns history back to the oldest lot. A missing index must show as an estimate.
 - [ ] 6. Split surtax into its 3% and 2% parts. Ask each person for other taxable income this year; without it, show "can't estimate surtax".
 - [ ] 7. Keep rates and thresholds together with "last checked" and tax year. Warn when the year is newer.
 
