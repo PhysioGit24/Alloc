@@ -37,7 +37,7 @@ credit) or a missing field: no suggestion, with a plain reason. Never guess a nu
 
 ## Steps
 
-- [ ] 1. `app/riseup.py`: `fetch(token, path, params)`, `RiseUpError` with plain messages, `suggest(...)` as a
+- [x] 1. `app/riseup.py`: `fetch(token, path, params)`, `RiseUpError` with plain messages, `suggest(...)` as a
   pure function over the two parsed responses. Test: `tests/test_riseup.py` with made-up JSON in
   `tests/fixtures/riseup/` (ok, 401, 403, 429, 5xx, timeout, redirect refused, too large, not JSON,
   missing fields, no accounts, weekly categories ended/current, savings category skipped, negative result).
