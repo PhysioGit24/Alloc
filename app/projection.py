@@ -104,6 +104,11 @@ def future_value(balance: int, monthly: int, years: int, rate: float) -> int:
     return round(grown + contributions)
 
 
+def chart_series(balance: int, monthly: int, savings: int, savings_monthly: int, years: int, scenarios) -> dict:
+    return {name: [(str(y), future_value(balance, monthly, y, rate) + future_value(savings, savings_monthly, y, rate))
+                   for y in range(years + 1)] for name, rate in scenarios}
+
+
 def retirement(conn, values: dict | None = None) -> dict:
     from . import planner  # here, because planner imports this module
 
@@ -135,11 +140,7 @@ def retirement(conn, values: dict | None = None) -> dict:
     # What an extra 500 a month changes, in whichever scenario is "Expected".
     extra = future_value(0, 500_00, years, scenarios[1][1])
     # Year-by-year path per scenario, for the band chart on the Retirement page.
-    chart_series = {
-        name: [(str(y), future_value(balance, monthly, y, rate) + future_value(savings, savings_monthly, y, rate))
-               for y in range(years + 1)]
-        for name, rate in scenarios
-    } if years > 0 else None
+    chart = chart_series(balance, monthly, savings, savings_monthly, years, scenarios) if years > 0 else None
     # The Trinity Study's well-known 4%-withdrawal-rate heuristic, applied to the
     # Expected scenario - a plain-language sufficiency check, not a simulation.
     expenses = int(get_setting(conn, "monthly_expenses") or 0)
@@ -152,7 +153,7 @@ def retirement(conn, values: dict | None = None) -> dict:
         "balance": balance, "years": years, "monthly": monthly, "factor": factor, "basis": basis,
         "history_years": record[1] if record else 0, "assumed_rate": SCENARIOS[1][1], "full_history": FULL_HISTORY_YEARS,
         "scenarios": rows, "extra_500": {"balance": extra, "monthly_pension": round(extra / factor)},
-        "chart": chart_series, "sufficiency": sufficiency,
+        "chart": chart, "sufficiency": sufficiency,
     }
 
 

@@ -209,6 +209,9 @@ async def register_verify(request: Request):
         # A new person starts in their browser's language; someone adding a passkey keeps theirs.
         language = "he" if request.headers.get("accept-language", "").lower().startswith(("he", "iw")) else "en"
         existed = conn.execute("SELECT 1 FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
+        # Two invitations may be out at once; the limit holds when they are used, too.
+        if not existed and conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] >= MAX_USERS:
+            raise HTTPException(403, "This invite code is invalid or has expired.")
         conn.execute("INSERT OR IGNORE INTO users (name, created_at, language) VALUES (?, ?, ?)",
                      (invite["user_name"], now(), language))
         user = conn.execute("SELECT * FROM users WHERE name = ?", (invite["user_name"],)).fetchone()

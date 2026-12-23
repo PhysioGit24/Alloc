@@ -210,3 +210,30 @@ def test_an_added_passkey_is_announced(raw, monkeypatch):
     assert "A new passkey was added on" in raw.get("/passkeys").text
     raw.post("/passkeys/notice/dismiss")
     assert "A new passkey was added" not in raw.get("/passkeys").text
+
+
+def test_inviting_the_partner_from_the_app(raw):
+    register(raw, Authenticator())
+    me = rows(raw, "SELECT name FROM users")[0][0]
+    for taken in (me.upper(), "  ", "x" * 41):
+        assert "not already used" in raw.post("/passkeys/invite", data={"name": taken}).text, taken
+    typo = raw.post("/passkeys/invite", data={"name": "Partnr"})
+    page = raw.post("/passkeys/invite", data={"name": "Partner"})
+    code = re.search(r"/register\?code=([\w-]+)", typo.text)[1]
+    assert raw.post("/auth/register/options", json={"code": code}).status_code == 403
+    assert open_link(another(raw), Authenticator(b"partner-device-1"), page).status_code == 200
+    assert "Invite your partner" not in raw.get("/passkeys").text
+    raw.post("/passkeys/invite", data={"name": "Third"})
+    assert rows(raw, "SELECT COUNT(*) FROM invites WHERE user_name = 'Third'") == [(0,)]
+
+
+def test_the_people_limit_holds_when_a_link_is_used(raw):
+    register(raw, Authenticator())
+    links = [auth.create_invite(raw.db, name) for name in ("Second", "Third")]
+    answers = []
+    for n, code in enumerate(links):
+        device, tc = Authenticator(b"limit-device-00%d" % n), another(raw)
+        options = tc.post("/auth/register/options", json={"code": code}).json()
+        answers.append(tc.post("/auth/register/verify", json=device.create(options)).status_code)
+    assert answers == [200, 403]
+    assert rows(raw, "SELECT COUNT(*) FROM users") == [(2,)]

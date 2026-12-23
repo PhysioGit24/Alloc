@@ -128,6 +128,10 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
         "total": total, "income": projection.retirement_income(pension_total, savings_total, factor),
         "withdrawal_rate": projection.WITHDRAWAL_RATE,
         "current_plan_total": current_plan_total, "difference": total - current_plan_total,
+        "chart": band_chart(projection.chart_series(
+            pension_balance, monthly_pension, savings_balance, monthly_savings, years,
+            [(name, rate + r - projection.SCENARIOS[1][1]) for name, r in projection.SCENARIOS]))
+        if years > 0 else None,
     }
 
 
@@ -295,7 +299,7 @@ def create_app() -> FastAPI:
 
     # ---- overview ------------------------------------------------------------
 
-    OVERVIEW_RANGES = {"1w": ("1W", 7), "1m": ("1M", 30), "1y": ("1Y", 365), "all": ("All", None), "retire": ("Retirement", None)}
+    OVERVIEW_RANGES = {"1m": ("1M", 30), "1y": ("1Y", 365), "all": ("All", None), "retire": ("Retirement", None)}
 
     def map_tiles(funds: list[dict], lang: str, more_href: str) -> list[dict]:
         """Today's map: one tile per fund, sized by value and shaded by today's price change,
@@ -605,7 +609,7 @@ def create_app() -> FastAPI:
 
     @app.get("/audit", response_class=HTMLResponse)
     def audit_page(request: Request, user=Depends(current_user)):
-        rows = conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 200").fetchall()
+        rows = conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 50").fetchall()
         return render(request, "audit.html", user, rows=rows)
 
     # ---- retirement, tracks, net worth ---------------------------------------
@@ -632,7 +636,7 @@ def create_app() -> FastAPI:
         return render(
             request, "retirement.html", user, funds=funds, totals=totals,
             any_estimate=any(f["is_est"] for f in funds),
-            proj=proj, chart=band_chart(proj["chart"]) if proj["chart"] else None, whatif=whatif,
+            proj=proj, chart=whatif["chart"], whatif=whatif,
         )
 
     @app.get("/tracks", response_class=HTMLResponse)
@@ -1546,6 +1550,7 @@ def create_app() -> FastAPI:
             passkeys=conn.execute("SELECT * FROM credentials WHERE user_id = ? ORDER BY id", (user["id"],)).fetchall(),
             current=auth.current_passkey(request),
             others=conn.execute("SELECT * FROM users WHERE id != ? ORDER BY id", (user["id"],)).fetchall(),
+            can_invite=conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] < auth.MAX_USERS,
             **passkey_notices(user),
             reauth=request.query_params.get("reauth"),
             made=request.session.pop("invite_link", None),  # shown once, never in a URL
@@ -1593,6 +1598,24 @@ def create_app() -> FastAPI:
         show_link(request, user["name"], 0.25)
         with transaction(conn):
             audit(conn, user["name"], "device_link_created")
+        return RedirectResponse("/passkeys", status_code=303)
+
+    @app.post("/passkeys/invite")
+    def passkey_partner_invite(request: Request, user=Depends(current_user), name: str = Form("")):
+        if not auth.fresh_sign_in(request):
+            return sign_in_again()
+        name = " ".join(name.split())
+        taken = [r["name"].casefold() for r in conn.execute("SELECT name FROM users")]
+        # An existing name would add a passkey to that person's account instead.
+        if not 0 < len(name) <= 40 or name.casefold() in taken:
+            return RedirectResponse(f"/passkeys?{_err(ValueError('Type a name that is not already used.'))}", status_code=303)
+        if len(taken) >= auth.MAX_USERS:
+            return RedirectResponse("/passkeys", status_code=303)
+        with transaction(conn):
+            # Only the newest invitation works, so a mistyped one can't be used later.
+            conn.execute("UPDATE invites SET used = 1 WHERE used = 0 AND user_name NOT IN (SELECT name FROM users)")
+            audit(conn, user["name"], "partner_invited", {"user": name})
+        show_link(request, name, 24)
         return RedirectResponse("/passkeys", status_code=303)
 
     @app.post("/passkeys/recover/{member_id}")

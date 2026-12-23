@@ -36,6 +36,14 @@
   <p class="muted">{{ _('The link works once, for 15 minutes.') }}</p>
   <button class="primary">{{ _('Add a passkey on another device') }}</button>
 </form>
+{% if can_invite %}
+<form method="post" action="/passkeys/invite" class="card stack">
+  <h2>{{ _('Invite your partner') }}</h2>
+  <p class="muted">{{ _('They get their own sign-in and see the same household. The link works once, for 24 hours.') }}</p>
+  <label>{{ _('Their name') }} <input name="name" required maxlength="40" autocomplete="off"></label>
+  <button>{{ _('Make an invitation link') }}</button>
+</form>
+{% endif %}
 {% for o in others %}
 <form method="post" action="/passkeys/recover/{{ o.id }}" class="card stack">
   <p class="muted">{{ _("If {name} can't sign in, make a link that works once, for 24 hours. They will see that you did.", name=o.name) }}</p>

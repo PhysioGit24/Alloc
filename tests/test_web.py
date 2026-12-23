@@ -585,3 +585,19 @@ def test_logo_files_are_served(client):
         assert client.get(icon["src"]).status_code == 200
     assert client.get("/static/apple-touch-icon.png").status_code == 200
     assert 'src="/static/icon.svg"' in client.get("/login").text
+
+
+def test_retirement_chart_follows_the_what_if_numbers(client):
+    client.db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('years_to_retirement', '20')")
+    client.db.commit()
+    chart = lambda q: client.get("/retirement" + q).text.split('id="whatif-chart"')[1].split("</figure>")[0]
+    assert chart("?pension_monthly=1000") != chart("?pension_monthly=9000")
+
+
+def test_activity_log_shows_the_last_fifty_and_the_week_range_is_gone(client):
+    for n in range(60):
+        client.db.execute("INSERT INTO audit_log (ts, user, action) VALUES ('2026-01-01T00:00:00', 'Alex', ?)", (f"act{n:02}",))
+    client.db.commit()
+    log = client.get("/audit").text
+    assert "act59" in log and "act09" not in log
+    assert "range=1w" not in client.get("/").text

@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Open audit items
+
+- The other person can be invited from Settings, Your passkeys, instead of a terminal
+- The retirement chart moved into the What if? card and follows the sliders
+- The new-goal form opens when asked for; the Overview chart drops the 1-week button; the activity log shows the last 50 entries
+
 ### First-time setup and day one
 
 - First-time setup: a broker import from inside it returns to setup and lists the imported funds without adding them twice, funds can be searched by name, a refused split stays in its boxes, and a skipped setup can be reopened while nothing is entered

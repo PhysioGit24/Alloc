@@ -67,7 +67,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
                                                  "UNION SELECT name FROM goals UNION SELECT name FROM users "
                                                  "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR", "GBP", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ"} | INDEX_NAMES  # currency codes and the example ticker stay
-    pages = ["/", "/?range=1w", "/funds", "/funds?g=hishtalmut_ira", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
+    pages = ["/", "/?range=1m", "/funds", "/funds?g=hishtalmut_ira", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
              "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
             [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")] + \
             [f"/accounts/goal/{g}" for g in ("emergency", "long_term", "ira")] + \

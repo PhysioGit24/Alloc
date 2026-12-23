@@ -502,7 +502,7 @@ HE = {
     "An amount such as 1,250 or 12.50": "סכום כמו 1,250 או 12.50", "A number such as 12 or 12.5": "מספר כמו 12 או 12.5", "amounts cannot be negative": "סכום לא יכול להיות שלילי.",
     # Trading layout: tabs, today's map, the Funds table, a fund's page and the session's confirm step
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
-    "Hishtalmut / IRA": "השתלמות / IRA", "1W": "שבוע", "1M": "חודש", "1Y": "שנה",
+    "Hishtalmut / IRA": "השתלמות / IRA", "1M": "חודש", "1Y": "שנה",
     "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
     "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Bigger = more of your money · red/green = today's move": "גדול יותר = חלק גדול יותר מהכסף · אדום/ירוק = התנועה היום",
@@ -602,6 +602,11 @@ HE = {
     "If {name} can't sign in, make a link that works once, for 24 hours. They will see that you did.": "אם אין אל {name} דרך להיכנס, אפשר ליצור קישור שפועל פעם אחת, במשך 24 שעות. בחשבון של {name} תופיע הודעה על כך.",
     "Make a recovery link for {name}": "יצירת קישור שחזור עבור {name}",
     "Add another first.": "קודם מוסיפים עוד אחד.",
+    "Invite your partner": "הזמנת בן או בת הזוג",
+    "They get their own sign-in and see the same household. The link works once, for 24 hours.": "תהיה להם כניסה משלהם לאותם נתונים של משק הבית. הקישור פועל פעם אחת, במשך 24 שעות.",
+    "Their name": "השם שלהם",
+    "Make an invitation link": "יצירת קישור הזמנה",
+    "Type a name that is not already used.": "הקלידו שם שעוד לא בשימוש.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
