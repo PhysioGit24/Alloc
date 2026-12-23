@@ -75,7 +75,8 @@ def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
     from app import main
     other = TestClient(main.create_app())
     assert other.get("/manifest.json").json()["name"] == "Our <Savings>"
-    assert "Our &lt;Savings&gt;" in other.get("/login").text and "Alloc" not in other.get("/login").text
+    page = other.get("/login").text.replace("PhysioGit24/Alloc", "")  # the repo link is not the app name
+    assert "Our &lt;Savings&gt;" in page and "Alloc" not in page
 
 
 def test_an_open_month_with_one_approval_can_be_approved_again(client):
@@ -435,7 +436,7 @@ def test_rows_show_who_owns_the_fund(client):
 
 def test_login_explains_passkeys_on_a_new_install(client):
     page = client.get("/login").text
-    assert "A passkey signs you in" in page and "family-finance#run-it" in page
+    assert "A passkey signs you in" in page and "PhysioGit24/Alloc#run-it" in page
     client.db.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (1, x'01', x'02', 'x')")
     client.db.commit()
     assert "A passkey signs you in" not in client.get("/login").text
