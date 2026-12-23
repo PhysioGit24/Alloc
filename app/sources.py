@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
-USER_AGENT = "Mozilla/5.0 (family-finance daily job)"
+USER_AGENT = "Mozilla/5.0 (alloc daily job)"
 TIMEOUT = 30
 
 # The complete set of price_source values an account/holding can have. "" means no

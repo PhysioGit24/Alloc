@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### New name and logo
+
+- The app is now called Alloc (`FD_APP_NAME` still overrides it), with a new green logo and matching accent colors
+
 ### RiseUp (optional, off until connected)
 
 - Connect RiseUp under Settings, and "Suggest from RiseUp" on the monthly session's amount step works out how much can be put aside, with each line shown. Nothing is saved until you confirm

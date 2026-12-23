@@ -226,7 +226,7 @@ def test_an_approved_month_never_calls(client, connected):
 def test_the_connected_pages_have_no_english_left_in_hebrew(client, connected):
     from test_i18n import _english_left
     client.users["Alex"]["language"] = "he"
-    allowed = {"Alex", "Joint", "Bank B", "Bank", "Family Finance", "RiseUp", "balances:read", "budget:read", "IRA"}
+    allowed = {"Alex", "Joint", "Bank B", "Bank", "Alloc", "RiseUp", "balances:read", "budget:read", "IRA"}
     for path in (f"/session/{logic.current_month()}?step=amount&riseup=1", "/settings/riseup",
                  "/settings/riseup?note=forecast", "/settings/riseup?note=plan", "/"):
         page = client.get(path)
