@@ -351,7 +351,7 @@ EXPOSURE_RULES: list[tuple[str, str, str]] = [
 
 
 def app_name() -> str:
-    return os.environ.get("FD_APP_NAME", "").strip() or "Family Finance"
+    return os.environ.get("FD_APP_NAME", "").strip() or "Alloc"
 
 
 def now() -> str:

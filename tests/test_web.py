@@ -69,13 +69,13 @@ def test_invite_flow(conn):
 
 
 def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
-    assert client.get("/manifest.json").json()["name"] == "Family Finance"
+    assert client.get("/manifest.json").json()["name"] == "Alloc"
     monkeypatch.setenv("FD_APP_NAME", "Our <Savings>")
     from fastapi.testclient import TestClient
     from app import main
     other = TestClient(main.create_app())
     assert other.get("/manifest.json").json()["name"] == "Our <Savings>"
-    assert "Our &lt;Savings&gt;" in other.get("/login").text and "Family Finance" not in other.get("/login").text
+    assert "Our &lt;Savings&gt;" in other.get("/login").text and "Alloc" not in other.get("/login").text
 
 
 def test_an_open_month_with_one_approval_can_be_approved_again(client):

@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly Family Finance backup
+Description=Nightly Alloc backup
 
 [Timer]
 OnCalendar=*-*-* 03:30

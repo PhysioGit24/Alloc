@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### New name and logo
+
+- The app is now called Alloc (`FD_APP_NAME` still overrides it), with a new green logo and matching accent colors
+
 ### Open audit items
 
 - The other person can be invited from Settings, Your passkeys, instead of a terminal

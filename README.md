@@ -2,7 +2,7 @@
 
 <img src="app/static/icon.svg" width="72" alt="">
 
-# Family Finance
+# Alloc
 
 **A self-hosted savings dashboard for households in Israel.** Passkeys instead of passwords, a locked-down container, and a deployment guide for encrypted storage, private network access and encrypted backups.
 

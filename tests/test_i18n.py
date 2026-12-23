@@ -66,7 +66,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"
     allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
                                                  "UNION SELECT name FROM goals UNION SELECT name FROM users "
-                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR", "GBP", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ"} | INDEX_NAMES  # currency codes and the example ticker stay
+                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Alloc", "English", "VOO", "USD", "ILS", "EUR", "GBP", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ"} | INDEX_NAMES  # currency codes and the example ticker stay
     pages = ["/", "/?range=1m", "/funds", "/funds?g=hishtalmut_ira", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
              "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
             [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")] + \
@@ -142,7 +142,7 @@ def test_the_script_words_come_before_any_script_that_reads_them(client):
 def test_signed_out_pages_follow_the_browser(client):
     for path in ("/login", "/register?code=x"):
         page = client.get(path, headers={"Accept-Language": "he-IL,he;q=0.9"}).text
-        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Family Finance", "Face ID"}), path
+        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Alloc", "Face ID"}), path
         assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "en-US"}).text
 
 
@@ -152,7 +152,7 @@ def test_setup_has_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = "he"
     for step in ("welcome", "goals", "comfort", "split", "accounts", "funds", "review"):
         page = client.get(f"/setup?step={step}")
-        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Family Finance", "IRA"}), (step, _english_left(page.text, set()))
+        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Alloc", "IRA"}), (step, _english_left(page.text, set()))
 
 
 def test_typed_goal_names_and_lists_in_setup():
