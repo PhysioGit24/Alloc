@@ -97,6 +97,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     "X's latest price is from 1 Nov 2026, so its value may be out of date.",
     "X has no balance yet.", "X was last updated on 1 Oct 2026.", "November's session isn't approved yet.",
     "X moved ⁦+5.2%⁩ since 14 Dec 2026 (estimate).", "US tech is 80% of your money, above your 70% setting.",
+    "The RiseUp connection expires on 9 Jan 2027.", "The RiseUp connection has expired.",
     "3 balances need updating: X, Y and Z.", "Buy 4 units of X", "Sell 2.5 units of X", "Buy X", "Invest in Long-term savings",
     "Move to Emergency fund", "Left as cash from Long-term portfolio",
     "The emergency fund covers 1.5 months, below your 3-month minimum. ⁦₪22,500⁩ would bring it to 3 months.",
@@ -110,7 +111,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
 ])
 def test_sentences_the_app_builds_come_out_in_hebrew(english):
     hebrew = i18n.tr(english, "he")
-    assert not re.search(r"[A-Za-z]{2,}", hebrew.replace("VOO", "").replace("Yahoo", "").replace("US", "")), hebrew
+    assert not re.search(r"[A-Za-z]{2,}", hebrew.replace("VOO", "").replace("Yahoo", "").replace("US", "").replace("RiseUp", "")), hebrew
 
 
 def test_dates_and_durations_in_hebrew():

@@ -630,6 +630,7 @@ HE = {
     "The RiseUp code expired or was revoked. Connect again.": "תוקף הקוד של RiseUp פג או שהוא בוטל. צריך לחבר מחדש.",
     "The RiseUp code is missing a permission: balances:read and budget:read are needed.": "לקוד של RiseUp חסרה הרשאה: נדרשות balances:read ו־budget:read.",
     "RiseUp asks to wait. Try again in a minute.": "RiseUp מבקשים להמתין. אפשר לנסות שוב בעוד דקה.",
+    "The RiseUp connection has expired.": "תוקף החיבור ל־RiseUp פג.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
@@ -684,6 +685,7 @@ PATTERNS = [
     ("{market} is {pct}% of your money, above your {limit}% setting.",
      "{market}: {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
     ("{n} balances need updating: {names}.", "צריך לעדכן {n} יתרות: {names}."),
+    ("The RiseUp connection expires on {date}.", "תוקף החיבור ל־RiseUp יפוג ב־{date}."),
     ("Buy {units} units of {fund}", "קנייה של {units} יחידות של {fund}"),
     ("Sell {units} units of {fund}", "מכירה של {units} יחידות של {fund}"),
     ("Buy {fund}", "קנייה: {fund}"), ("Sell {fund}", "מכירה: {fund}"),

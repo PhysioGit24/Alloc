@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import auth, db, i18n, logic, riseup
+from app import alerts, auth, db, i18n, logic, riseup
 
 from conftest import plain
 
@@ -125,3 +125,14 @@ def test_the_cushion(client, rise):
 def test_every_riseup_message_has_hebrew():
     for message in [riseup.CONNECT_AGAIN, riseup.UNREACHABLE, riseup.CHANGED, riseup.NO_FORECAST, *riseup.HTTP_ERRORS.values()]:
         assert message in i18n.HE, message
+
+
+@pytest.mark.parametrize("day,message", [
+    (24, None), (25, "The RiseUp connection expires on 31 Jan 2027."),
+    (29, "The RiseUp connection expires on 31 Jan 2027."), (30, "The RiseUp connection has expired."),
+])
+def test_the_expiry_alert(client, day, message):
+    client.db.execute("INSERT INTO riseup_connection VALUES (1, X'00', 'Alex', '2027-01-01T10:00:00+00:00')")
+    client.db.commit()
+    shown = [a for a in alerts.display(client.db, date(2027, 1, 1) + timedelta(days=day)) if a["key"].startswith("riseup")]
+    assert [(a["message"], a["href"]) for a in shown] == ([(message, "/settings/riseup")] if message else [])

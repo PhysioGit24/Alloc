@@ -48,7 +48,7 @@ credit) or a missing field: no suggestion, with a plain reason. Never guess a nu
   (password field), the connection is checked with both calls before it is saved, what the app reads, the
   expiry date, cushion, Disconnect with a link to revoke at RiseUp. Audit without values. English and Hebrew.
   Test: connecting needs a fresh sign-in; a bad token isn't saved; the token never appears in any page, audit row or URL.
-- [ ] 4. `alerts.py`: from 25 days after connecting "The RiseUp connection expires on <date>", then "has expired".
+- [x] 4. `alerts.py`: from 25 days after connecting "The RiseUp connection expires on <date>", then "has expired".
   Test: day 24, 25, 30.
 - [ ] 5. Amount step: "Suggest from RiseUp" (`?step=amount&riseup=1`) when connected; shows the lines above and
   fills the amount box; a problem shows its message and the step works as before. Test: plain open makes no call;

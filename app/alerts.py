@@ -7,13 +7,14 @@ import os
 import urllib.request
 from datetime import date, timedelta
 
-from . import estimates, exposure, logic, returns, sources
+from . import estimates, exposure, logic, returns, riseup, sources
 from .db import app_name, get_setting, now, transaction
 
 STALE_SOURCE_DAYS = 3
 STALE_BALANCE_DAYS = 45
 STALE_PRICE_DAYS = 10  # longer than any holiday closing
 SESSION_DUE_DAY = 5
+RISEUP_WARN_DAYS = 5
 
 
 def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
@@ -102,6 +103,16 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             f"above your {threshold:g}% setting.",
         )
 
+    # RiseUp's code stops working after a while; say so a few days ahead.
+    row = conn.execute("SELECT connected_at FROM riseup_connection").fetchone()
+    if row:
+        expires = date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)
+        if today >= expires:  # its own key, so it notifies again
+            found["riseup:expired"] = ("stale", "The RiseUp connection has expired.")
+        elif today >= expires - timedelta(days=RISEUP_WARN_DAYS):
+            found["riseup:expiring"] = (
+                "stale", f"The RiseUp connection expires on {logic.fmt_date_label(expires.isoformat())}.")
+
     return found
 
 
@@ -137,6 +148,8 @@ def _href(key: str) -> str:
         return f"/accounts/{rest.split(':')[0]}/edit"
     if kind == "exposure":
         return "/exposure"
+    if kind == "riseup":
+        return "/settings/riseup"
     return "/tracks"
 
 
