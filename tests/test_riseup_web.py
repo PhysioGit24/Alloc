@@ -198,7 +198,7 @@ def test_an_approved_month_never_calls(client, connected):
     client.switch("Partner")
     client.approve(month)
     assert client.db.execute("SELECT status FROM sessions").fetchone()[0] == "approved"
-    amount_step(client)
+    assert "Suggest from RiseUp" not in amount_step(client)
     assert not connected.calls
 
 
