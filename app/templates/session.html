@@ -102,10 +102,33 @@
   <button class="primary" name="savings_amount" value="{{ pending.savings|money_input }}">{{ _("Yes, it's right") }}</button>
 </form>
 {% endif %}
+{% if riseup_error %}<p class="error" role="alert">{{ riseup_error|tr }}</p>{% endif %}
 <form method="post" action="/session/{{ m }}/plan">
   <label for="savings_amount" class="question">{{ _('How much can you put aside this month?') }}</label>
   <input id="savings_amount" class="big-input" name="savings_amount" inputmode="decimal" {{ MONEY_RULE }} required autocomplete="off"
-         placeholder="₪0" value="{{ (session.savings_amount|money_input or '0') if saved else usual|money_input }}">
+         placeholder="₪0" value="{{ (suggested.amount|money_input or '0') if suggested else (session.savings_amount|money_input or '0') if saved else usual|money_input }}">
+  {% if suggested %}
+  <section class="card">
+    <h2>{{ _('Suggested from RiseUp') }}</h2>
+    <ul class="lines">
+      {% for name, balance in suggested.accounts %}
+      <li><div class="main"><div>{{ _('Expected in {account} on {date}', account='<bdi>%s</bdi>'|safe|format(name), date=suggested.until|date_label) }}</div></div><div class="side-val">{{ balance|money }}</div></li>
+      {% endfor %}
+      <li><div class="main">{{ _('Everyday spending still planned') }}</div><div class="side-val">{{ (-suggested.planned)|money }}</div></li>
+      {% if suggested.cards %}
+      <li><div class="main">{{ _('Card purchases billed after {date}', date=suggested.until|date_label) }}</div><div class="side-val">{{ (-suggested.cards)|money }}</div></li>
+      {% endif %}
+      <li><div class="main">{{ _('Safety cushion') }}</div><div class="side-val">{{ (-suggested.cushion)|money }}</div></li>
+      <li><div class="main"><strong>{{ _('Suggested amount') }}</strong></div><div class="side-val"><strong>{{ suggested.amount|money }}</strong></div></li>
+    </ul>
+    {% if not suggested.amount %}<p>{{ _('By this calculation there is nothing to put aside.') }}</p>{% endif %}
+    {% if not suggested.cushion %}<p>{{ _('No safety cushion is set.') }} <a href="/settings/riseup">{{ _('Set a safety cushion') }}</a></p>{% endif %}
+    <p class="muted">{{ _("Spending without a plan isn't included, and not every card charge due after {date} may be known.", date=suggested.until|date_label) }}</p>
+    <p class="muted">{{ _("Accounts RiseUp hasn't updated in the last 2 days are left out.") }}</p>
+  </section>
+  {% elif riseup_on %}
+  <p><a href="/session/{{ m }}?step=amount&amp;riseup=1">{{ _('Suggest from RiseUp') }}</a></p>
+  {% endif %}
   {% if goals_need or last %}<p class="muted">{% if goals_need %}{{ _('Your goals need {amount}', amount=goals_need|money) }}{% endif %}{{ ' · ' if goals_need and last }}{% if last %}{{ _('last month {amount}', amount=last.savings_amount|money) }}{% endif %}</p>{% endif %}
   <input type="hidden" name="notes" value="{{ session.notes or '' }}">
   <input type="hidden" name="next" value="split">

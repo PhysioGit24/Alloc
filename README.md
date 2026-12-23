@@ -12,7 +12,7 @@
 
 - **Problem:** a household's savings sit in several places (bank, broker, Keren Hishtalmut, pension), so it's hard to see the whole picture and decide together where this month's money goes.
 - **Who it's for:** a household in Israel that plans its savings once a month. One household per installation.
-- **Why self-hosted:** a complete list of what a family owns is sensitive. It stays on your own server, and the app never asks for a bank or broker password.
+- **Why self-hosted:** a complete list of what a family owns is sensitive. It stays on your own server, and the app never asks for a bank or broker password. You can optionally connect [RiseUp](#riseup-optional) for a suggested monthly amount; it is off until you do.
 
 ## Security design
 
@@ -38,7 +38,7 @@
 
 ### Threat model
 
-**What's at stake:** names, account and fund names, balances, goals and every past decision. No bank or broker logins, and no way to move money.
+**What's at stake:** names, account and fund names, balances, goals and every past decision. No bank or broker passwords, and no way to move money. If you connect RiseUp (optional, off until connected), the server also holds an encrypted code that can read the household's RiseUp balances and budget until it expires (30 days at most) or you revoke it at RiseUp. The encryption key comes from the app's secret key, so the encryption protects a copied database or backup, as long as the key wasn't copied with it (by default the key is a file next to the database). It doesn't protect a server someone has taken over.
 
 This assumes the server setup guide was followed.
 
@@ -69,6 +69,7 @@ Then remove the lost devices' passkeys under Settings, Your passkeys.
 - **Monthly session**: update balances, decide where this month's savings go, see what to buy, and approve. Either of you can approve, and an approved month is locked.
 - **Accounts**: each fund by its Tel Aviv Stock Exchange number or ticker, with units, target share and gain since you bought it.
 - **Import from a broker file**: upload Excellence's transactions (and holdings) export to set up funds with every purchase, after a preview.
+- <a id="riseup-optional"></a>**RiseUp (optional)**: connect your RiseUp account under Settings, and one tap in the monthly session suggests how much can be put aside, with the calculation shown. You confirm or change it. Connecting needs a passkey sign-in.
 - **Calculator**: splits new money between funds to move towards the targets you set.
 - **Goals**: what each goal needs a month, and what early retirement would take by the rule of 300.
 - **Net worth, returns and exposure**: after-tax estimate, money-weighted returns next to the S&P 500, and exposure by country, sector, currency and more.
@@ -99,13 +100,14 @@ That's all: prices update by themselves once a day, and your data stays in a Doc
 
 - Your data is one SQLite file on your server. There is no analytics, and the browser loads nothing from other sites.
 - The server asks public sources for prices, so those sites see which funds it asks about, but not your units or amounts.
+- RiseUp is optional and off until connected. The server then calls `input.riseup.co.il`, only when you connect and when you tap "Suggest from RiseUp".
 - Phone notifications are off unless you set them up, and never contain amounts or account names.
 
 See [PRIVACY.md](PRIVACY.md) for the full list and its limits.
 
 ## Data sources
 
-Bank of Israel, the Central Bureau of Statistics and data.gov.il (Gemel-Net, Pensia-Net) publish open data. Yahoo Finance and Tel Aviv Stock Exchange prices come from the addresses behind their websites, which can change without notice. Check their terms before using this for anything beyond your own household. The index weights on the Exposure page are typed in from fund factsheets and dated in `app/makeup.py`.
+Bank of Israel, the Central Bureau of Statistics and data.gov.il (Gemel-Net, Pensia-Net) publish open data. Yahoo Finance and Tel Aviv Stock Exchange prices come from the addresses behind their websites, which can change without notice. If you connect RiseUp, your own balance forecast and budget come from its API at `input.riseup.co.il`. Check their terms before using this for anything beyond your own household. The index weights on the Exposure page are typed in from fund factsheets and dated in `app/makeup.py`.
 
 ## Development
 

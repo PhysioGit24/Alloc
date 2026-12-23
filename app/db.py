@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- The household's RiseUp code, encrypted (app/riseup.py). Never in settings, which a page prints.
+CREATE TABLE IF NOT EXISTS riseup_connection (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    token_encrypted BLOB NOT NULL,
+    connected_by TEXT NOT NULL,
+    connected_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessions (
     id INTEGER PRIMARY KEY,
     month TEXT NOT NULL UNIQUE,

@@ -1,0 +1,4 @@
+{"accounts": [
+  {"bankName": "Bank A", "accountNickname": "Joint", "futurePredictedBalance": 12345.67},
+  {"bankName": "Bank B", "accountNickname": null, "futurePredictedBalance": -1000}
+]}
