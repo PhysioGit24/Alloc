@@ -112,7 +112,7 @@
     <h2>{{ _('Suggested from RiseUp') }}</h2>
     <ul class="lines">
       {% for name, balance in suggested.accounts %}
-      <li><div class="main">{{ _('Expected in {account} on {date}', account='<bdi>%s</bdi>'|safe|format(name), date=suggested.until|date_label) }}</div><div class="side-val">{{ balance|money }}</div></li>
+      <li><div class="main"><div>{{ _('Expected in {account} on {date}', account='<bdi>%s</bdi>'|safe|format(name), date=suggested.until|date_label) }}</div></div><div class="side-val">{{ balance|money }}</div></li>
       {% endfor %}
       <li><div class="main">{{ _('Everyday spending still planned') }}</div><div class="side-val">{{ (-suggested.planned)|money }}</div></li>
       {% if suggested.cards %}

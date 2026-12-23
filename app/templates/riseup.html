@@ -16,7 +16,7 @@
   <p>{{ _('Connected by {name}.', name=connected.connected_by) }}</p>
   <p>{{ _('The code expires on {date} at the latest.', date=expires|date_label) }}</p>
   <p class="muted">{{ _('Disconnecting removes the code from this server. To cancel the code itself, revoke it at RiseUp.') }}</p>
-  <button>{{ _('Disconnect') }}</button>
+  <button class="secondary">{{ _('Disconnect') }}</button>
 </form>
 {% endif %}
 {% if fresh %}
@@ -36,6 +36,6 @@
   <label>{{ _('Safety cushion to leave in the bank (₪)') }}
     <input name="cushion" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" value="{{ cushion_text }}"></label>
   <p class="muted">{{ _('Leave empty to use your monthly living expenses ({amount}).', amount=monthly_expenses|money) }}</p>
-  <button>{{ _('Save') }}</button>
+  <button class="secondary">{{ _('Save') }}</button>
 </form>
 {% endblock %}
