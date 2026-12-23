@@ -580,6 +580,13 @@ def test_hebrew_fund_in_a_transfer_is_isolated():
     assert logic.isolate_transfer("Invest in Long-term savings") == "Invest in Long-term savings"
 
 
+def test_logo_files_are_served(client):
+    for icon in client.get("/manifest.json").json()["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    assert client.get("/static/apple-touch-icon.png").status_code == 200
+    assert 'src="/static/icon.svg"' in client.get("/login").text
+
+
 def test_retirement_chart_follows_the_what_if_numbers(client):
     client.db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('years_to_retirement', '20')")
     client.db.commit()

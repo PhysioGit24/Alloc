@@ -1,5 +1,7 @@
 [![Tests and image](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml)
 
+<img src="app/static/icon.svg" width="72" alt="">
+
 # Family Finance
 
 **A self-hosted savings dashboard for households in Israel.** Passkeys instead of passwords, a locked-down container, and a deployment guide for encrypted storage, private network access and encrypted backups.

@@ -5,7 +5,7 @@
 {# The hero's ₪ is set smaller than its digits. #}
 {% macro hero_money(agorot) %}{% set p = (agorot|money).split('₪') %}{{ p[0] }}{% if p|length > 1 %}<span class="cur">₪</span>{{ p[1] }}{% endif %}{% endmacro %}
 <header class="topbar">
-  <span class="mark">{{ APP_NAME }}</span>
+  <span class="mark"><img src="/static/icon.svg" alt="" width="24" height="24">{{ APP_NAME }}</span>
   {% if prices_as_of %}<span class="status{{ ' stale' if prices_stale }}"><span class="sq" aria-hidden="true"></span>{{ _('Prices from {date}' if prices_stale else 'Prices {date}', date=prices_as_of) }}</span>{% endif %}
 </header>
 {% if ticker %}
