@@ -66,7 +66,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"
     allowed = {r[0] for r in client.db.execute("SELECT name FROM accounts UNION SELECT symbol FROM accounts "
                                                  "UNION SELECT name FROM goals UNION SELECT name FROM users "
-                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR", "GBP", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ"} | INDEX_NAMES  # currency codes and the example ticker stay
+                                                 "UNION SELECT institution FROM accounts") if r[0]} | {"Alex", "Partner", "IRA", "K", "Family Finance", "English", "VOO", "USD", "ILS", "EUR", "GBP", "UTC", "Face ID", "State Street", "ChartRow", "ETF Research Center", "QQQ", "SOXQ", "RiseUp", "balances:read", "budget:read"} | INDEX_NAMES  # currency codes and the example ticker stay
     pages = ["/", "/?range=1m", "/funds", "/funds?g=hishtalmut_ira", "/?range=all", "/?range=retire", "/accounts?view=broker", "/more",
              "/settings?only=language"] + [f"/accounts?g={g}" for g in ("emergency", "short_term", "long_term", "ira")] + \
             [f"/session/{month}?step={s}" for s in ("balances", "amount", "split", "buy", "approve")] + \
@@ -76,7 +76,7 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
             [f"/accounts/broker/{i}" for (i,) in client.db.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")] + \
             ["/calculator", "/calculator?portfolio=long_term&amount=10,000", "/goals", "/goals?income=15,000", "/returns", "/networth",
              "/tracks", "/exposure", "/exposure?by=country&by=region&by=sector&by=asset&by=market&by=currency", "/retirement",
-             f"/year/{month[:4]}", "/log", "/audit", "/settings", "/passkeys"]
+             f"/year/{month[:4]}", "/log", "/audit", "/settings", "/settings/riseup", "/passkeys"]
     client.approve(month)
     client.switch("Partner")
     client.approve(month)

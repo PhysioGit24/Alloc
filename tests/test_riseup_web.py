@@ -1,0 +1,127 @@
+"""The RiseUp pages. riseup.fetch is replaced: nothing leaves the machine."""
+import base64
+import json
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from app import auth, db, i18n, logic, riseup
+
+from conftest import plain
+
+TOKEN = "riseup_pat_Secret-token_123"
+FIXTURES = Path(__file__).parent / "fixtures" / "riseup"
+
+
+class Answers:
+    """Stands in for riseup.fetch: set .error or .no_accounts, .calls lists the paths."""
+    error, no_accounts = None, False
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, token, path, params=None):
+        self.calls.append(path)
+        if self.error:
+            raise riseup.RiseUpError(self.error)
+        if "future" in path and self.no_accounts:
+            return {"accounts": []}
+        name = "balances.json" if "future" in path else "budget.json"
+        return json.loads((FIXTURES / name).read_text(), parse_float=Decimal)
+
+
+@pytest.fixture
+def rise(client, monkeypatch):
+    answers = Answers()
+    monkeypatch.setattr(riseup, "fetch", answers)
+    monkeypatch.setattr(auth, "fresh_sign_in", lambda request: True)
+    return answers
+
+
+def post(client, action, **data):
+    """A form post; the token must not come back in the answer, its headers or a cookie."""
+    r = client.post(f"/settings/riseup/{action}", data=data, follow_redirects=False)
+    cookies = [base64.b64decode(v.split(".")[0] + "===").decode(errors="ignore") for v in client.cookies.values()]
+    assert TOKEN not in r.text + str(r.headers) + "".join(cookies)
+    return r
+
+
+def stored(client):
+    return client.db.execute("SELECT COUNT(*) FROM riseup_connection").fetchone()[0]
+
+
+def test_connecting_needs_a_fresh_sign_in_but_disconnecting_does_not(client, rise, monkeypatch):
+    post(client, "connect", token=TOKEN)
+    monkeypatch.setattr(auth, "fresh_sign_in", lambda request: False)
+    page = client.get("/settings/riseup").text
+    assert 'action="/passkeys/reauth"' in page and 'name="token"' not in page
+    post(client, "disconnect")
+    assert stored(client) == 0
+    rise.calls.clear()
+    assert post(client, "connect", token=TOKEN).headers["location"] == "/settings/riseup"
+    assert not rise.calls and stored(client) == 0
+
+
+def test_connect_checks_then_saves_and_never_shows_the_token(client, rise):
+    assert 'href="/settings/riseup"' in client.get("/settings").text
+    assert 'type="password" required maxlength="600" autocomplete="off"' in client.get("/settings/riseup").text
+    assert post(client, "connect", token=f"  {TOKEN}\n").headers["location"] == "/settings/riseup"
+    assert riseup.load(client.db, "test-secret")["token"] == TOKEN
+    page = client.get("/settings/riseup").text
+    expires = logic.fmt_date_label((date.fromisoformat(db.now()[:10]) + timedelta(days=30)).isoformat())
+    assert "Connected by Alex." in page and expires in page
+    for path in ("/settings/riseup", "/settings", "/audit", "/session?step=amount"):
+        assert TOKEN not in client.get(path).text, path
+    post(client, "disconnect")
+    assert stored(client) == 0
+    audited = [tuple(r) for r in client.db.execute("SELECT action, detail FROM audit_log WHERE action LIKE 'riseup%'")]
+    assert audited == [("riseup_connected", ""), ("riseup_disconnected", "")]
+
+
+@pytest.mark.parametrize("token", ["", "hello", "riseup_pat_", "riseup_pat_a b", "riseup_pat_" + "a" * 501])
+def test_something_else_than_a_code_is_refused_without_a_call(client, rise, token):
+    assert "error=" in post(client, "connect", token=token).headers["location"]
+    assert not rise.calls and stored(client) == 0
+
+
+@pytest.mark.parametrize("error", [riseup.HTTP_ERRORS[401], riseup.HTTP_ERRORS[403], riseup.UNREACHABLE, riseup.CHANGED])
+def test_a_code_that_does_not_work_is_not_saved(client, rise, error):
+    rise.error = error
+    where = post(client, "connect", token=TOKEN).headers["location"]
+    assert "error=" in where and stored(client) == 0
+    assert 'role="alert"' in client.get(where).text
+
+
+def test_no_forecast_still_saves_and_says_so(client, rise):
+    rise.no_accounts = True
+    where = post(client, "connect", token=TOKEN).headers["location"]
+    assert stored(client) == 1 and "no forecast" in client.get(where).text
+
+
+def test_a_changed_secret_key_asks_to_connect_again(client, rise):
+    with db.transaction(client.db):
+        riseup.save(client.db, "an old key", TOKEN, "Alex")
+    page = client.get("/settings/riseup")
+    assert page.status_code == 200 and "Connect again." in page.text and 'action="/settings/riseup/disconnect"' in page.text
+
+
+def test_the_cushion(client, rise):
+    client.db.execute("UPDATE settings SET value = '1500000' WHERE key = 'monthly_expenses'")
+    client.db.commit()
+    assert "monthly living expenses (₪15,000)" in plain(client.get("/settings/riseup").text)
+    post(client, "cushion", cushion="2,500")
+    assert db.get_setting(client.db, "riseup_cushion") == "250000"
+    assert 'value="2500"' in client.get("/settings/riseup").text
+    assert "error=" in post(client, "cushion", cushion="-1").headers["location"]
+    assert db.get_setting(client.db, "riseup_cushion") == "250000"
+    post(client, "cushion", cushion="0")
+    assert 'value="0"' in client.get("/settings/riseup").text
+    post(client, "cushion", cushion="")
+    assert db.get_setting(client.db, "riseup_cushion") == ""
+
+
+def test_every_riseup_message_has_hebrew():
+    for message in [riseup.CONNECT_AGAIN, riseup.UNREACHABLE, riseup.CHANGED, riseup.NO_FORECAST, *riseup.HTTP_ERRORS.values()]:
+        assert message in i18n.HE, message

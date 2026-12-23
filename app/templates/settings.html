@@ -12,6 +12,10 @@
 <section class="card">
   <h2><a href="/passkeys">{{ _('Your passkeys') }}</a></h2>
 </section>
+<section class="card">
+  <h2><a href="/settings/riseup">RiseUp</a></h2>
+  <p class="muted">{{ _('A suggested monthly amount from your RiseUp data.') }}</p>
+</section>
 <form method="post" action="/settings" class="card stack">
   <label>{{ _('Monthly living expenses (₪)') }}
     <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>

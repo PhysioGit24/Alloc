@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}RiseUp{% endblock %}
+{% block main_class %}narrow-page{% endblock %}
+{% block content %}
+<h1>RiseUp</h1>
+{% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
+{% if no_forecast %}<p class="banner" role="status">{{ _('Connected.') }} {{ no_forecast|tr }}</p>{% endif %}
+<section class="card stack">
+  <p>{{ _('On the monthly session, one tap suggests how much can be put aside, from your RiseUp data.') }}</p>
+  <p class="muted">{{ _("RiseUp's code gives read access to your balances and budget. When making it, choose only balances:read and budget:read. It lasts at most 30 days.") }}</p>
+  <p class="muted">{{ _('Both of you can use the suggestion and see its lines. The code is stored encrypted on this server.') }}</p>
+  <p><a href="https://input.riseup.co.il/developer/tokens" rel="noreferrer noopener">{{ _('Make or revoke a code at RiseUp') }}</a></p>
+</section>
+{% if connected %}
+<form method="post" action="/settings/riseup/disconnect" class="card stack">
+  <p>{{ _('Connected by {name}.', name=connected.connected_by) }}</p>
+  <p>{{ _('The code expires on {date} at the latest.', date=expires|date_label) }}</p>
+  <p class="muted">{{ _('Disconnecting removes the code from this server. To cancel the code itself, revoke it at RiseUp.') }}</p>
+  <button>{{ _('Disconnect') }}</button>
+</form>
+{% endif %}
+{% if fresh %}
+<form method="post" action="/settings/riseup/connect" class="card stack">
+  <h2>{{ _('Replace the code') if connected else _('Connect') }}</h2>
+  <label>{{ _('RiseUp code') }} <input name="token" type="password" required maxlength="600" autocomplete="off" dir="ltr"></label>
+  <button class="primary">{{ _('Check and save') }}</button>
+</form>
+{% else %}
+<form method="post" action="/passkeys/reauth" class="card stack">
+  <p>{{ _("For safety, sign in again first.") }}</p>
+  <p class="muted">{{ _("After signing in, come back to RiseUp from Settings.") }}</p>
+  <button class="primary">{{ _("Sign out and sign in again") }}</button>
+</form>
+{% endif %}
+<form method="post" action="/settings/riseup/cushion" class="card stack">
+  <label>{{ _('Safety cushion to leave in the bank (₪)') }}
+    <input name="cushion" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" value="{{ cushion_text }}"></label>
+  <p class="muted">{{ _('Leave empty to use your monthly living expenses ({amount}).', amount=monthly_expenses|money) }}</p>
+  <button>{{ _('Save') }}</button>
+</form>
+{% endblock %}

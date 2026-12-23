@@ -23,6 +23,8 @@ from . import db
 BASE = "https://input.riseup.co.il"
 TIMEOUT = 5  # seconds for a whole call: the app serves one request at a time
 MAX_BYTES = 1_000_000
+TOKEN_DAYS = 30  # the longest RiseUp lets a code live
+TOKEN_RULE = r"riseup_pat_[A-Za-z0-9_-]{1,500}"
 
 CONNECT_AGAIN = "The saved RiseUp code can't be read any more. Connect again."
 UNREACHABLE = "RiseUp can't be reached right now."

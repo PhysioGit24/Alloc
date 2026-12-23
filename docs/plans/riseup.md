@@ -17,8 +17,8 @@ https://input.riseup.co.il/developer/tokens and need the scopes `balances:read` 
   or in the daily job. The app handles one request at a time, so a call has a total limit of 5 seconds.
 - The host is a constant. No redirects are followed. Responses are capped at 1 MB. Nothing from RiseUp
   is stored, logged, audited or put in a URL; errors never include the token or a response body.
-- Connecting and disconnecting need a fresh passkey sign-in (`auth.fresh_sign_in`), as passkeys do.
-  So the feature can't be connected while sign-in is bypassed.
+- Connecting needs a fresh passkey sign-in (`auth.fresh_sign_in`), as passkeys do, so the feature can't
+  be connected while sign-in is bypassed. Disconnecting doesn't: cutting access should always be easy.
 - Money already moved to savings is not subtracted: it has already left the bank balance.
 
 ## Calculation (agorot, rounded down to a whole ₪100, never below 0)
@@ -44,10 +44,10 @@ credit) or a missing field: no suggestion, with a plain reason. Never guess a nu
 - [x] 2. Token storage: table `riseup_connection` in `db.SCHEMA` (single row: token_encrypted, connected_by,
   connected_at), save/load/delete in `app/riseup.py`; `cryptography` in `requirements.in` at the version
   already locked. Test: the token isn't in the database file in clear; a changed secret key means "connect again".
-- [ ] 3. `/settings/riseup` page (linked from Settings, modelled on `passkeys.html`): how to make a token, paste it
+- [x] 3. `/settings/riseup` page (linked from Settings, modelled on `passkeys.html`): how to make a token, paste it
   (password field), the connection is checked with both calls before it is saved, what the app reads, the
   expiry date, cushion, Disconnect with a link to revoke at RiseUp. Audit without values. English and Hebrew.
-  Test: needs a fresh sign-in; a bad token isn't saved; the token never appears in any page, audit row or URL.
+  Test: connecting needs a fresh sign-in; a bad token isn't saved; the token never appears in any page, audit row or URL.
 - [ ] 4. `alerts.py`: from 25 days after connecting "The RiseUp connection expires on <date>", then "has expired".
   Test: day 24, 25, 30.
 - [ ] 5. Amount step: "Suggest from RiseUp" (`?step=amount&riseup=1`) when connected; shows the lines above and

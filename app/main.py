@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, setup, tax, year as year_module
+from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
@@ -1525,6 +1525,70 @@ def create_app() -> FastAPI:
         people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
                   for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
         return render(request, "settings.html", user, values=values, people=people, year=year)
+
+    # ---- RiseUp --------------------------------------------------------------
+
+    def riseup_cushion() -> int:
+        """Agorot: the household's own safety cushion, or a month of living expenses."""
+        return int(db.get_setting(conn, "riseup_cushion") or db.get_setting(conn, "monthly_expenses"))
+
+    def riseup_back(query: str = ""):
+        return RedirectResponse(f"/settings/riseup{query}", status_code=303)
+
+    @app.get("/settings/riseup", response_class=HTMLResponse)
+    def riseup_page(request: Request, user=Depends(current_user)):
+        row = conn.execute("SELECT connected_by, connected_at FROM riseup_connection").fetchone()
+        error = request.query_params.get("error")
+        try:
+            riseup.load(conn, app.state.secret_key)
+        except riseup.RiseUpError as exc:
+            error = str(exc)
+        own = db.get_setting(conn, "riseup_cushion")
+        return render(
+            request, "riseup.html", user, connected=row,
+            expires=(date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)).isoformat() if row else None,
+            fresh=auth.fresh_sign_in(request), error=error,
+            no_forecast=riseup.NO_FORECAST if request.query_params.get("no_forecast") else None,
+            cushion_text=(logic.fmt_money_input(int(own)) or "0") if own else "",
+            monthly_expenses=int(db.get_setting(conn, "monthly_expenses")),
+        )
+
+    @app.post("/settings/riseup/connect")
+    def riseup_connect(request: Request, user=Depends(current_user), token: str = Form("")):
+        if not auth.fresh_sign_in(request):
+            return riseup_back()  # the page asks to sign in again
+        token = token.strip()
+        if not re.fullmatch(riseup.TOKEN_RULE, token):
+            return riseup_back(f"?{_err(ValueError('This is not a RiseUp code. A code starts with riseup_pat_.'))}")
+        note = ""
+        try:
+            riseup.suggest(*riseup.read(token, date.today()), date.today(), 0)
+        except riseup.RiseUpError as exc:
+            if str(exc) != riseup.NO_FORECAST:  # that one means the code works
+                return riseup_back(f"?{_err(exc)}")
+            note = "?no_forecast=1"
+        with transaction(conn):
+            riseup.save(conn, app.state.secret_key, token, user["name"])
+            audit(conn, user["name"], "riseup_connected")
+        return riseup_back(note)
+
+    @app.post("/settings/riseup/disconnect")
+    def riseup_disconnect(user=Depends(current_user)):
+        with transaction(conn):
+            riseup.delete(conn)
+            audit(conn, user["name"], "riseup_disconnected")
+        return riseup_back()
+
+    @app.post("/settings/riseup/cushion")
+    def riseup_cushion_save(user=Depends(current_user), cushion: str = Form("")):
+        try:
+            value = str(logic.parse_money(cushion)) if cushion.strip() else ""
+        except ValueError as exc:
+            return riseup_back(f"?{_err(exc)}")
+        with transaction(conn):
+            db.set_setting(conn, "riseup_cushion", value)
+            audit(conn, user["name"], "riseup_cushion_saved")
+        return riseup_back()
 
     # ---- passkeys ------------------------------------------------------------
 
