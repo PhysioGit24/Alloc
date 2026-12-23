@@ -4,7 +4,7 @@
 {% block content %}
 <h1>RiseUp</h1>
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
-{% if no_forecast %}<p class="banner" role="status">{{ _('Connected.') }} {{ no_forecast|tr }}</p>{% endif %}
+{% if note %}<p class="banner" role="status">{{ _('Connected.') }} {{ note|tr }}</p>{% endif %}
 <section class="card stack">
   <p>{{ _('On the monthly session, one tap suggests how much can be put aside, from your RiseUp data.') }}</p>
   <p class="muted">{{ _("RiseUp's code gives read access to your balances and budget. When making it, choose only balances:read and budget:read. It lasts at most 30 days.") }}</p>

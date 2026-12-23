@@ -1,7 +1,7 @@
 import json
 import threading
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -103,7 +103,7 @@ def test_suggestion():
     out = riseup.suggest(load("budget.json"), load("balances.json"), TODAY, 500_000)
     # still planned: this week 1200.50 - (300.25 - 100), overspent Fun 0, untouched Car 300
     assert out == {"until": "2026-12-31", "accounts": [("Joint", 1_234_567), ("Bank B", -100_000)],
-                   "planned": 100_025 + 30_000, "cushion": 500_000, "amount": 500_000}
+                   "planned": 100_025 + 30_000, "cards": 0, "cushion": 500_000, "amount": 500_000}
 
 
 def test_a_negative_result_is_zero():
@@ -174,3 +174,54 @@ def test_the_token_is_stored_encrypted(conn):
     with db.transaction(conn):
         riseup.delete(conn)
     assert riseup.load(conn, "key") is None
+
+
+def category(end, actuals=(), **extra):
+    return {"type": "trackingCategory", "originalAmount": 100, "actuals": list(actuals),
+            "details": {"trackingCategory": extra, "endDate": end}}
+
+
+@pytest.mark.parametrize("end,day", [
+    ("2027-01-01", date(2027, 1, 1)), ("2026-12-31T22:00:00.000Z", date(2027, 1, 1)),  # month end
+    ("2026-12-27", date(2026, 12, 27)), ("2026-12-26T22:00:00Z", date(2026, 12, 27)),  # week end
+    ("2026-12-27T00:00:00+02:00", date(2026, 12, 27)), ("2026-12-27T00:00:00", date(2026, 12, 27)),
+])
+def test_end_dates_are_days_in_israel(end, day):
+    assert riseup.until_date({"envelopes": [category(end)]}, TODAY) == day - timedelta(days=1)
+
+
+def test_today_is_israels(monkeypatch):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(riseup, "datetime", Clock)
+    assert riseup.today() == date(2027, 1, 1)
+
+
+@pytest.mark.parametrize("envelopes", [
+    [], [category("2026-12-20")], [category("2027-01-01", trackingCategoryType="saving")],
+    [{"type": "fixed", "originalAmount": 5}],
+])
+def test_no_current_plan_gives_no_suggestion(envelopes):
+    with pytest.raises(riseup.RiseUpError, match="no plan"):
+        riseup.suggest({"envelopes": envelopes}, load("balances.json"), TODAY, 0)
+
+
+def test_the_last_week_of_a_month_still_has_a_plan():
+    budget = {"envelopes": [category("2026-12-20"), category("2026-12-27"), category("2027-01-01")]}
+    assert riseup.suggest(budget, load("balances.json"), date(2026, 12, 29), 0)["planned"] == 10_000
+
+
+def test_card_purchases_billed_later_are_subtracted():
+    def bought(amount, billed=None, **extra):
+        return {"amount": amount, "isIncome": False, "billingDate": billed, **extra}
+
+    late = [bought(300, "2027-01-02"), bought(-50, "2026-12-31T22:00:00Z"), bought(20, "2027-01-10", isIncome=True),
+            bought(1000, "2027-01-02", isExcluded=True), bought(7, "2026-12-31"), bought(8)]
+    budget = {"envelopes": [category("2027-01-01"), {"type": "variable", "originalAmount": None, "actuals": late}]}
+    out = riseup.suggest(budget, load("balances.json"), TODAY, 0)
+    assert out["cards"] == 33_000 and out["amount"] == (1_234_567 - 100_000 - 10_000 - 33_000) // 10_000 * 10_000
+    budget["envelopes"][1]["actuals"] = [bought(20, "2027-01-02", isIncome=True)]
+    assert riseup.suggest(budget, load("balances.json"), TODAY, 0)["cards"] == 0

@@ -483,13 +483,14 @@ def create_app() -> FastAPI:
             step = "amount"  # nothing to approve yet
         pending = request.session.pop("unusual", None) if step == "amount" else None
         # RiseUp is called only on the tap that asks for it, never on a plain page open.
-        riseup_on = bool(conn.execute("SELECT 1 FROM riseup_connection").fetchone())
+        # It is about today's money, so only for the current month while it can still change.
+        riseup_on = (month == logic.current_month() and session["status"] != "approved"
+                     and bool(conn.execute("SELECT 1 FROM riseup_connection").fetchone()))
         suggested = riseup_error = None
-        if (riseup_on and step == "amount" and session["status"] != "approved"
-                and request.query_params.get("riseup") == "1"):
+        if riseup_on and step == "amount" and request.query_params.get("riseup") == "1":
             try:
-                token = riseup.load(conn, app.state.secret_key)["token"]
-                suggested = riseup.suggest(*riseup.read(token, date.today()), date.today(), riseup_cushion())
+                token, today = riseup.load(conn, app.state.secret_key)["token"], riseup.today()
+                suggested = riseup.suggest(*riseup.read(token, today), today, riseup_cushion())
             except riseup.RiseUpError as exc:
                 riseup_error = str(exc)
         return render(
@@ -1559,7 +1560,7 @@ def create_app() -> FastAPI:
             request, "riseup.html", user, connected=row,
             expires=(date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)).isoformat() if row else None,
             fresh=auth.fresh_sign_in(request), error=error,
-            no_forecast=riseup.NO_FORECAST if request.query_params.get("no_forecast") else None,
+            note=riseup.CODE_WORKS.get(request.query_params.get("note")),
             cushion_text=(logic.fmt_money_input(int(own)) or "0") if own else "",
             monthly_expenses=int(db.get_setting(conn, "monthly_expenses")),
         )
@@ -1571,13 +1572,14 @@ def create_app() -> FastAPI:
         token = token.strip()
         if not re.fullmatch(riseup.TOKEN_RULE, token):
             return riseup_back(f"?{_err(ValueError('This is not a RiseUp code. A code starts with riseup_pat_.'))}")
-        note = ""
+        note, today = "", riseup.today()
         try:
-            riseup.suggest(*riseup.read(token, date.today()), date.today(), 0)
+            riseup.suggest(*riseup.read(token, today), today, 0)
         except riseup.RiseUpError as exc:
-            if str(exc) != riseup.NO_FORECAST:  # that one means the code works
+            works = next((key for key, message in riseup.CODE_WORKS.items() if message == str(exc)), None)
+            if not works:
                 return riseup_back(f"?{_err(exc)}")
-            note = "?no_forecast=1"
+            note = f"?note={works}"
         with transaction(conn):
             riseup.save(conn, app.state.secret_key, token, user["name"])
             audit(conn, user["name"], "riseup_connected")

@@ -115,12 +115,15 @@
       <li><div class="main">{{ _('Expected in {account} on {date}', account='<bdi>%s</bdi>'|safe|format(name), date=suggested.until|date_label) }}</div><div class="side-val">{{ balance|money }}</div></li>
       {% endfor %}
       <li><div class="main">{{ _('Everyday spending still planned') }}</div><div class="side-val">{{ (-suggested.planned)|money }}</div></li>
+      {% if suggested.cards %}
+      <li><div class="main">{{ _('Card purchases billed after {date}', date=suggested.until|date_label) }}</div><div class="side-val">{{ (-suggested.cards)|money }}</div></li>
+      {% endif %}
       <li><div class="main">{{ _('Safety cushion') }}</div><div class="side-val">{{ (-suggested.cushion)|money }}</div></li>
       <li><div class="main"><strong>{{ _('Suggested amount') }}</strong></div><div class="side-val"><strong>{{ suggested.amount|money }}</strong></div></li>
     </ul>
     {% if not suggested.amount %}<p>{{ _('By this calculation there is nothing to put aside.') }}</p>{% endif %}
     {% if not suggested.cushion %}<p>{{ _('No safety cushion is set.') }} <a href="/settings/riseup">{{ _('Set a safety cushion') }}</a></p>{% endif %}
-    <p class="muted">{{ _("Spending without a plan and card charges due after {date} aren't included.", date=suggested.until|date_label) }}</p>
+    <p class="muted">{{ _("Spending without a plan isn't included, and not every card charge due after {date} may be known.", date=suggested.until|date_label) }}</p>
     <p class="muted">{{ _("Accounts RiseUp hasn't updated in the last 2 days are left out.") }}</p>
   </section>
   {% elif riseup_on %}

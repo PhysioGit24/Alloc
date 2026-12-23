@@ -11,8 +11,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
@@ -21,6 +22,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from . import db
 
 BASE = "https://input.riseup.co.il"
+ISRAEL = ZoneInfo("Asia/Jerusalem")
 TIMEOUT = 5  # seconds for a whole call: the app serves one request at a time
 MAX_BYTES = 1_000_000
 TOKEN_DAYS = 30  # the longest RiseUp lets a code live
@@ -31,6 +33,9 @@ UNREACHABLE = "RiseUp can't be reached right now."
 CHANGED = "RiseUp's answer has changed since this app was written, so there is no suggestion."
 NO_FORECAST = ("RiseUp has no forecast for the accounts: they weren't updated in the last 2 days, "
                "or there is rolling credit.")
+NO_PLAN = "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion."
+# Raised only after both answers were read, so the code itself works.
+CODE_WORKS = {"forecast": NO_FORECAST, "plan": NO_PLAN}
 HTTP_ERRORS = {
     401: "The RiseUp code expired or was revoked. Connect again.",
     403: "The RiseUp code is missing a permission: balances:read and budget:read are needed.",
@@ -95,6 +100,19 @@ def _agorot(value) -> int:
     return round(value * 100)
 
 
+def today() -> date:
+    """RiseUp's months and days are Israel's, whatever the server's clock is set to."""
+    return datetime.now(ISRAEL).date()
+
+
+def _day(text: str) -> date:
+    """The day in Israel of a date or a datetime; one without an offset is already Israel time."""
+    if len(text) == 10:
+        return date.fromisoformat(text)
+    moment = datetime.fromisoformat(text)
+    return (moment.astimezone(ISRAEL) if moment.tzinfo else moment).date()
+
+
 def _categories(budget) -> list[tuple[dict, date | None, dict]]:
     """-> [(envelope, its end date (exclusive) if it has one, its trackingCategory)]"""
     out = []
@@ -102,7 +120,7 @@ def _categories(budget) -> list[tuple[dict, date | None, dict]]:
         if envelope["type"] == "trackingCategory":
             details = envelope["details"]
             end = details.get("endDate")
-            out.append((envelope, date.fromisoformat(end[:10]) if end else None, details["trackingCategory"]))
+            out.append((envelope, _day(end) if end else None, details["trackingCategory"]))
     return out
 
 
@@ -123,31 +141,42 @@ def read(token: str, today: date) -> tuple[dict, dict]:
     return budget, fetch(token, "/api/external/future-balances", {"futureDateForPrediction": until})
 
 
+def _spent(actuals) -> int:
+    """Expenses minus incomes, without the excluded ones."""
+    spent = 0
+    for actual in actuals:
+        if actual.get("isExcluded"):
+            continue
+        if not isinstance(actual["isIncome"], bool):
+            raise ValueError("no direction")
+        # isIncome says which way the money went; the sign of amount doesn't.
+        spent += abs(_agorot(actual["amount"])) * (-1 if actual["isIncome"] else 1)
+    return spent
+
+
 def suggest(budget, balances, today: date, cushion: int) -> dict:
     """What the page shows. Money in and out is agorot; `amount` is a whole ₪100, never below 0."""
     until = until_date(budget, today)
     try:
-        planned = 0
+        planned, categories = 0, 0
         for envelope, end, category in _categories(budget):
             if (end and end <= today) or category.get("trackingCategoryType") == "saving":
                 continue
-            spent = 0
-            for actual in envelope.get("actuals") or []:
-                if actual.get("isExcluded"):
-                    continue
-                if not isinstance(actual["isIncome"], bool):
-                    raise ValueError("no direction")
-                # isIncome says which way the money went; the sign of amount doesn't.
-                spent += abs(_agorot(actual["amount"])) * (-1 if actual["isIncome"] else 1)
-            planned += max(0, _agorot(envelope["originalAmount"]) - spent)
+            categories += 1
+            planned += max(0, _agorot(envelope["originalAmount"]) - _spent(envelope.get("actuals") or []))
+        # Bought already, so gone from the plan, but charged too late for the forecast.
+        cards = max(0, _spent(a for envelope in budget["envelopes"] for a in envelope.get("actuals") or []
+                              if a.get("billingDate") and _day(a["billingDate"]) > until))
         accounts = [(str(a.get("accountNickname") or a["bankName"]), _agorot(a["futurePredictedBalance"]))
                     for a in balances["accounts"]]
     except (KeyError, TypeError, ValueError, AttributeError):
         raise RiseUpError(CHANGED) from None
     if not accounts:
         raise RiseUpError(NO_FORECAST)
-    left = sum(balance for _, balance in accounts) - planned - cushion
-    return {"until": until.isoformat(), "accounts": accounts, "planned": planned, "cushion": cushion,
+    if not categories:
+        raise RiseUpError(NO_PLAN)
+    left = sum(balance for _, balance in accounts) - planned - cards - cushion
+    return {"until": until.isoformat(), "accounts": accounts, "planned": planned, "cards": cards, "cushion": cushion,
             "amount": max(0, left) // 10_000 * 10_000}
 
 

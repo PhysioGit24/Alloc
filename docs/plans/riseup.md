@@ -23,17 +23,24 @@ https://input.riseup.co.il/developer/tokens and need the scopes `balances:read` 
 
 ## Calculation (agorot, rounded down to a whole ₪100, never below 0)
 
+Days are Israel's (`Asia/Jerusalem`): today, and datetimes from RiseUp; one without an offset is Israel time.
+
 1. Until: the last day of RiseUp's month = latest `details.endDate` (exclusive) of the trackingCategory
    envelopes, minus a day; without one, the end of the calendar month. Never before today.
 2. Bank balance expected on that day: sum of `futurePredictedBalance` over `accounts`
    (`future-balances?futureDateForPrediction=`). It already covers known card charges, fixed bills and income.
 3. Minus everyday spending still planned: for each `trackingCategory` envelope that hasn't ended and isn't
-   type `saving`: max(0, originalAmount - spent), spent = expenses minus incomes in `actuals`, skipping `isExcluded`.
-4. Minus the safety cushion: own value from the RiseUp page, else `monthly_expenses`.
+   type `saving`: max(0, originalAmount - spent), spent = expenses minus incomes in `actuals`, skipping
+   `isExcluded`. No such envelope: no suggestion, the plan is unknown.
+4. Minus card purchases billed later: expenses minus incomes over all envelopes' `actuals` (skipping
+   `isExcluded`) whose `billingDate` is after "until", never below 0. A missing `billingDate` counts as in time.
+   RiseUp documents the field on transactions, not on budget actuals.
+5. Minus the safety cushion: own value from the RiseUp page, else `monthly_expenses`.
 
-Shown with it: spending without a plan and card charges due after that day aren't included, and accounts
-RiseUp hasn't updated in the last 2 days are left out. No accounts returned (also the case with rolling
-credit) or a missing field: no suggestion, with a plain reason. Never guess a number.
+Only for the current month, not approved. Shown with it: spending without a plan isn't included, not every
+later card charge may be known, and accounts RiseUp hasn't updated in the last 2 days are left out. No
+accounts returned (also the case with rolling credit), no plan, or a missing field: no suggestion, with a
+plain reason. Connecting still saves the code for the first two, as it works. Never guess a number.
 
 ## Steps
 
@@ -53,7 +60,7 @@ credit) or a missing field: no suggestion, with a plain reason. Never guess a nu
 - [x] 5. Amount step: "Suggest from RiseUp" (`?step=amount&riseup=1`) when connected; shows the lines above and
   fills the amount box; a problem shows its message and the step works as before. Test: plain open makes no call;
   nothing is saved until Continue; RiseUp down still gives a working page.
-- [ ] 6. `PRIVACY.md`, `README.md` (threat model: "no bank or broker logins" is no longer the whole story),
+- [x] 6. `PRIVACY.md`, `README.md` (threat model: "no bank or broker logins" is no longer the whole story),
   `CHANGELOG.md`. Full test suite.
 - [ ] 7. Independent review, fixes, pull request, preview, browser check (phone width, dark, Hebrew).
 

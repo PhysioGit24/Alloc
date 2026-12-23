@@ -637,7 +637,9 @@ HE = {
     "Safety cushion": "כרית ביטחון", "Suggested amount": "הסכום המוצע",
     "By this calculation there is nothing to put aside.": "לפי החישוב הזה אין מה לשים בצד.",
     "No safety cushion is set.": "לא הוגדרה כרית ביטחון.", "Set a safety cushion": "הגדרת כרית ביטחון",
-    "Spending without a plan and card charges due after {date} aren't included.": "הוצאות ללא תכנון וחיובי כרטיס שיחולו אחרי {date} לא נכללים.",
+    "Spending without a plan isn't included, and not every card charge due after {date} may be known.": "הוצאות ללא תכנון לא נכללות, וייתכן שלא כל חיובי הכרטיס שיחולו אחרי {date} ידועים.",
+    "Card purchases billed after {date}": "קניות בכרטיס שיחויבו אחרי {date}",
+    "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
 }
 

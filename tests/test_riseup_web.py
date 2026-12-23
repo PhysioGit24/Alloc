@@ -17,7 +17,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "riseup"
 
 class Answers:
     """Stands in for riseup.fetch: set .error or .no_accounts, .calls lists the paths."""
-    error, no_accounts = None, False
+    error, no_accounts, no_plan, late = None, False, False, 0
 
     def __init__(self):
         self.calls = []
@@ -29,13 +29,19 @@ class Answers:
         if "future" in path and self.no_accounts:
             return {"accounts": []}
         name = "balances.json" if "future" in path else "budget.json"
-        return json.loads((FIXTURES / name).read_text(), parse_float=Decimal)
+        data = json.loads((FIXTURES / name).read_text(), parse_float=Decimal)
+        if "future" not in path and self.no_plan:
+            data["envelopes"] = []
+        elif "future" not in path and self.late:
+            data["envelopes"][-1]["actuals"] = [{"amount": self.late, "isIncome": False, "billingDate": "2027-01-05"}]
+        return data
 
 
 @pytest.fixture
 def rise(client, monkeypatch):
     answers = Answers()
     monkeypatch.setattr(riseup, "fetch", answers)
+    monkeypatch.setattr(riseup, "today", lambda: date(2026, 12, 23))  # the fixtures' month
     monkeypatch.setattr(auth, "fresh_sign_in", lambda request: True)
     return answers
 
@@ -94,10 +100,12 @@ def test_a_code_that_does_not_work_is_not_saved(client, rise, error):
     assert 'role="alert"' in client.get(where).text
 
 
-def test_no_forecast_still_saves_and_says_so(client, rise):
-    rise.no_accounts = True
+@pytest.mark.parametrize("problem,words", [("no_accounts", "no forecast"), ("no_plan", "no plan")])
+def test_a_working_code_with_nothing_to_suggest_still_saves_and_says_so(client, rise, problem, words):
+    setattr(rise, problem, True)
     where = post(client, "connect", token=TOKEN).headers["location"]
-    assert stored(client) == 1 and "no forecast" in client.get(where).text
+    assert where.startswith("/settings/riseup?note=") and stored(client) == 1 and words in client.get(where).text
+    assert "hello" not in client.get("/settings/riseup?note=hello").text
 
 
 def test_a_changed_secret_key_asks_to_connect_again(client, rise):
@@ -123,7 +131,7 @@ def test_the_cushion(client, rise):
 
 
 def test_every_riseup_message_has_hebrew():
-    for message in [riseup.CONNECT_AGAIN, riseup.UNREACHABLE, riseup.CHANGED, riseup.NO_FORECAST, *riseup.HTTP_ERRORS.values()]:
+    for message in [riseup.CONNECT_AGAIN, riseup.UNREACHABLE, riseup.CHANGED, riseup.NO_FORECAST, riseup.NO_PLAN, *riseup.HTTP_ERRORS.values()]:
         assert message in i18n.HE, message
 
 
@@ -165,9 +173,9 @@ def test_only_the_tap_calls_riseup_and_nothing_is_saved(client, connected):
     page = amount_step(client)
     assert len(connected.calls) == 2
     for text in ("<bdi>Joint</bdi> on", "<bdi>Bank B</bdi> on", "₪12,346", "−₪1,000", "Everyday spending still planned",
-                 "Safety cushion", "−₪5,000", "Suggested amount", "aren&#39;t included", "left out"):
+                 "Safety cushion", "−₪5,000", "Suggested amount", "may be known", "left out"):
         assert text in page, text
-    suggested = riseup.suggest(*riseup.read(TOKEN, date.today()), date.today(), 500_000)["amount"]
+    suggested = riseup.suggest(*riseup.read(TOKEN, riseup.today()), riseup.today(), 500_000)["amount"]
     assert f'value="{logic.fmt_money_input(suggested)}"' in page
     assert not client.db.execute("SELECT 1 FROM sessions WHERE savings_amount != 0").fetchone()
 
@@ -207,6 +215,21 @@ def test_the_connected_pages_have_no_english_left_in_hebrew(client, connected):
     client.users["Alex"]["language"] = "he"
     allowed = {"Alex", "Joint", "Bank B", "Bank", "Family Finance", "RiseUp", "balances:read", "budget:read", "IRA"}
     for path in (f"/session/{logic.current_month()}?step=amount&riseup=1", "/settings/riseup",
-                 "/settings/riseup?no_forecast=1", "/"):
+                 "/settings/riseup?note=forecast", "/settings/riseup?note=plan", "/"):
         page = client.get(path)
         assert page.status_code == 200 and not _english_left(page.text, allowed), (path, _english_left(page.text, allowed))
+
+
+def test_late_card_purchases_have_their_own_line(client, connected):
+    assert "Card purchases billed after" not in amount_step(client)
+    connected.late = 1234
+    page = amount_step(client)
+    assert "Card purchases billed after 31 Dec 2026" in page and "−₪1,234" in page
+    client.users["Alex"]["language"] = "he"
+    assert "Card purchases" not in amount_step(client)
+
+
+@pytest.mark.parametrize("month", ["2020-01", (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")])
+def test_only_the_current_month_is_offered_a_suggestion(client, connected, month):
+    page = client.get(f"/session/{month}?step=amount&riseup=1")
+    assert page.status_code == 200 and "RiseUp" not in page.text and not connected.calls
