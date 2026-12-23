@@ -1548,6 +1548,10 @@ def create_app() -> FastAPI:
     def riseup_back(query: str = ""):
         return RedirectResponse(f"/settings/riseup{query}", status_code=303)
 
+    def riseup_fresh(request: Request) -> bool:
+        # A session made without a passkey (a sign-in bypass) also looks fresh.
+        return auth.fresh_sign_in(request) and auth.current_passkey(request) is not None
+
     @app.get("/settings/riseup", response_class=HTMLResponse)
     def riseup_page(request: Request, user=Depends(current_user)):
         row = conn.execute("SELECT connected_by, connected_at FROM riseup_connection").fetchone()
@@ -1560,7 +1564,7 @@ def create_app() -> FastAPI:
         return render(
             request, "riseup.html", user, connected=row,
             expires=(date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)).isoformat() if row else None,
-            fresh=auth.fresh_sign_in(request), error=error,
+            fresh=riseup_fresh(request), error=error,
             note=riseup.CODE_WORKS.get(request.query_params.get("note")),
             cushion_text=(logic.fmt_money_input(int(own)) or "0") if own else "",
             monthly_expenses=int(db.get_setting(conn, "monthly_expenses")),
@@ -1568,7 +1572,7 @@ def create_app() -> FastAPI:
 
     @app.post("/settings/riseup/connect")
     def riseup_connect(request: Request, user=Depends(current_user), token: str = Form("")):
-        if not auth.fresh_sign_in(request):
+        if not riseup_fresh(request):
             return riseup_back()  # the page asks to sign in again
         token = token.strip()
         if not re.fullmatch(riseup.TOKEN_RULE, token):

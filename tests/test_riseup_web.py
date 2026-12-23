@@ -43,6 +43,7 @@ def rise(client, monkeypatch):
     monkeypatch.setattr(riseup, "fetch", answers)
     monkeypatch.setattr(riseup, "today", lambda: date(2026, 12, 23))  # the fixtures' month
     monkeypatch.setattr(auth, "fresh_sign_in", lambda request: True)
+    monkeypatch.setattr(auth, "current_passkey", lambda request: 1)
     return answers
 
 
@@ -68,6 +69,18 @@ def test_connecting_needs_a_fresh_sign_in_but_disconnecting_does_not(client, ris
     rise.calls.clear()
     assert post(client, "connect", token=TOKEN).headers["location"] == "/settings/riseup"
     assert not rise.calls and stored(client) == 0
+
+
+def test_a_fresh_session_without_a_passkey_cannot_connect(client, rise, monkeypatch):
+    monkeypatch.setattr(auth, "current_passkey", lambda request: None)
+    page = client.get("/settings/riseup").text
+    assert 'action="/passkeys/reauth"' in page and 'name="token"' not in page
+    post(client, "connect", token=TOKEN)
+    assert not rise.calls and stored(client) == 0
+    monkeypatch.setattr(auth, "current_passkey", lambda request: 1)
+    assert 'name="token"' in client.get("/settings/riseup").text
+    post(client, "connect", token=TOKEN)
+    assert stored(client) == 1
 
 
 def test_connect_checks_then_saves_and_never_shows_the_token(client, rise):

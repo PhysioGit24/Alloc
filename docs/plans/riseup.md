@@ -17,7 +17,8 @@ https://input.riseup.co.il/developer/tokens and need the scopes `balances:read` 
   or in the daily job. The app handles one request at a time, so a call has a total limit of 5 seconds.
 - The host is a constant. No redirects are followed. Responses are capped at 1 MB. Nothing from RiseUp
   is stored, logged, audited or put in a URL; errors never include the token or a response body.
-- Connecting needs a fresh passkey sign-in (`auth.fresh_sign_in`), as passkeys do, so the feature can't
+- Connecting needs a fresh passkey sign-in (`auth.fresh_sign_in`, and a session that a passkey started:
+  `auth.current_passkey`), so the feature can't
   be connected while sign-in is bypassed. Disconnecting doesn't: cutting access should always be easy.
 - Money already moved to savings is not subtracted: it has already left the bank balance.
 
