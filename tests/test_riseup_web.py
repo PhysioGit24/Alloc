@@ -136,3 +136,77 @@ def test_the_expiry_alert(client, day, message):
     client.db.commit()
     shown = [a for a in alerts.display(client.db, date(2027, 1, 1) + timedelta(days=day)) if a["key"].startswith("riseup")]
     assert [(a["message"], a["href"]) for a in shown] == ([(message, "/settings/riseup")] if message else [])
+
+
+def amount_step(client, query="&riseup=1"):
+    page = client.get(f"/session/{logic.current_month()}?step=amount{query}")
+    assert page.status_code == 200 and TOKEN not in page.text + str(page.headers)
+    return plain(page.text)
+
+
+@pytest.fixture
+def connected(client, rise):
+    with db.transaction(client.db):
+        riseup.save(client.db, "test-secret", TOKEN, "Alex")
+        db.set_setting(client.db, "riseup_cushion", "500000")
+    return rise
+
+
+def test_not_connected_shows_no_link_and_makes_no_call(client, rise):
+    assert "RiseUp" not in amount_step(client)
+    assert not rise.calls
+
+
+def test_only_the_tap_calls_riseup_and_nothing_is_saved(client, connected):
+    page = amount_step(client, "")
+    assert "Suggest from RiseUp" in page and not connected.calls
+    client.get(f"/session/{logic.current_month()}?step=split&riseup=1")
+    assert not connected.calls
+    page = amount_step(client)
+    assert len(connected.calls) == 2
+    for text in ("<bdi>Joint</bdi> on", "<bdi>Bank B</bdi> on", "₪12,346", "−₪1,000", "Everyday spending still planned",
+                 "Safety cushion", "−₪5,000", "Suggested amount", "aren&#39;t included", "left out"):
+        assert text in page, text
+    suggested = riseup.suggest(*riseup.read(TOKEN, date.today()), date.today(), 500_000)["amount"]
+    assert f'value="{logic.fmt_money_input(suggested)}"' in page
+    assert not client.db.execute("SELECT 1 FROM sessions WHERE savings_amount != 0").fetchone()
+
+
+def test_nothing_left_and_no_cushion_are_said(client, connected):
+    with db.transaction(client.db):
+        db.set_setting(client.db, "riseup_cushion", "100000000")
+    page = amount_step(client)
+    assert "nothing to put aside" in page and 'value="0"' in page and "No safety cushion" not in page
+    with db.transaction(client.db):
+        db.set_setting(client.db, "riseup_cushion", "0")
+    assert "No safety cushion is set." in amount_step(client)
+
+
+def test_riseup_down_still_gives_a_working_step(client, connected):
+    plain_page = amount_step(client, "")
+    connected.error = riseup.UNREACHABLE
+    page = amount_step(client)
+    assert "be reached right now" in page and "Suggest from RiseUp" in page and "Suggested amount" not in page
+    box = lambda html: html[html.index('id="savings_amount"'):].split(">")[0]
+    assert box(page) == box(plain_page)
+
+
+def test_an_approved_month_never_calls(client, connected):
+    month = logic.current_month()
+    client.post(f"/session/{month}/plan", data={"savings_amount": "1,000", "next": "buy"})
+    client.approve(month)
+    client.switch("Partner")
+    client.approve(month)
+    assert client.db.execute("SELECT status FROM sessions").fetchone()[0] == "approved"
+    amount_step(client)
+    assert not connected.calls
+
+
+def test_the_connected_pages_have_no_english_left_in_hebrew(client, connected):
+    from test_i18n import _english_left
+    client.users["Alex"]["language"] = "he"
+    allowed = {"Alex", "Joint", "Bank B", "Bank", "Family Finance", "RiseUp", "balances:read", "budget:read", "IRA"}
+    for path in (f"/session/{logic.current_month()}?step=amount&riseup=1", "/settings/riseup",
+                 "/settings/riseup?no_forecast=1", "/"):
+        page = client.get(path)
+        assert page.status_code == 200 and not _english_left(page.text, allowed), (path, _english_left(page.text, allowed))

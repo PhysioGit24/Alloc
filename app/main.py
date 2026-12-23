@@ -482,6 +482,16 @@ def create_app() -> FastAPI:
         if step == "approve" and not saved:
             step = "amount"  # nothing to approve yet
         pending = request.session.pop("unusual", None) if step == "amount" else None
+        # RiseUp is called only on the tap that asks for it, never on a plain page open.
+        riseup_on = bool(conn.execute("SELECT 1 FROM riseup_connection").fetchone())
+        suggested = riseup_error = None
+        if (riseup_on and step == "amount" and session["status"] != "approved"
+                and request.query_params.get("riseup") == "1"):
+            try:
+                token = riseup.load(conn, app.state.secret_key)["token"]
+                suggested = riseup.suggest(*riseup.read(token, date.today()), date.today(), riseup_cushion())
+            except riseup.RiseUpError as exc:
+                riseup_error = str(exc)
         return render(
             request, "session.html", user, step=step, steps=SESSION_STEPS,
             session=session, alloc=alloc, hints=hints, taken=taken,
@@ -497,6 +507,7 @@ def create_app() -> FastAPI:
             error=request.query_params.get("error"), funds_to_update=funds_to_update,
             split_buckets=SESSION_ALLOC_BUCKETS,
             new_household=not conn.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone(),
+            riseup_on=riseup_on, suggested=suggested, riseup_error=riseup_error,
         )
 
     @app.post("/session/{month}/balances")

@@ -631,6 +631,14 @@ HE = {
     "The RiseUp code is missing a permission: balances:read and budget:read are needed.": "לקוד של RiseUp חסרה הרשאה: נדרשות balances:read ו־budget:read.",
     "RiseUp asks to wait. Try again in a minute.": "RiseUp מבקשים להמתין. אפשר לנסות שוב בעוד דקה.",
     "The RiseUp connection has expired.": "תוקף החיבור ל־RiseUp פג.",
+    "Suggest from RiseUp": "הצעה לפי RiseUp", "Suggested from RiseUp": "ההצעה לפי RiseUp",
+    "Expected in {account} on {date}": "צפוי בחשבון {account} ב־{date}",
+    "Everyday spending still planned": "הוצאות שוטפות שעוד מתוכננות",
+    "Safety cushion": "כרית ביטחון", "Suggested amount": "הסכום המוצע",
+    "By this calculation there is nothing to put aside.": "לפי החישוב הזה אין מה לשים בצד.",
+    "No safety cushion is set.": "לא הוגדרה כרית ביטחון.", "Set a safety cushion": "הגדרת כרית ביטחון",
+    "Spending without a plan and card charges due after {date} aren't included.": "הוצאות ללא תכנון וחיובי כרטיס שיחולו אחרי {date} לא נכללים.",
+    "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
