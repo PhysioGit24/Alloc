@@ -1,5 +1,5 @@
 [Unit]
-Description=Family Finance encrypted backup
+Description=Alloc encrypted backup
 After=docker.service
 
 [Service]
