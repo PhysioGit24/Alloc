@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### RiseUp (optional, off until connected)
+
+- Connect RiseUp under Settings, and "Suggest from RiseUp" on the monthly session's amount step works out how much can be put aside, with each line shown. Nothing is saved until you confirm
+- A safety cushion to leave in the bank; empty means one month of living expenses
+- The code is stored encrypted, connecting needs a passkey sign-in, and you're told before the code expires
+
 ### Open audit items
 
 - The other person can be invited from Settings, Your passkeys, instead of a terminal

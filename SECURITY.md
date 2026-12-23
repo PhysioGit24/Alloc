@@ -30,6 +30,6 @@ Only the newest version gets security fixes: the `main` branch and the `latest` 
 - Attacks that need root or Docker access to the server, or an unlocked device that's already signed in
 - One household member seeing the other's data, because both see everything by design
 - Vulnerabilities in Tailscale, restic, Docker, browsers or passkey providers. Report those to their own projects. A mistake in how this project uses them is in scope.
-- The price and fund-return websites the app reads from
+- The price and fund-return websites the app reads from, and RiseUp's own service (`input.riseup.co.il`). How this app handles your RiseUp code is in scope.
 
 Please test only on your own installation.
