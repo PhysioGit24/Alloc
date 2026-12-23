@@ -3,7 +3,9 @@
 The token goes to BASE and nowhere else. Nothing RiseUp answers is stored or logged, and
 errors carry a fixed message only: never the token or a response body.
 """
+import base64
 import json
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -12,10 +14,17 @@ import urllib.request
 from datetime import date, timedelta
 from decimal import Decimal
 
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+from . import db
+
 BASE = "https://input.riseup.co.il"
 TIMEOUT = 5  # seconds for a whole call: the app serves one request at a time
 MAX_BYTES = 1_000_000
 
+CONNECT_AGAIN = "The saved RiseUp code can't be read any more. Connect again."
 UNREACHABLE = "RiseUp can't be reached right now."
 CHANGED = "RiseUp's answer has changed since this app was written, so there is no suggestion."
 NO_FORECAST = ("RiseUp has no forecast for the accounts: they weren't updated in the last 2 days, "
@@ -138,3 +147,29 @@ def suggest(budget, balances, today: date, cushion: int) -> dict:
     left = sum(balance for _, balance in accounts) - planned - cushion
     return {"until": until.isoformat(), "accounts": accounts, "planned": planned, "cushion": cushion,
             "amount": max(0, left) // 10_000 * 10_000}
+
+
+def _fernet(secret_key: str) -> Fernet:
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"riseup-token").derive(secret_key.encode())
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def save(conn: sqlite3.Connection, secret_key: str, token: str, user: str) -> None:
+    conn.execute("INSERT OR REPLACE INTO riseup_connection VALUES (1, ?, ?, ?)",
+                 (_fernet(secret_key).encrypt(token.encode()), user, db.now()))
+
+
+def load(conn: sqlite3.Connection, secret_key: str) -> dict | None:
+    """None when nothing is connected; RiseUpError when the secret key no longer opens the code."""
+    row = conn.execute("SELECT * FROM riseup_connection").fetchone()
+    if row is None:
+        return None
+    try:
+        token = _fernet(secret_key).decrypt(row["token_encrypted"]).decode()
+    except InvalidToken:
+        raise RiseUpError(CONNECT_AGAIN) from None
+    return {"token": token, "connected_by": row["connected_by"], "connected_at": row["connected_at"]}
+
+
+def delete(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM riseup_connection")

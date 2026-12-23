@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app import riseup
+from app import db, riseup
 
 TODAY = date(2026, 12, 23)
 FIXTURES = Path(__file__).parent / "fixtures" / "riseup"
@@ -156,3 +156,21 @@ def test_read_asks_for_the_budget_then_the_balances_until_its_end(monkeypatch):
     riseup.read("tok", TODAY)
     assert calls == [("/api/external/budget/current", None),
                      ("/api/external/future-balances", {"futureDateForPrediction": "2026-12-31"})]
+
+
+def test_the_token_is_stored_encrypted(conn):
+    assert riseup.load(conn, "key") is None
+    for token in ("riseup_pat_first", "riseup_pat_second"):
+        with db.transaction(conn):
+            riseup.save(conn, "key", token, "Alex")
+    saved = riseup.load(conn, "key")
+    assert (saved["token"], saved["connected_by"]) == ("riseup_pat_second", "Alex") and saved["connected_at"]
+    assert conn.execute("SELECT COUNT(*) FROM riseup_connection").fetchone()[0] == 1
+    files = b"".join(f.read_bytes() for f in Path(db.db_path()).parent.glob("t.db*"))
+    assert b"riseup_pat" not in files
+    db.init(conn)  # a restart keeps it
+    with pytest.raises(riseup.RiseUpError, match="Connect again"):
+        riseup.load(conn, "another key")
+    with db.transaction(conn):
+        riseup.delete(conn)
+    assert riseup.load(conn, "key") is None

@@ -41,7 +41,7 @@ credit) or a missing field: no suggestion, with a plain reason. Never guess a nu
   pure function over the two parsed responses. Test: `tests/test_riseup.py` with made-up JSON in
   `tests/fixtures/riseup/` (ok, 401, 403, 429, 5xx, timeout, redirect refused, too large, not JSON,
   missing fields, no accounts, weekly categories ended/current, savings category skipped, negative result).
-- [ ] 2. Token storage: table `riseup_connection` in `db.SCHEMA` (single row: token_encrypted, connected_by,
+- [x] 2. Token storage: table `riseup_connection` in `db.SCHEMA` (single row: token_encrypted, connected_by,
   connected_at), save/load/delete in `app/riseup.py`; `cryptography` in `requirements.in` at the version
   already locked. Test: the token isn't in the database file in clear; a changed secret key means "connect again".
 - [ ] 3. `/settings/riseup` page (linked from Settings, modelled on `passkeys.html`): how to make a token, paste it
