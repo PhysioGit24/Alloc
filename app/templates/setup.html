@@ -24,6 +24,7 @@
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 
 {% if step == 'welcome' %}
+<img class="logo" src="/static/icon.svg" alt="" width="56" height="56">
 <h1 class="question">{{ _("Let's set up your savings") }}</h1>
 <p>{{ _('Five short steps: your goals, how you feel about ups and downs, your split, your accounts and your funds.') }}</p>
 <p class="muted">{{ _('You can skip any step and change every answer later. Setup never moves any money.') }}</p>

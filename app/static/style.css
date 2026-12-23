@@ -3,7 +3,7 @@
 :root {
   --bg: #0b0e11; --card: #12161b; --surface-2: #171c22; --line: #1f262e; --ctl: #5c656e;
   --text: #c9ced3; --muted: #8b949e; --tile: #e6e9ec;
-  --accent: #b9c0c7; --accent-2: #8b949e; --accent-text: #0b0e11; --accent-soft: #171c22;
+  --accent: #17b384; --accent-2: #6fae98; --accent-text: #0b0e11; --accent-soft: #12302a;
   /* Two signal colors only: up and down. "Warn" is a quiet grey, not a third hue. */
   --good: #3ecf8e; --bad: #ff6b6b; --warn: #b9c0c7; --good-soft: #19322c; --warn-soft: #171c22; --bad-soft: #362327;
   --banner: #171c22;
@@ -16,21 +16,21 @@
   --series-5: #a9a58f; --series-6: #b19ad6; --series-7: #5fb5b0; --series-8: #e3c46a;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --focus-ring: #b9c0c7;
+  --focus-ring: #17b384;
   --card-shadow: none; --card-shadow-hover: none;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
   --bg: #f4f5f6; --card: #ffffff; --surface-2: #eceef0; --line: #d9dde1; --ctl: #7a838c;
   --text: #1b2026; --muted: #5a636c; --tile: #0b0e11;
-  --accent: #39424b; --accent-2: #5a636c; --accent-text: #ffffff; --accent-soft: #eceef0;
+  --accent: #0a7558; --accent-2: #27765f; --accent-text: #ffffff; --accent-soft: #e3f3ed;
   --good: #11804f; --bad: #c4302b; --warn: #39424b; --good-soft: #dff1e7; --warn-soft: #eceef0; --bad-soft: #f8e1df;
   --banner: #eceef0;
   --up-1: #dcf3e7; --up-2: #a6dbbf; --up-3: #6fc39a; --down-1: #f0cfcc; --down-2: #eeb6b2; --down-3: #e08a84;
   --bar: rgba(244, 245, 246, .82); --bar-edge: rgba(0, 0, 0, .08);
   --series-1: #3f6b3a; --series-2: #a9772b; --series-3: #4f7ea3; --series-4: #b4552f;
   --series-5: #8a8670; --series-6: #7a5fa0; --series-7: #2f8c86; --series-8: #c79a2e;
-  --focus-ring: #39424b;
+  --focus-ring: #0a7558;
   color-scheme: light;
 }
 @media (prefers-contrast: more) { :root:not([data-theme="light"]) { --muted: #b0b8c0; --line: #3a444f; } }
@@ -579,14 +579,14 @@ button:disabled:active { transform: none; }
 
 /* Bottom tabs: text only, translucent, the page scrolls under them. */
 .tabbar a { font-size: 13px; font-weight: 600; min-height: 56px; border-top: 2px solid transparent; }
-.tabbar a[aria-current="page"] { color: var(--text); border-top-color: var(--text); font-weight: 600; }
+.tabbar a[aria-current="page"] { color: var(--accent); border-top-color: var(--accent); font-weight: 600; }
 @media (max-width: 899px) {
   .tabbar { padding: 0 0 env(safe-area-inset-bottom); background: var(--bar); border-top: 0; box-shadow: 0 -1px 0 var(--bar-edge);
     -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
   main.trade { padding: 0 0 16px; }
 }
 .side, .nav-group a[aria-current="page"] { background: var(--card); }
-.nav-group a[aria-current="page"] { color: var(--text); box-shadow: inset 2px 0 0 var(--text); }
+.nav-group a[aria-current="page"] { color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
 
 /* Pages in the trading layout: full-bleed bands, 16px gutters. */
 main.trade { max-width: 720px; }
@@ -595,7 +595,9 @@ main.trade { max-width: 720px; }
 .trade > .sec > .card { background: none; border: 0; padding: 0; margin: 24px 0 0; }  /* no boxes inside the page */
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .topbar h1 { margin: 0; }
-.mark { font-weight: 700; font-size: 13px; }
+.mark { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+@media (min-width: 900px) { .mark img { display: none; } }
+.logo { display: block; margin-bottom: 16px; }
 .status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--muted); background: none; padding: 0; }
 .sq { width: 6px; height: 6px; background: var(--good); display: inline-block; }
 .stale .sq { background: var(--ctl); }

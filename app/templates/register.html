@@ -2,6 +2,7 @@
 {% block title %}{{ _('Create passkey') }} · {{ APP_NAME }}{% endblock %}
 {% block content %}
 <section class="card narrow">
+  <img class="logo" src="/static/icon.svg" alt="" width="56" height="56">
   {% if not valid %}
   <p class="error" role="alert">{{ _('This invite code is invalid or has expired.') }}</p>
   <p>{{ _('Ask the person who invited you for a new link.') }}</p>
