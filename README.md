@@ -1,4 +1,4 @@
-[![Tests and image](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PhysioGit24/family-finance/actions/workflows/tests.yml)
+[![Tests and image](https://github.com/PhysioGit24/Alloc/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PhysioGit24/Alloc/actions/workflows/tests.yml)
 
 <img src="app/static/icon.svg" width="72" alt="">
 
@@ -80,7 +80,7 @@ Then remove the lost devices' passkeys under Settings, Your passkeys.
 You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or later. In an empty folder:
 
 ```bash
-curl -O https://raw.githubusercontent.com/PhysioGit24/family-finance/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/PhysioGit24/Alloc/main/docker-compose.yml
 docker compose up -d
 docker compose exec app python -m app.cli invite Alex
 ```

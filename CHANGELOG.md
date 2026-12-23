@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 ### New name and logo
 
 - The app is now called Alloc (`FD_APP_NAME` still overrides it), with a new green logo and matching accent colors
+- The repository and image moved to PhysioGit24/Alloc and ghcr.io/physiogit24/alloc; existing installs should change the image line in their docker-compose.yml
 
 ### Open audit items
 

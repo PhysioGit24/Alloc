@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Please report it privately: [open a private report](https://github.com/PhysioGit24/family-finance/security/advisories/new), or use **Report a vulnerability** on the repository's **Security** tab. Only the maintainer sees it. Please don't open a public issue or pull request for it.
+Please report it privately: [open a private report](https://github.com/PhysioGit24/Alloc/security/advisories/new), or use **Report a vulnerability** on the repository's **Security** tab. Only the maintainer sees it. Please don't open a public issue or pull request for it.
 
 It helps to include:
 
