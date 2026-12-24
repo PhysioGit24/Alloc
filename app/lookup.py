@@ -65,7 +65,12 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
     try:
         if q.isdigit():
             if bucket in ("hishtalmut", "pension"):
-                out = _fund(conn, "gemelnet" if bucket == "hishtalmut" else "pensianet", q)
+                # A pension can also be a gemel fund; the two datasets don't share numbers.
+                first, other = ("gemelnet", "pensianet") if bucket == "hishtalmut" else ("pensianet", "gemelnet")
+                try:
+                    out = _fund(conn, first, q)
+                except (sources.SourceError, ValueError):
+                    out = _fund(conn, other, q)
             else:
                 try:
                     currency, rows = sources.fetch_maya(q)

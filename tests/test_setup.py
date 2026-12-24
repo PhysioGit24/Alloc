@@ -273,3 +273,17 @@ def test_a_fund_in_the_ira_and_at_the_broker_is_kept_twice(fresh):
 def test_import_before_any_saved_step_stays_in_setup(fresh):
     assert import_one(fresh) == "/setup?step=funds"
     assert fresh.get("/setup?step=funds", follow_redirects=False).status_code == 200
+
+
+def test_a_picked_track_is_saved_with_its_number_and_source(fresh):
+    from app import track_list
+    track_list.refresh(fresh.db, "gemelnet", [{
+        "number": "11", "name": "מגדל גמל מניות", "manager": "מגדל", "classification": "", "specialization": "",
+        "sub_specialization": "", "period": "2026-11", "r12": None, "r36": None, "r60": None}])
+    fresh.post("/setup/goals", data={"understood": "1"})
+    bad = fresh.post("/setup/accounts", data={"has_pension": "1", "symbol_pension": "harel"})
+    assert "pick+a+track" in str(bad.url)
+    fresh.post("/setup/accounts", data={"has_pension": "1", "symbol_pension": "11", "balance_pension": "1000"})
+    fresh.post("/setup/finish")
+    row = fresh.db.execute("SELECT name, symbol, price_source FROM accounts").fetchone()
+    assert tuple(row) == ("מגדל גמל מניות", "11", "gemelnet")

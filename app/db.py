@@ -193,6 +193,20 @@ CREATE TABLE IF NOT EXISTS fund_fees (
     abroad REAL NOT NULL DEFAULT 0,  -- share of the fund abroad, 0 to 1
     checked TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS fund_tracks (  -- Pensia-Net / Gemel-Net funds, latest month (track_list.py)
+    source TEXT NOT NULL,            -- 'pensianet' | 'gemelnet'
+    number TEXT NOT NULL,
+    name TEXT NOT NULL,
+    manager TEXT NOT NULL,
+    classification TEXT NOT NULL,
+    specialization TEXT NOT NULL,
+    sub_specialization TEXT NOT NULL,
+    period TEXT NOT NULL,            -- YYYY-MM of the data
+    r12 REAL, r36 REAL, r60 REAL,    -- cumulative return %, NULL when the fund is too young
+    search TEXT NOT NULL,
+    updated TEXT NOT NULL,
+    PRIMARY KEY (source, number)
+);
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY,
     key TEXT NOT NULL UNIQUE,    -- one open alert per condition

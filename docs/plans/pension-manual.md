@@ -23,11 +23,11 @@ on data.gov.il). A clearinghouse report import stays a possible later, optional 
 
 ## Steps
 
-1. [ ] **Track list.** A job that downloads the latest month of Pensia-Net and Gemel-Net
+1. [x] **Track list.** A job that downloads the latest month of Pensia-Net and Gemel-Net
    (fund number, track name, manager, fund type, 12-month / 3-year / 5-year return if published,
    else computed from monthly returns) into a local table, refreshed monthly by the daily job.
    *Test:* parsing a synthetic data.gov.il response; the table refreshes idempotently.
-2. [ ] **Pick by name.** On the pension/Hishtalmut add form and the setup step, a search field
+2. [x] **Pick by name.** On the pension/Hishtalmut add form and the setup step, a search field
    (company + track, Hebrew or English) like the existing fund autocomplete; choosing one fills the
    fund number and source. Typing a number still works.
    *Test:* search returns the right tracks; saving stores symbol and source.

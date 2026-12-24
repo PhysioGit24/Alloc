@@ -1,0 +1,96 @@
+from app import jobs, lookup, sources, track_list
+
+real_fetch = sources.fetch_tracks  # conftest replaces it with a failing one
+
+
+def record(number, period, name, manager="הראל פנסיה וגמל", cls="קרנות חדשות", yield_=1.0, **more):
+    return {"FUND_ID": number, "REPORT_PERIOD": period, "FUND_NAME": name, "MANAGING_CORPORATION": manager,
+            "FUND_CLASSIFICATION": cls, "MONTHLY_YIELD": yield_, "YIELD_TRAILING_3_YRS": 30.0,
+            "YIELD_TRAILING_5_YRS": None, **more}
+
+
+MONTHS = [202512, *range(202601, 202612)]
+RECORDS = ([record(1, p, "הראל פנסיה מניות") for p in MONTHS]
+           + [record(2, p, "closed") for p in MONTHS[:-1]]
+           + [record(3, MONTHS[-1], "young")])
+
+
+def rows(*funds):
+    return sources.parse_tracks([record(n, 202611, name, **kw) for n, name, kw in funds])
+
+
+def test_parse_keeps_open_funds_and_compounds_a_year():
+    funds = {r["number"]: r for r in sources.parse_tracks(RECORDS)}
+    assert set(funds) == {"1", "3"}
+    assert funds["1"]["r12"] == round((1.01 ** 12 - 1) * 100, 2)
+    assert funds["1"]["r36"] == 30.0 and funds["1"]["r60"] is None and funds["1"]["period"] == "2026-11"
+    assert funds["3"]["r12"] is None
+
+
+def test_fetch_reads_older_resources_until_a_year(monkeypatch):
+    monkeypatch.setattr(sources, "resource_ids", lambda source: ["new", "old", "older"])
+    asked = []
+
+    def get(url, headers=None, body=None):
+        asked.append(url)
+        return {"result": {"records": RECORDS if "resource_id=old&" in url else RECORDS[11:12]}}
+    monkeypatch.setattr(sources, "_get_json", get)
+    assert {r["number"] for r in real_fetch("pensianet")} == {"1", "3"}
+    assert len(asked) == 2
+
+
+def test_refresh_is_idempotent_drops_closed_and_keeps_on_empty(conn):
+    two = rows((1, "a", {}), (2, "b", {}))
+    track_list.refresh(conn, "pensianet", two)
+    track_list.refresh(conn, "pensianet", two)
+    assert conn.execute("SELECT COUNT(*) FROM fund_tracks").fetchone()[0] == 2
+    track_list.refresh(conn, "pensianet", two[:1])
+    track_list.refresh(conn, "pensianet", [])
+    assert [r[0] for r in conn.execute("SELECT number FROM fund_tracks")] == ["1"]
+
+
+def test_daily_job_fetches_once_a_month(conn, monkeypatch):
+    asked = []
+    monkeypatch.setattr(sources, "fetch_tracks", lambda s: asked.append(s) or rows((len(asked), "a", {})))
+    jobs.update_tracks(conn)
+    jobs.update_tracks(conn)
+    assert asked == ["pensianet", "gemelnet"]
+    conn.execute("UPDATE fund_tracks SET updated = '2000-01-01T00:00:00'")
+    jobs.update_tracks(conn)
+    assert len(asked) == 4
+
+
+def load(conn):
+    track_list.refresh(conn, "pensianet", rows((1, "הראל פנסיה מניות", {})))
+    track_list.refresh(conn, "gemelnet", rows(
+        (10, "הראל השתלמות כללי", {"cls": "קרנות השתלמות"}),
+        (11, "מגדל גמל מניות", {"cls": "תגמולים ואישית לפיצויים", "manager": "מגדל"}),
+        (12, "הראל להשקעה", {"cls": "קופת גמל להשקעה"})))
+
+
+def numbers(found):
+    return [r["number"] for r in found]
+
+
+def test_search_by_company_and_track_in_both_languages(conn):
+    load(conn)
+    assert numbers(track_list.search(conn, "הראל מניות", "pension")) == ["1"]
+    assert numbers(track_list.search(conn, "harel stocks", "pension")) == ["1"]
+    assert numbers(track_list.search(conn, "migdal", "pension")) == ["11"]
+    assert numbers(track_list.search(conn, "harel", "hishtalmut")) == ["10"]
+    assert track_list.search(conn, "h", "pension") == []
+
+
+def test_search_endpoint_uses_tracks_for_pension_buckets(client):
+    load(client.db)
+    found = client.get("/funds/search", params={"q": "harel", "bucket": "hishtalmut"}).json()
+    assert found[0]["number"] == "10" and found[0]["source"] == "gemelnet"
+
+
+def test_a_gemel_fund_is_found_under_pension(conn, monkeypatch):
+    def info(source, number):
+        if source != "gemelnet":
+            raise sources.SourceError("none")
+        return {"name": "x", "manager": "y", "rows": [("2026-11", 1.0)]}
+    monkeypatch.setattr(sources, "fetch_fund_info", info)
+    assert lookup.lookup(conn, "11", "pension")["price_source"] == "gemelnet"

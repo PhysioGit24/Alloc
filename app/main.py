@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, year as year_module
+from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
@@ -1179,8 +1179,21 @@ def create_app() -> FastAPI:
 
     fund_list_failed = [-1e9]  # when the last first-time fetch failed (time.monotonic)
 
+    track_list_failed = [-1e9]
+
     @app.get("/funds/search")
-    def fund_search(q: str = "", user=Depends(current_user)):
+    def fund_search(q: str = "", bucket: str = "", user=Depends(current_user)):
+        if bucket in ("pension", "hishtalmut"):
+            empty = [s for s in track_list.SOURCES if not conn.execute(
+                "SELECT 1 FROM fund_tracks WHERE source = ? LIMIT 1", (s,)).fetchone()]
+            if empty and time.monotonic() - track_list_failed[0] >= 900:
+                for source in empty:
+                    try:
+                        track_list.refresh(conn, source)
+                    except Exception as exc:  # the number can still be typed
+                        track_list_failed[0] = time.monotonic()
+                        print(f"track list: {exc}", file=sys.stderr)
+            return JSONResponse(track_list.search(conn, q, bucket))
         if not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
             if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
                 return JSONResponse([])

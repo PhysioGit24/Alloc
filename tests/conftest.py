@@ -23,6 +23,15 @@ def no_tase_list(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_track_list(monkeypatch):
+    """Never fetch Pensia-Net / Gemel-Net's fund list in tests."""
+    from app import sources
+    def down(source):
+        raise sources.SourceError("no network in tests")
+    monkeypatch.setattr(sources, "fetch_tracks", down)
+
+
+@pytest.fixture(autouse=True)
 def no_past_rates(monkeypatch):
     """Never ask Bank of Israel for a past rate in tests; tests that need one patch their own."""
     from app import sources
