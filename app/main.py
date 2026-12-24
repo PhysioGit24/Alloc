@@ -101,8 +101,7 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
     savings_balance = totals.get("long_term", (0, False))[0]  # already includes IRA (same bucket internally)
     expected_rate = proj["scenarios"][1]["rate"]  # "Expected", whichever basis produced it
     default_monthly_savings = planner.recent_monthly(conn, "long_term")
-    default_monthly_pension = (int(db.get_setting(conn, "pension_monthly_contribution") or 0)
-                                + int(db.get_setting(conn, "hishtalmut_monthly") or 0))
+    default_monthly_pension = projection.monthly_deposits(conn)
     factor = float(db.get_setting(conn, "pension_conversion_factor") or 200)
 
     years = int(_clamp(_whatif_query_num(request, "age", proj["years"]), 0, max(60, proj["years"])))
@@ -1064,11 +1063,11 @@ def create_app() -> FastAPI:
             shares="" if acc["shares"] is None else logic.plain_number(acc["shares"]), invested=None, tax_method=acc["tax_method"],
             invested_date=acc["invested_date"] or "", invested_fx=amount(acc["invested_fx"]),
             exposure_market=acc["exposure_market"], exposure_currency=acc["exposure_currency"], balance="",
-            exposure_index=acc["exposure_index"],
+            exposure_index=acc["exposure_index"], monthly_deposit=None,
         )
         column = {"name": "name", "units": "shares", "balance": "balance", "bought": "invested_date", "opened": "opened_on",
                   "target": "target_pct", "bucket": "bucket", "active": "active", "held_at": "institution",
-                  "holds": "exposure_index"}.get(field)
+                  "holds": "exposure_index", "deposit": "monthly_deposit"}.get(field)
         if not column:
             raise HTTPException(400, "Unknown field.")
         page = f"/accounts/{account_id}/edit"
@@ -1260,6 +1259,7 @@ def create_app() -> FastAPI:
         tax_method: str = Form(""), invested_date: str = Form(""), invested_fx: str = Form(""),
         exposure_market: str = Form(""), exposure_currency: str = Form(""), balance: str = Form(""),
         exposure_index: str | None = Form(None), full_form: str = Form(""),
+        monthly_deposit: str | None = Form(None),
     ):
         # An emptied field arrives as None, just like one the form doesn't have. The fund's
         # own form says it has them all, so there empty means cleared.
@@ -1315,6 +1315,9 @@ def create_app() -> FastAPI:
                 raise ValueError
             if shares_val is not None and shares_val < 0:
                 raise ValueError
+            deposit_val = logic.parse_money(monthly_deposit) if (monthly_deposit or "").strip() else None
+            if deposit_val is not None and deposit_val < 0:
+                raise ValueError
         except ValueError:
             raise HTTPException(400, "Type a number such as 1,250 or 12.50.")
         if shares_val is not None and (price_source not in PRICE_FETCHERS or not symbol.strip()):
@@ -1367,6 +1370,10 @@ def create_app() -> FastAPI:
                 account_id = cur.lastrowid
             if exposure_index is not None:  # not every form that saves a fund has this field
                 conn.execute("UPDATE accounts SET exposure_index = ? WHERE id = ?", (exposure_index, account_id))
+            # None means a form without the field, which keeps it; empty clears it.
+            saved_deposit = monthly_deposit is not None and bucket in ("pension", "hishtalmut")
+            if saved_deposit:
+                conn.execute("UPDATE accounts SET monthly_deposit = ? WHERE id = ?", (deposit_val, account_id))
             same_fund = old and (old["price_source"], old["symbol"]) == (price_source, symbol.strip().upper())
             if old and not same_fund:
                 gains.restart(conn, account_id)
@@ -1376,7 +1383,8 @@ def create_app() -> FastAPI:
                 renamed = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
                 if known and not renamed["exposure_index"] and makeup.profile_key(renamed) != known:
                     conn.execute("UPDATE accounts SET exposure_index = ? WHERE id = ?", (known, account_id))
-            audit(conn, user["name"], "account_saved", {"name": name.strip(), "bucket": bucket})
+            audit(conn, user["name"], "account_saved", {"name": name.strip(), "bucket": bucket,
+                                                        **({"monthly_deposit": deposit_val} if saved_deposit else {})})
         # Shares seed (or refresh) one snapshot automatically, exactly as if the balance
         # had been typed in - this is what lets a shares-tracked fund skip the manual
         # typing balances entirely from here on. A separate top-level
@@ -1409,7 +1417,7 @@ def create_app() -> FastAPI:
         """account_save for code that adds a fund: every field it doesn't give is blank."""
         blank = dict.fromkeys(("institution", "track", "price_source", "symbol", "opened_on", "target_pct", "unit_price", "shares",
                                "invested", "return_to", "tax_method", "invested_date", "invested_fx", "exposure_market",
-                               "exposure_currency", "balance", "full_form"), "")
+                               "exposure_currency", "balance", "full_form", "monthly_deposit"), "")
         account_save(**{**blank, "user": user, "id": None, "owner": "joint", "active": "1", "currency": "ILS",
                         "exposure_index": None, **fields})
 

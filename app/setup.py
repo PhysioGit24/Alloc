@@ -146,6 +146,8 @@ def read_accounts(form) -> dict:
             if not re.fullmatch(r"[0-9]{1,10}", number):
                 raise ValueError(f"{ACCOUNTS[key][0]}: pick a track from the suggestions, or type its fund number.")
             out[key]["symbol"] = number
+        if key in out:
+            out[key]["deposit"] = _money(str(form.get(f"deposit_{key}", "")), ACCOUNTS[key][0])
     if "bank" in out:
         bucket = str(form.get("bank_bucket", ""))
         out["bank"]["bucket"] = bucket if bucket in ("emergency", "short_term") else "emergency"
@@ -348,6 +350,8 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
                 balance = acc["balance"]
                 fields = {"name": ACCOUNTS[key][0], "bucket": acc.get("bucket", key),
                           "balance": "" if balance is None else f"{balance / 100:.2f}"}
+                if acc.get("deposit") is not None:
+                    fields["monthly_deposit"] = f"{acc['deposit'] / 100:.2f}"
                 if acc.get("symbol"):
                     track = track_list.find(conn, acc["symbol"])
                     fields.update(symbol=acc["symbol"], name=track["name"] if track else fields["name"],

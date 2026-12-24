@@ -131,6 +131,7 @@
           <ul id="track-matches-{{ key }}" class="fund-matches" role="listbox" hidden></ul>
         </span></label>
       <p class="lookup-result" aria-live="polite"></p>
+      <label>{{ _('Monthly deposit (₪, optional)') }} <input name="deposit_{{ key }}" inputmode="decimal" {{ MONEY_RULE }} value="{{ have[key].deposit|money_input if key in have else '' }}"></label>
     </div>
     {% endif %}
   </div>

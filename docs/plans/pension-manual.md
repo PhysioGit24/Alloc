@@ -31,7 +31,7 @@ on data.gov.il). A clearinghouse report import stays a possible later, optional 
    (company + track, Hebrew or English) like the existing fund autocomplete; choosing one fills the
    fund number and source. Typing a number still works.
    *Test:* search returns the right tracks; saving stores symbol and source.
-3. [ ] **Monthly deposit per fund.** An optional "monthly deposit" field on pension and Hishtalmut
+3. [x] **Monthly deposit per fund.** An optional "monthly deposit" field on pension and Hishtalmut
    accounts. The projection uses the sum of these when any are set, else the Settings total.
    *Test:* projection uses per-fund deposits; old setups without them are unchanged.
 4. [ ] **Show track returns.** On the Pension page, each fund shows its track's 1, 3 and 5-year

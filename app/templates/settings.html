@@ -27,6 +27,7 @@
   <h2 id="retirement-projection">{{ _('Retirement projection') }}</h2>
   <label>{{ _('Years until retirement') }} <input name="years_to_retirement" inputmode="numeric" value="{{ values.years_to_retirement }}"></label>
   <label>{{ _('Total monthly pension deposits, both of you (₪)') }} <input name="pension_monthly_contribution" inputmode="decimal" {{ MONEY_RULE }} value="{{ '%.0f'|format(values.pension_monthly_contribution|int / 100) }}"></label>
+  <p class="muted">{{ _('The pension and Hishtalmut deposit totals here are each used only when no fund of that kind has its own monthly deposit.') }}</p>
   <label>{{ _("Conversion factor (balance ÷ factor = monthly pension; check your fund's report)") }} <input name="pension_conversion_factor" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.pension_conversion_factor }}"></label>
   <label>{{ _("Assumed inflation (%, used to turn a fund's historical return into a “real returns” rate)") }} <input name="assumed_inflation_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.assumed_inflation_pct }}"></label>
   <h2>{{ _('Alerts') }}</h2>

@@ -109,6 +109,17 @@ def chart_series(balance: int, monthly: int, savings: int, savings_monthly: int,
                    for y in range(years + 1)] for name, rate in scenarios}
 
 
+def monthly_deposits(conn) -> int:
+    """Pension and Hishtalmut deposits a month. For each of the two, the funds' own deposits
+    when any is set, else the total in Settings."""
+    total = 0
+    for bucket, setting in (("pension", "pension_monthly_contribution"), ("hishtalmut", "hishtalmut_monthly")):
+        own = conn.execute("SELECT SUM(monthly_deposit) FROM accounts WHERE active = 1 AND bucket = ?",
+                           (bucket,)).fetchone()[0]
+        total += int(get_setting(conn, setting) or 0) if own is None else own
+    return total
+
+
 def retirement(conn, values: dict | None = None) -> dict:
     from . import planner  # here, because planner imports this module
 
@@ -117,7 +128,7 @@ def retirement(conn, values: dict | None = None) -> dict:
     savings = totals.get("long_term", (0, False))[0]  # IRA is in this bucket
     savings_monthly = planner.recent_monthly(conn, "long_term")
     years = int(get_setting(conn, "years_to_retirement") or 0)
-    monthly = sum(int(get_setting(conn, k) or 0) for k in ("pension_monthly_contribution", "hishtalmut_monthly"))
+    monthly = monthly_deposits(conn)
     factor = float(get_setting(conn, "pension_conversion_factor") or 200)
     inflation = float(get_setting(conn, "assumed_inflation_pct") or 2.5) / 100
 

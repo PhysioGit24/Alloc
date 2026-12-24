@@ -323,6 +323,7 @@ DEFAULT_SETTINGS = {
 
 # Columns added after the first release: (table, column, definition).
 MIGRATIONS = [
+    ("accounts", "monthly_deposit", "INTEGER"),                # pension/Hishtalmut; NULL = not set
     ("fund_list", "isin", "TEXT NOT NULL DEFAULT ''"),
     ("accounts", "price_source", "TEXT NOT NULL DEFAULT ''"),  # '' | yahoo | gemelnet | pensianet
     ("accounts", "symbol", "TEXT NOT NULL DEFAULT ''"),        # ticker or fund id at that source

@@ -287,3 +287,9 @@ def test_a_picked_track_is_saved_with_its_number_and_source(fresh):
     fresh.post("/setup/finish")
     row = fresh.db.execute("SELECT name, symbol, price_source FROM accounts").fetchone()
     assert tuple(row) == ("מגדל גמל מניות", "11", "gemelnet")
+
+
+def test_setup_reads_a_monthly_deposit():
+    from app import setup
+    got = setup.read_accounts({"has_pension": "1", "deposit_pension": "1,500"})["accounts"]["pension"]
+    assert got["deposit"] == 150000

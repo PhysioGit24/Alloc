@@ -183,6 +183,10 @@ HE = {
     "Add several": "הוספת כמה קרנות", "Add several funds": "הוספת כמה קרנות", "Just one": "רק אחת",
     "Fund number or ticker": "מספר קרן או טיקר", "e.g. 1183441 or VOO": "למשל 1183441 או VOO",
     "Fund name, number or ticker": "שם, מספר קרן או טיקר", "e.g. S&P 500, 1183441 or VOO": "למשל S&P 500, ‏1183441 או VOO",
+    "Monthly deposit": "הפקדה חודשית", "Monthly deposit ₪": "הפקדה חודשית ₪",
+    "Monthly deposit in shekels": "הפקדה חודשית בשקלים", "Monthly deposit (₪, optional)": "הפקדה חודשית (₪, לא חובה)",
+    "The pension and Hishtalmut deposit totals here are each used only when no fund of that kind has its own monthly deposit.":
+        "סכומי ההפקדה לפנסיה ולהשתלמות כאן משמשים רק כשלאף קרן מאותו סוג אין הפקדה חודשית משלה.",
     "Company and track, or the fund number (optional)": "חברה ומסלול, או מספר הקופה (לא חובה)",
     "Leave it empty for a deposit or cash.": "השאירו ריק לפיקדון או למזומן.",
     "No number? Add a deposit or cash instead": "אין מספר? אפשר להוסיף פיקדון או מזומן",

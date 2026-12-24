@@ -94,3 +94,28 @@ def test_a_gemel_fund_is_found_under_pension(conn, monkeypatch):
         return {"name": "x", "manager": "y", "rows": [("2026-11", 1.0)]}
     monkeypatch.setattr(sources, "fetch_fund_info", info)
     assert lookup.lookup(conn, "11", "pension")["price_source"] == "gemelnet"
+
+
+def test_per_fund_deposits_replace_the_settings_total_for_their_kind(client):
+    from app import db, projection
+    db.set_setting(client.db, "pension_monthly_contribution", "300000")
+    db.set_setting(client.db, "hishtalmut_monthly", "100000")
+    client.db.commit()
+    for bucket in ("pension", "hishtalmut"):
+        client.post("/accounts", data={"name": bucket, "bucket": bucket})
+    assert projection.monthly_deposits(client.db) == 400000
+    fund = client.db.execute("SELECT id FROM accounts WHERE bucket = 'pension'").fetchone()[0]
+
+    def deposit(value):
+        client.post(f"/accounts/{fund}/set", data={"field": "deposit", "value": value})
+        return projection.monthly_deposits(client.db)
+    assert deposit("2,000") == 300000 and projection.retirement(client.db)["monthly"] == 300000
+    client.post(f"/accounts/{fund}/set", data={"field": "name", "value": "renamed"})
+    assert projection.monthly_deposits(client.db) == 300000  # another line keeps it
+    assert deposit("0") == 100000
+    assert deposit("") == 400000
+    assert "monthly_deposit" in client.db.execute(
+        "SELECT detail FROM audit_log WHERE action = 'account_saved' ORDER BY id DESC").fetchone()[0]
+    client.post("/accounts", data={"name": "new", "bucket": "hishtalmut", "monthly_deposit": "500"})
+    assert projection.monthly_deposits(client.db) == 350000
+    assert "Monthly deposit" in client.get(f"/accounts/{fund}/edit").text
