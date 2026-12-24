@@ -123,7 +123,7 @@ def record_estimates(conn, today: date | None = None) -> int:
             ).fetchone()
             if not already:
                 conn.execute(
-                    "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'estimated', ?)",
+                    "INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (new_id(), ?, ?, ?, 'estimated', ?)",
                     (e.account_id, today, e.value, now()),
                 )
                 n += 1

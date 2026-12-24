@@ -52,23 +52,23 @@ def seed(conn, today: date | None = None) -> None:
     days = month_starts(today)
     with transaction(conn):
         for name in PEOPLE:
-            conn.execute("INSERT INTO users (name, created_at) VALUES (?, ?)", (name, now()))
+            conn.execute("INSERT INTO users (id, name, created_at) VALUES (new_id(), ?, ?)", (name, now()))
         for key, value in {"setup_done": days[0].isoformat(), "monthly_expenses": "1500000",
                            "pension_monthly_contribution": "200000", "years_to_retirement": "20"}.items():
             set_setting(conn, key, value)
         for name, bucket, amount, years in GOALS:
-            conn.execute("INSERT INTO goals (name, bucket, target_amount, target_date) VALUES (?, ?, ?, ?)",
+            conn.execute("INSERT INTO goals (id, name, bucket, target_amount, target_date) VALUES (new_id(), ?, ?, ?, ?)",
                          (name, bucket, amount * 100, f"{today.year + years}-12-31"))
         for name, bucket, portfolio, institution, before, after in TYPED:
-            acc = conn.execute("INSERT INTO accounts (name, bucket, portfolio, institution) VALUES (?, ?, ?, ?)",
+            acc = conn.execute("INSERT INTO accounts (id, name, bucket, portfolio, institution) VALUES (new_id(), ?, ?, ?, ?)",
                                (name, bucket, portfolio, institution)).lastrowid
             for step, day in enumerate(days):
                 balance = before + (after - before) * step // (MONTHS - 1)
                 logic.record_balance(conn, acc, balance * 100, on_date=day.isoformat())
         for name, symbol, bucket, portfolio, institution, before, after, today_price, target, market, currency in PRICED:
             acc = conn.execute(
-                "INSERT INTO accounts (name, symbol, bucket, portfolio, institution, price_source, shares, target_pct, "
-                "exposure_market, exposure_currency) VALUES (?, ?, ?, ?, ?, 'yahoo', ?, ?, ?, ?)",
+                "INSERT INTO accounts (id, name, symbol, bucket, portfolio, institution, price_source, shares, target_pct, "
+                "exposure_market, exposure_currency) VALUES (new_id(), ?, ?, ?, ?, ?, 'yahoo', ?, ?, ?, ?)",
                 (name, symbol, bucket, portfolio, institution, after, target, market, currency)).lastrowid
             invested = units = 0
             for step, day in enumerate(days):

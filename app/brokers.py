@@ -424,7 +424,7 @@ def _balance(conn, account_id: int, on: str, balance: int) -> None:
     """One entered snapshot, unless the account already has that balance on that day."""
     if not conn.execute("SELECT 1 FROM snapshots WHERE account_id = ? AND date = ? AND balance = ? AND kind = 'entered' "
                         "AND holding_id IS NULL", (account_id, on, balance)).fetchone():
-        conn.execute("INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', ?)",
+        conn.execute("INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (new_id(), ?, ?, ?, 'entered', ?)",
                      (account_id, on, balance, now()))
 
 
@@ -461,8 +461,8 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             if acc is None:
                 ira = pick["bucket"] == "ira"
                 conn.execute(
-                    "INSERT INTO accounts (name, bucket, portfolio, owner, institution, price_source, symbol, "
-                    "currency, tax_method, exposure_currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO accounts (id, name, bucket, portfolio, owner, institution, price_source, symbol, "
+                    "currency, tax_method, exposure_currency) VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (f.name, "long_term" if ira else pick["bucket"], "ira" if ira else "", pick["owner"], label,
                      "maya" if f.symbol.isdigit() else "yahoo", f.symbol, currency,
                      "foreign_fx" if foreign else "", currency if currency in ("USD", "EUR", "GBP") else ""))
@@ -488,8 +488,8 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                 else:
                     have = [h for h in have if h["units"] == r[2]]
                 if len(have) < seen[key]:
-                    conn.execute("INSERT INTO trades (account_id, date, action, units, amount, fee, estimated, source, "
-                                 "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    conn.execute("INSERT INTO trades (id, account_id, date, action, units, amount, fee, estimated, source, "
+                                 "created_at) VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                  (acc["id"], *r, broker, now()))
                     done["trades"] += 1
                 elif priced:
@@ -517,8 +517,8 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                (f"{label} cash",)).fetchone()
             if acc is None:
                 ira = cash_bucket == "ira"
-                conn.execute("INSERT INTO accounts (name, bucket, portfolio, owner, institution, exposure_market, "
-                             "exposure_currency) VALUES (?, ?, ?, ?, ?, 'cash', 'ILS')",
+                conn.execute("INSERT INTO accounts (id, name, bucket, portfolio, owner, institution, exposure_market, "
+                             "exposure_currency) VALUES (new_id(), ?, ?, ?, ?, ?, 'cash', 'ILS')",
                              (f"{label} cash", "long_term" if ira else cash_bucket, "ira" if ira else "", owner, label))
                 acc = conn.execute("SELECT id FROM accounts WHERE id = last_insert_rowid()").fetchone()
             _balance(conn, acc["id"], on, cash)

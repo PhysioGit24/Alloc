@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import alerts, db, estimates, logic, lookup, main, planner, portfolio, projection, setup
 from conftest import plain
+from conftest import row_id
 
 TODAY = date.today().isoformat()
 AGO = (date.today() - timedelta(days=60)).isoformat()
@@ -211,7 +212,7 @@ def test_the_emergency_fund_can_be_part_of_your_own_split(client):
     month = logic.current_month()
     r = client.post(f"/session/{month}/plan", data={"savings_amount": "50,000", "alloc_emergency": "6000", "alloc_short_term": "3200", "notes": "hi"})
     assert "error" not in str(r.url)
-    assert logic.allocations(client.db, 1) == {"emergency": 6_000_00, "short_term": 3_200_00, "long_term": 40_800_00}
+    assert logic.allocations(client.db, row_id(client.db, "sessions", 1)) == {"emergency": 6_000_00, "short_term": 3_200_00, "long_term": 40_800_00}
     assert 'name="alloc_emergency"' in client.get(f"/session/{month}?step=split").text
 
 

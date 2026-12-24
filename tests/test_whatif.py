@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app import db, logic, projection
+from conftest import row_id
 
 
 def enter(conn, acc, balance, on):
@@ -51,7 +52,7 @@ def test_whatif_query_params_are_clamped_not_crashing(client):
 
 def test_whatif_result_matches_future_value(client):
     client.post("/accounts", data={"name": "Pension", "bucket": "pension"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "100000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "100000"})
     r = client.get("/retirement?age=10&monthly=1000&pension_monthly=500&rate=5")
     assert r.status_code == 200
     expected_pension = projection.future_value(100_000_00, 500_00, 10, 0.05)
@@ -90,7 +91,7 @@ def test_js_formula_matches_python_retirement_income():
 def test_retirement_page_shows_one_monthly_figure(client):
     client.post("/accounts", data={"name": "Pension", "bucket": "pension"})
     client.post("/accounts", data={"name": "Savings", "bucket": "long_term"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "300000", "acc_2": "600000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "300000", f"acc_{row_id(client.db, 'accounts', 2)}": "600000"})
     page = client.get("/retirement").text
     e = projection.retirement(client.db)["scenarios"][1]
     total = logic.fmt_money(e["total"])
@@ -103,7 +104,7 @@ def test_retirement_page_shows_one_monthly_figure(client):
 def test_assumptions_chip_on_every_projection(client):
     client.post("/accounts", data={"name": "Pension", "bucket": "pension", "price_source": "yahoo",
                                    "symbol": "PENSTEST", "currency": "ILS"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "300000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "300000"})
     client.db.executemany("INSERT INTO market_data VALUES ('yahoo', 'PENSTEST', ?, 'price', ?, 'ILS', 'x')",
                           [("2016-01-01", 100.0), ("2026-01-01", 300.0)])
     db.set_setting(client.db, "years_to_retirement", "20")

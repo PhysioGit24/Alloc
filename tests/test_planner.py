@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from app import db, logic, planner, projection
+from conftest import row_id
 
 
 def setup(conn, emergency=30_000_00, short=10_000_00, expenses=12_000_00):
@@ -78,7 +79,7 @@ def test_goal_plan_still_matches_flat_division_without_fund_history(conn):
 def test_apply_suggestion_route(client):
     client.post("/settings", data={"monthly_expenses": "10000"})
     client.post("/accounts", data={"name": "Emergency savings", "bucket": "emergency"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "25000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "25000"})
     client.post("/session/2026-10/plan", data={"savings_amount": "8000"})
     page = client.get("/session/2026-10").text
     assert "Suggested for your goals" in page

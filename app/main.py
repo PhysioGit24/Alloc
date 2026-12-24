@@ -772,10 +772,10 @@ def create_app() -> FastAPI:
             if not id:
                 if kind not in ("asset", "liability") or not name.strip():
                     raise HTTPException(400, "Name and type are required.")
-                cur = conn.execute("INSERT INTO net_items (name, kind) VALUES (?, ?)", (name.strip(), kind))
+                cur = conn.execute("INSERT INTO net_items (id, name, kind) VALUES (new_id(), ?, ?)", (name.strip(), kind))
                 id = cur.lastrowid
             conn.execute(
-                "INSERT INTO net_values (item_id, date, value, created_at) VALUES (?, date('now'), ?, ?)",
+                "INSERT INTO net_values (id, item_id, date, value, created_at) VALUES (new_id(), ?, date('now'), ?, ?)",
                 (id, amount, db.now()),
             )
             audit(conn, user["name"], "net_item_saved", {"item": id})
@@ -1345,10 +1345,10 @@ def create_app() -> FastAPI:
                 account_id = id
             else:
                 cur = conn.execute(
-                    "INSERT INTO accounts (name, bucket, institution, owner, track, price_source, symbol, currency, "
+                    "INSERT INTO accounts (id, name, bucket, institution, owner, track, price_source, symbol, currency, "
                     "opened_on, portfolio, target_pct, unit_price, shares, invested, tax_method, invested_date, "
                     "invested_fx, exposure_market, exposure_currency) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     fields,
                 )
                 account_id = cur.lastrowid
@@ -1442,7 +1442,7 @@ def create_app() -> FastAPI:
             if goal:
                 conn.execute("UPDATE goals SET target_amount = ? WHERE id = ?", (target, goal["id"]))
             else:
-                conn.execute("INSERT INTO goals (name, bucket, target_amount) VALUES ('FIRE', 'long_term', ?)", (target,))
+                conn.execute("INSERT INTO goals (id, name, bucket, target_amount) VALUES (new_id(), 'FIRE', 'long_term', ?)", (target,))
             audit(conn, user["name"], "goal_saved", {"name": goal["name"] if goal else "FIRE", "bucket": "long_term"})
         return RedirectResponse(f"/goals?{urlencode({'income': income, 'fire_saved': 1})}#early-retirement", status_code=303)
 
@@ -1473,7 +1473,7 @@ def create_app() -> FastAPI:
                 )
             else:
                 conn.execute(
-                    "INSERT INTO goals (name, bucket, target_amount, target_date) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO goals (id, name, bucket, target_amount, target_date) VALUES (new_id(), ?, ?, ?, ?)",
                     (name.strip(), bucket, amount, due),
                 )
             hits = [{"name": before[p.goal["id"]].goal["name"], "status": p.status,
