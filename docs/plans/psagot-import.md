@@ -30,13 +30,15 @@ Eshed's account opened with the file's first row (2025-04-17), so the file is th
 
 ## Steps
 
-1. [ ] **Parse the file.** Add `BROKERS["psagot"]` with the English headers, `Buy`/`Sell`, and the
+1. [x] **Parse the file.** Add `BROKERS["psagot"]` with the English headers, `Buy`/`Sell`, and the
    export instructions. Parse rows into trades with units still unknown, the amount and fee in the
    row's currency, and the currency. Other actions are counted as skipped, as in Excellence.
    Find out, with a private script that prints no amounts or names, what `A benefit is received`
    rows hold and whether `Total value` includes the commission.
+   Found: `Total value` excludes the commission (negative on buys); benefit rows have zero value and
+   commission, so they are skipped as unknown units.
    *Test:* a synthetic file with every row kind parses to the right trades and skipped counts.
-2. [ ] **Estimate units.** For each buy and sell, look up the close on that day with
+2. [x] **Estimate units.** For each buy and sell, look up the close on that day with
    `sources.fetch_price_on` (Yahoo for tickers, Maya for TASE numbers), divide the amount (net of
    commission if step 1 says so) and round to a whole unit. Cache by (symbol, day). If a price
    can't be found, leave the units empty and flag the fund. Lots built by `held_lots` as today.

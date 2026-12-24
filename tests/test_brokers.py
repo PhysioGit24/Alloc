@@ -297,3 +297,58 @@ def test_save_cash_account_once(conn):
     assert (a["name"], a["institution"], a["bucket"], a["owner"], a["price_source"], a["exposure_market"],
             a["exposure_currency"]) == ("Excellence cash", "Excellence", "emergency", "Alex", "", "cash", "ILS")
     assert [r["balance"] for r in conn.execute("SELECT balance FROM snapshots ORDER BY id")] == [50_000, 60_000]
+
+
+PS_HEAD = ["Name", "Symbol", "Action type", "Total value", "Commission", "Currency", "Date"]
+
+
+def ps_row(action, total, symbol="ABC", currency="USD", day="03/03/2025", fee="-2"):
+    return ["Fund " + symbol, symbol, action, total, fee, currency, day]
+
+
+def test_parse_psagot_every_row_kind():
+    rows = [PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Sell", "300", "1234567", "ILS", "04/03/2025"),
+            ps_row("Dividend", "5"), ps_row("A benefit is received", "0", fee="0"),
+            ["התקבל מח.בסניף", "", "התקבל מח.בסניף", "100", "0"]]
+    trades, skipped, first, cash = brokers.parse_transactions(rows, "psagot")
+    assert trades == [brokers.Trade("ABC", "Fund ABC", "2025-03-03", "buy", None, 100_000, 200, "USD"),
+                      brokers.Trade("1234567", "Fund 1234567", "2025-03-04", "sell", None, 30_000, 200, "ILS")]
+    assert skipped == {"Dividend": 1, "A benefit is received": 1, "התקבל מח.בסניף": 1}
+    assert (first, cash) == ("2025-03-03", None)
+    with pytest.raises(BrokerFileError):
+        brokers.parse_holdings(rows, "psagot")
+
+
+def test_estimate_units_whole_cached_and_flagged():
+    calls = []
+
+    def price(source, symbol, day):
+        calls.append((source, symbol, day))
+        if symbol == "GONE":
+            raise brokers.sources.SourceError("none")
+        return ("ILS" if source == "maya" else "USD"), 99.9
+
+    rows = [PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-500"), ps_row("Buy", "-200", "1234567", "ILS"),
+            ps_row("Buy", "-200", "GONE"), ps_row("Buy", "-200", "ODD", "ILS")]
+    trades = brokers.parse_transactions(rows, "psagot")[0]
+    brokers.estimate_units(trades, price)
+    assert [t.units for t in trades] == [10, 5, 2, None, None]  # the last: price in another currency
+    assert calls[:2] == [("yahoo", "ABC", "2025-03-03"), ("maya", "1234567", "2025-03-03")] and len(calls) == 4
+    plans = {p.symbol: p for p in brokers.combine(trades, None, "2025-03-03")}
+    assert plans["ABC"].units == 15 and plans["ABC"].cost == 150_400 and not plans["ABC"].flags
+    assert plans["GONE"].lots == [] and plans["GONE"].flags == ["no price found for 2025-03-03"]
+
+
+def test_psagot_upload_saves_no_unpriced_or_foreign_fund(client, monkeypatch):
+    def price(source, symbol, day):
+        if symbol == "GONE":
+            raise brokers.sources.SourceError("none")
+        return "USD", 100.0
+
+    monkeypatch.setattr(brokers.sources, "fetch_price_on", price)
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-200", "GONE")])
+    page = client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+    assert "no price found for 2025-03-03" in page.text
+    assert "cash_take" not in page.text and "Sold: units" not in page.text
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "take_GONE": "on"})
+    assert client.db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0

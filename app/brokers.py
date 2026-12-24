@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import logic, setup
+from . import logic, setup, sources
 from .db import audit, get_setting, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
@@ -79,9 +79,10 @@ class Trade:
     name: str
     date: str  # ISO
     action: str  # "buy" | "sell"
-    units: float
-    amount: int  # agorot, positive
-    fee: int  # agorot, positive
+    units: float | None  # None: not in the file and no price to estimate it from
+    amount: int  # agorot (cents of `currency`), positive, commission not included
+    fee: int  # same, positive
+    currency: str = "ILS"
 
 
 @dataclass
@@ -110,7 +111,19 @@ BROKERS = {
             "Free cash is worked out from the transactions file, so it is only right when the file starts on the day the account opened.",
             "The account number at the top of the files is never read or saved.",
         ],
-    }
+    },
+    "psagot": {
+        "name": "Psagot",
+        "transactions": {"name": "Name", "symbol": "Symbol", "action": "Action type", "amount": "Total value",
+                         "fee": "Commission", "currency": "Currency", "date": "Date"},
+        "buy": {"Buy"},
+        "sell": {"Sell"},
+        "skip_symbols": set(),
+        "howto": [
+            "In Psagot open the account's History, set the start date to the day the account opened, and export to Excel. Attach only this file.",
+            "The file has no units, so they are estimated from each day's closing price.",
+        ],
+    },
 }
 
 
@@ -138,10 +151,12 @@ def _table(rows, cols: dict, kind: str):
 
 def parse_transactions(rows, broker: str):
     """Trades, skipped count per action label, earliest date in the file, and the free cash
-    (agorot) the file adds up to: buys and sells with fees, every other ILS row by its own sign."""
+    (agorot) the file adds up to: buys and sells with fees, every other ILS row by its own sign.
+    A file with no units column (Psagot) leaves units None and gives no cash."""
     b = BROKERS[broker]
     idx, body = _table(rows, b["transactions"], "transactions")
     trades, skipped, cash = [], {}, 0
+    has_units = "units" in b["transactions"]
     for row in body:
         row = row + [""] * (max(idx.values()) + 1 - len(row))
         g = {f: row[i].strip() for f, i in idx.items()}
@@ -153,6 +168,8 @@ def parse_transactions(rows, broker: str):
         kind = "buy" if action in b["buy"] else "sell" if action in b["sell"] else None
         if kind is None:
             skipped[action] = skipped.get(action, 0) + 1
+            if not has_units:
+                continue
             try:
                 if not g["rate"] or _num(g["rate"]) == 1:
                     cash += _agorot(g["amount"])
@@ -160,21 +177,23 @@ def parse_transactions(rows, broker: str):
                 raise BrokerFileError("A row in the transactions file could not be read.") from None
             continue
         try:
-            if _num(g["rate"]) != 1:
+            if has_units and _num(g["rate"]) != 1:
                 skipped["foreign currency"] = skipped.get("foreign currency", 0) + 1
                 continue
             day = datetime.strptime(g["date"], "%d/%m/%Y").date().isoformat()
-            trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])),
-                                abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
+            trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])) if has_units else None,
+                                abs(_agorot(g["amount"])), abs(_agorot(g["fee"])), g.get("currency", "ILS")))
             t = trades[-1]
             cash += -(t.amount + t.fee) if kind == "buy" else t.amount - t.fee
         except ValueError:
             raise BrokerFileError("A row in the transactions file could not be read.") from None
-    return trades, skipped, min((t.date for t in trades), default=None), cash
+    return trades, skipped, min((t.date for t in trades), default=None), cash if has_units else None
 
 
 def parse_holdings(rows, broker: str) -> dict[str, Held]:
     """Holdings keyed by TASE number."""
+    if "holdings" not in BROKERS[broker]:
+        raise BrokerFileError("For this broker attach only the transactions file.")
     idx, body = _table(rows, BROKERS[broker]["holdings"], "holdings")
     out = {}
     for row in body:
@@ -229,6 +248,23 @@ def held_lots(trades: list[Trade]) -> list[Lot]:
     return lots
 
 
+def estimate_units(trades: list[Trade], price=None) -> None:
+    """Fill in missing units: the amount over that day's close, to a whole unit."""
+    price = price or sources.fetch_price_on
+    closes = {}
+    for t in trades:
+        if t.units is not None:
+            continue
+        if (t.symbol, t.date) not in closes:
+            try:
+                closes[t.symbol, t.date] = price("maya" if t.symbol.isdigit() else "yahoo", t.symbol, t.date)
+            except sources.SourceError:
+                closes[t.symbol, t.date] = None
+        found = closes[t.symbol, t.date]
+        if found and found[0] == t.currency and found[1] > 0:
+            t.units = round(t.amount / 100 / found[1]) or None  # 0 units is no estimate either
+
+
 def combine(trades, holdings, first_date) -> list[FundPlan]:
     """One plan per fund from the trades and (optionally) the holdings file."""
     by = {}
@@ -240,8 +276,9 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
     plans = []
     for sym, ts in by.items():
         held = (holdings or {}).get(sym)
-        lots, flags = held_lots(ts), []
-        if sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
+        unknown = sorted({t.date for t in ts if t.units is None})
+        lots, flags = [] if unknown else held_lots(ts), [f"no price found for {d}" for d in unknown]
+        if not unknown and sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
             flags.append("sells exceed the purchases in the file")
         if holdings is not None:
             have = sum(lot.units for lot in lots)
@@ -285,6 +322,9 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
         for f in funds:
             pick = choices.get(f.symbol)
             if not pick:
+                continue
+            # unknown units, or an amount not yet in shekels, must never reach the database
+            if any(t.units is None or t.currency != "ILS" for t in f.trades):
                 continue
             acc = match_account(conn, f.symbol, f.name)
             if acc is None and not f.lots:
@@ -390,6 +430,7 @@ def add_routes(app, conn, current_user, render) -> None:
                 return back("Attach the transactions file.")
             hold = await read_file(form, "holdings")
             trades, skipped, first, cash = parse_transactions(tx, broker)
+            estimate_units(trades)
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))

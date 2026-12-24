@@ -4,7 +4,7 @@
 <p class="eyebrow"><a href="/accounts/import">{{ _('Import from broker file') }}</a></p>
 <h1>{{ _('Check before saving') }}</h1>
 <p class="muted">{{ _('Nothing is saved until you confirm. Untick a fund to leave it out.') }}</p>
-{% if not d.has_holdings %}<p class="banner" role="status">{{ _('No holdings file, so units are what the transactions add up to, and sells are not checked.') }}</p>{% endif %}
+{% if not d.has_holdings and d.cash is not none %}<p class="banner" role="status">{{ _('No holdings file, so units are what the transactions add up to, and sells are not checked.') }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}
 {% if d.skipped %}
 <p class="muted">{{ _('Skipped rows (not purchases or sales, but they count toward free cash):') }}
@@ -13,6 +13,7 @@
 <form method="post" action="/accounts/import/confirm">
   <label>{{ _('Owner of these funds') }}
     <select name="owner">{% for o in owners %}<option value="{{ o }}">{{ _('Joint') if o == 'joint' else o }}</option>{% endfor %}</select></label>
+  {% if d.cash is not none %}
   <section class="card">
     <label class="inline"><span><input type="checkbox" name="cash_take" {{ 'checked' if d.cash >= 0 }}> <strong>{{ _('Free cash') }}</strong></span></label>
     <label>{{ _('Amount ₪') }} <input name="cash_amount" value="{{ '0' if d.cash < 0 else d.cash|money_input }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
@@ -23,10 +24,11 @@
       </select></label>
     <p class="muted">{{ _("The file starts after the account opened, so the cash can't be worked out.") if d.cash < 0 else _('Worked out from the file. Right only if the file starts on the day the account opened.') }}</p>
   </section>
+  {% endif %}
   {% for f in funds %}
   <section class="card">
     <label class="inline"><span><input type="checkbox" name="take_{{ f.symbol }}" checked> <strong><bdi>{{ f.name }}</bdi></strong> <span class="muted"><bdi>{{ f.symbol }}</bdi></span></span></label>
-    {% if not f.lots %}<p class="muted">{{ _('Sold: units will be 0.') }}</p>{% endif %}
+    {% if not f.lots and not f.trades|selectattr('units', 'none')|list %}<p class="muted">{{ _('Sold: units will be 0.') }}</p>{% endif %}
     {% if f.acc %}
     <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }} → {{ f.units|units }}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }} → {{ f.cost|money }}.</p>
     {% else %}
