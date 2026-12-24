@@ -6,6 +6,7 @@
   <div class="step-nav"><a class="back" href="/setup{% if back != 'welcome' %}?step={{ back }}{% endif %}">{{ _('Back') }}</a><button class="primary block">{{ _(label) }}</button></div>
 {% endmacro %}
 {% macro already() %}
+{% if request.query_params.get('unpriced') %}<p class="banner" role="status">{{ _('No current price was found for some funds, so they have no balance yet. Type it on the fund page.') }}</p>{% endif %}
 {% if imported %}
 <section class="card">
   <h3>{{ _('Already added from your broker file') }}</h3>

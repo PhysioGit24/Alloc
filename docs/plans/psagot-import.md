@@ -50,7 +50,7 @@ Eshed's account opened with the file's first row (2025-04-17), so the file is th
    Also: units are now the whole number whose unit price is inside that day's low-high range
    (nearest the close estimate when several or none fit; none is flagged "units uncertain").
    *Test:* a USD buy saves the right shekel cost and USD cost; the fund page shows it.
-4. [ ] **Check and correct in the preview.** Show each fund's estimated units as an editable number,
+4. [x] **Check and correct in the preview.** Show each fund's estimated units as an editable number,
    labelled "estimated from the closing price, check against the Psagot app". On save, a corrected
    total scales that fund's lots (newest lot takes the difference). The flag for a doubtful
    fit is already there (no whole number inside the day's range).

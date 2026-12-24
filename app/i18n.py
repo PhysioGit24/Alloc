@@ -554,6 +554,13 @@ HE = {
         "אין קובץ יתרות, ולכן היחידות הן מה שהתנועות מסתכמות בו, ומכירות לא נבדקות.",
     "foreign currency": "מטבע חוץ", "Owner of these funds": "הבעלים של הקרנות",
     "Skipped rows (not purchases or sales, but they count toward free cash):": "שורות שדולגו (לא קניות או מכירות, אבל הן נספרות במזומן הפנוי):",
+    "Skipped rows (not purchases or sales):": "שורות שדולגו (לא קניות או מכירות):",
+    "Type the units shown in the Psagot app. Left empty, this fund is not saved.": "הקלידו את מספר היחידות שמופיע באפליקציה של פסגות. אם נשאר ריק, הקרן לא תישמר.",
+    "Estimated from the day's price range. Check against the Psagot app.": "הערכה לפי טווח המחירים של אותו יום. כדאי לבדוק מול האפליקציה של פסגות.",
+    "This fund can't be saved from the file. Add it by hand.": "אי אפשר לשמור את הקרן מהקובץ. הוסיפו אותה ידנית.",
+    "Type the units as a number, 0 or more.": "הקלידו את היחידות כמספר, 0 או יותר.",
+    "No current price was found for some funds, so they have no balance yet. Type it on the fund page.":
+        "לחלק מהקרנות לא נמצא מחיר עדכני, ולכן אין להן עדיין יתרה. הקלידו אותה בדף הקרן.",
     "Free cash": "מזומן פנוי", "Amount ₪": "סכום ₪",
     "Worked out from the file. Right only if the file starts on the day the account opened.": "חושב מהקובץ. נכון רק אם הקובץ מתחיל ביום פתיחת החשבון.",
     "Type the free cash as an amount in shekels.": "הקלידו את המזומן הפנוי כסכום בשקלים.",

@@ -380,7 +380,8 @@ def test_fetch_range_on_reads_low_and_high(monkeypatch):
 
 def test_psagot_usd_buy_saves_shekel_and_dollar_cost(client, monkeypatch):
     monkeypatch.setattr(brokers.sources, "fetch_range_on", lambda *a: ("USD", 100.0, None, None))
-    monkeypatch.setattr(brokers.sources, "fetch_fx_on", lambda cur, day: {"2025-03-03": 3.0, "2025-04-03": 4.0}[day])
+    monkeypatch.setattr(brokers.sources, "fetch_fx_on", lambda cur, day: {"2025-03-03": 3.0, "2025-04-03": 4.0}.get(day, 3.5))
+    monkeypatch.setattr(brokers.sources, "fetch_price", lambda s: ("USD", [("2025-05-01", 200.0)]))
     data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-500", day="03/04/2025")])
     page = client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
     assert "$1,504.00" in page.text and "₪5,014" in page.text
@@ -392,3 +393,51 @@ def test_psagot_usd_buy_saves_shekel_and_dollar_cost(client, monkeypatch):
     assert [tuple(r) for r in client.db.execute("SELECT amount, fee FROM trades ORDER BY date")] == \
         [(300_000, 600), (200_000, 800)]
     assert client.get(f"/accounts/{a['id']}/edit").status_code == 200
+
+
+def test_set_total_newest_lot_takes_the_difference():
+    lots = [brokers.Lot("2025-01-01", 10, 1000, False), brokers.Lot("2025-02-01", 5, 600, False)]
+    units = lambda out: [(x.units, x.cost) for x in out]
+    assert units(brokers.set_total(lots, [], 17)) == [(10, 1000), (7, 600)]
+    assert units(brokers.set_total(lots, [], 8)) == [(8, 1600)]  # the money paid stays
+    assert brokers.set_total(lots, [], 0) == [] and units(lots) == [(10, 1000), (5, 600)]
+    sold = [brokers.Trade("A", "A", "2025-01-01", "buy", 4, 400, 0)]
+    assert units(brokers.set_total([], sold, 1)) == [(1, 100)]
+
+
+def psagot_upload(client, monkeypatch, latest):
+    def day_price(source, symbol, day):
+        if symbol == "GONE":
+            raise brokers.sources.SourceError("none")
+        return "USD", 100.0, None, None
+
+    monkeypatch.setattr(brokers.sources, "fetch_range_on", day_price)
+    monkeypatch.setattr(brokers.sources, "fetch_fx_on", lambda cur, day: 3.0)
+    monkeypatch.setattr(brokers.sources, "fetch_price", latest)
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-200", "GONE")])
+    return client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+
+
+def test_psagot_typed_units_and_balance(client, monkeypatch):
+    page = psagot_upload(client, monkeypatch, lambda s: ("USD", [("2025-05-01", 200.0)]))
+    assert 'name="units_ABC" value="10"' in page.text and 'name="units_GONE" value=""' in page.text
+    for bad in ("-1", "nan", "inf", "x", ""):
+        r = client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": bad})
+        assert "Type the units as a number" in r.text
+    assert client.db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0
+    client.post("/accounts/import/confirm",
+                data={"take_ABC": "on", "units_ABC": "12", "take_GONE": "on", "units_GONE": "4"})
+    rows = client.db.execute("SELECT a.shares, a.invested_fx, s.balance FROM accounts a "
+                             "JOIN snapshots s ON s.account_id = a.id ORDER BY a.symbol").fetchall()
+    assert [tuple(r) for r in rows] == [(12, 100_200, 720_000), (4, 20_200, 240_000)]
+
+
+def test_psagot_no_latest_price_saves_no_balance_and_says_so(client, monkeypatch):
+    def down(symbol):
+        raise brokers.sources.SourceError("none")
+
+    psagot_upload(client, monkeypatch, down)
+    r = client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": "10"})
+    assert "No current price was found" in r.text
+    assert client.db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
+    assert client.db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 0
