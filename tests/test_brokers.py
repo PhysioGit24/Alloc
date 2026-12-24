@@ -395,14 +395,15 @@ def test_psagot_usd_buy_saves_shekel_and_dollar_cost(client, monkeypatch):
     assert client.get(f"/accounts/{a['id']}/edit").status_code == 200
 
 
-def test_set_total_newest_lot_takes_the_difference():
-    lots = [brokers.Lot("2025-01-01", 10, 1000, False), brokers.Lot("2025-02-01", 5, 600, False)]
-    units = lambda out: [(x.units, x.cost) for x in out]
-    assert units(brokers.set_total(lots, [], 17)) == [(10, 1000), (7, 600)]
-    assert units(brokers.set_total(lots, [], 8)) == [(8, 1600)]  # the money paid stays
-    assert brokers.set_total(lots, [], 0) == [] and units(lots) == [(10, 1000), (5, 600)]
-    sold = [brokers.Trade("A", "A", "2025-01-01", "buy", 4, 400, 0)]
-    assert units(brokers.set_total([], sold, 1)) == [(1, 100)]
+def test_set_total_newest_buy_takes_the_difference():
+    buy = lambda day, units, amount: brokers.Trade("A", "A", day, "buy", units, amount, 0)
+    ts = [buy("2025-01-01", 10, 1000), buy("2025-02-01", 5, 600)]
+    held = lambda total, trades=ts: [(x.units, x.cost) for x in brokers.held_lots(brokers.set_total(trades, total))]
+    assert held(17) == [(10, 1000), (7, 600)]
+    assert held(8) == [(8, 1600)]  # the money paid stays
+    assert held(0) == [] and [t.units for t in ts] == [10, 5]
+    sold = [buy("2025-01-01", 4, 400), brokers.Trade("A", "A", "2025-02-01", "sell", 4, 400, 0)]
+    assert held(1, sold) == [(1, 80)]
 
 
 def psagot_upload(client, monkeypatch, latest):
@@ -441,3 +442,20 @@ def test_psagot_no_latest_price_saves_no_balance_and_says_so(client, monkeypatch
     assert "No current price was found" in r.text
     assert client.db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
     assert client.db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("units", ["12", "8"])
+def test_psagot_correction_reaches_trades_and_survives_reimport(client, monkeypatch, units):
+    latest = lambda s: ("USD", [("2025-05-01", 200.0)])
+    stored = lambda: [r[0] for r in client.db.execute("SELECT units FROM trades ORDER BY id")]
+    psagot_upload(client, monkeypatch, latest)
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": units})
+    assert stored() == [float(units)]
+    page = psagot_upload(client, monkeypatch, latest)  # same file again: the correction is prefilled
+    assert f'name="units_ABC" value="{units}"' in page.text
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": units})
+    assert stored() == [float(units)]
+    assert client.db.execute("SELECT shares FROM accounts").fetchone()[0] == float(units)
+    psagot_upload(client, monkeypatch, latest)
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": "11"})  # corrected again
+    assert stored() == [11.0]

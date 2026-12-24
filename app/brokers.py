@@ -236,7 +236,10 @@ def held_lots(trades: list[Trade]) -> list[Lot]:
     lots = []
     for t in sorted(trades, key=lambda t: (t.date, t.action == "sell")):
         if t.action == "buy":
-            lots.append(Lot(t.date, t.units, t.amount + t.fee, False))
+            if t.units:
+                lots.append(Lot(t.date, t.units, t.amount + t.fee, False))
+            elif lots:  # a buy corrected down to no units: the money paid stays
+                lots[-1].cost += t.amount + t.fee
             continue
         left = t.units
         while left > 1e-9 and lots:
@@ -338,22 +341,36 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
     return sorted(plans, key=lambda p: p.name)
 
 
-def set_total(lots: list[Lot], trades: list[Trade], total: float) -> list[Lot]:
-    """The user's unit count: the newest lot takes the difference, then older ones. Money paid stays."""
-    if total <= 0:
-        return []
-    lots = [replace(lot) for lot in lots]
-    if not lots:  # estimated as sold out, but some is still held: it came from the newest buy
-        t = max((t for t in trades if t.action == "buy"), key=lambda t: t.date)
-        return [Lot(t.date, total, round((t.amount + t.fee) * min(1, total / t.units)), False)]
-    diff, spare = total - sum(lot.units for lot in lots), 0
-    while lots[-1].units + diff <= 1e-9:
-        lot = lots.pop()
-        diff += lot.units
-        spare += lot.cost
-    lots[-1].units += diff
-    lots[-1].cost += spare
-    return lots
+def set_total(trades: list[Trade], total: float) -> list[Trade]:
+    """The user's unit count: the newest buy takes the difference, then older ones."""
+    out = [replace(t) for t in trades]
+    buys = sorted((t for t in out if t.action == "buy"), key=lambda t: t.date, reverse=True)
+    diff = total - sum(lot.units for lot in held_lots(trades))
+    if diff > 0 and buys:
+        # sells beyond the purchases would swallow the added units
+        sold = sum(t.units for t in trades if t.action == "sell")
+        buys[0].units += diff + max(0, sold - sum(t.units for t in buys))
+    for t in buys:
+        take = min(max(0, -diff), t.units)
+        t.units -= take
+        diff += take
+    return out
+
+
+def keep_stored_units(conn, broker: str, trades: list[Trade]) -> None:
+    """A trade saved before keeps its units, so a re-import does not undo a correction."""
+    used = set()
+    for symbol in {t.symbol for t in trades}:
+        ts = [t for t in trades if t.symbol == symbol and t.rate is not None]
+        acc = match_account(conn, symbol, ts[0].name) if ts else None
+        for t in ts if acc else []:
+            for row in conn.execute("SELECT id, units FROM trades WHERE account_id = ? AND date = ? AND action = ? "
+                                    "AND amount = ? AND source = ? ORDER BY id",
+                                    (acc["id"], t.date, t.action, round(t.amount * t.rate), broker)):
+                if row["id"] not in used:
+                    used.add(row["id"])
+                    t.units, t.uncertain = row["units"], False
+                    break
 
 
 def typeable(trades: list[Trade]) -> bool:
@@ -418,17 +435,16 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                 f = split_units(f, total)
             if not saveable(f.trades):
                 continue
+            if total is not None and abs(total - f.units) > 1e-9:
+                fixed = set_total(f.trades, total)
+                lots = held_lots(fixed)
+                f = replace(f, trades=fixed, lots=lots, units=total if lots else 0, cost=sum(lot.cost for lot in lots))
             currency = f.trades[0].currency if f.trades else "ILS"
             foreign = currency != "ILS"
             # the database holds shekels; a foreign fund also keeps what it cost in its own currency
             lots = shekel_lots(f.trades) if foreign else f.lots
             cost = sum(lot.cost for lot in lots) if foreign else f.cost
             trades = [replace(t, amount=round(t.amount * t.rate), fee=round(t.fee * t.rate)) for t in f.trades]
-            if total is not None and abs(total - f.units) > 1e-9:
-                lots = set_total(lots, trades if foreign else f.trades, total)
-                own = set_total(f.lots, f.trades, total)
-                f = replace(f, lots=own, units=total if own else 0, cost=sum(lot.cost for lot in own))
-                cost = sum(lot.cost for lot in lots)
             acc = match_account(conn, f.symbol, f.name)
             if acc is None and not f.lots:
                 continue  # fully sold and never entered here
@@ -443,7 +459,8 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                 acc = conn.execute("SELECT * FROM accounts WHERE id = last_insert_rowid()").fetchone()
                 done["created"] += 1
             done["funds"] += 1
-            # identical trades on one day are kept by count: add only what is not stored yet
+            # identical trades on one day are kept by count: add only what is not stored yet.
+            # Estimated units (no units column) are not part of the identity; they are updated.
             rows = [(t.date, t.action, t.units, t.amount, t.fee, 0) for t in trades]
             rows += [(lot.date, "buy", lot.units, lot.cost, 0, 1) for lot in f.lots if lot.estimated]
             for lot in f.lots:  # a re-import with another date range replaces the estimated lot
@@ -452,15 +469,19 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  "(date = ? AND units = ? AND amount = ?)", (acc["id"], lot.date, lot.units, lot.cost))
             seen = {}
             for r in rows:
-                key = r[:4]
+                key = (r[0], r[1], r[3]) if priced else r[:4]
                 seen[key] = seen.get(key, 0) + 1
-                have = conn.execute("SELECT COUNT(*) FROM trades WHERE account_id = ? AND date = ? AND action = ? "
-                                    "AND units = ? AND amount = ?", (acc["id"], *key)).fetchone()[0]
-                if have < seen[key]:
+                have = conn.execute("SELECT id, units FROM trades WHERE account_id = ? AND date = ? AND action = ? "
+                                    "AND amount = ? ORDER BY id", (acc["id"], r[0], r[1], r[3])).fetchall()
+                if not priced:
+                    have = [h for h in have if h["units"] == r[2]]
+                if len(have) < seen[key]:
                     conn.execute("INSERT INTO trades (account_id, date, action, units, amount, fee, estimated, source, "
                                  "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                  (acc["id"], *r, broker, now()))
                     done["trades"] += 1
+                elif priced:
+                    conn.execute("UPDATE trades SET units = ? WHERE id = ?", (r[2], have[seen[key] - 1]["id"]))
             if not f.lots:  # sold out
                 conn.execute("UPDATE accounts SET shares = 0, invested = 0, tracked_units = 0, tracked_basis = 0 "
                              "WHERE id = ?", (acc["id"],))
@@ -552,6 +573,8 @@ def add_routes(app, conn, current_user, render) -> None:
             trades, skipped, first, cash = parse_transactions(tx, broker)
             estimate_units(trades)
             add_rates(trades)
+            if "units" not in BROKERS[broker]["transactions"]:
+                keep_stored_units(conn, broker, trades)
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))
