@@ -212,11 +212,11 @@ async def register_verify(request: Request):
         # Two invitations may be out at once; the limit holds when they are used, too.
         if not existed and conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] >= MAX_USERS:
             raise HTTPException(403, "This invite code is invalid or has expired.")
-        conn.execute("INSERT OR IGNORE INTO users (name, created_at, language) VALUES (?, ?, ?)",
+        conn.execute("INSERT OR IGNORE INTO users (id, name, created_at, language) VALUES (new_id(), ?, ?, ?)",
                      (invite["user_name"], now(), language))
         user = conn.execute("SELECT * FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
         passkey = conn.execute(
-            "INSERT INTO credentials (user_id, credential_id, public_key, sign_count, created_at, label) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO credentials (id, user_id, credential_id, public_key, sign_count, created_at, label) VALUES (new_id(), ?, ?, ?, ?, ?, ?)",
             (user["id"], verified.credential_id, verified.credential_public_key, verified.sign_count, now(),
              device_label(request.headers.get("user-agent", ""))),
         ).lastrowid

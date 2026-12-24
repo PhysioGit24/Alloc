@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from app import alerts, db, estimates, jobs, logic, projection, sources
+from conftest import row_id
 
 
 def add(conn, name, bucket, **kw):
@@ -277,7 +278,7 @@ def test_band_chart_needs_at_least_two_points():
 def test_new_pages_render(client):
     client.post("/accounts", data={"name": "Example Hishtalmut", "bucket": "hishtalmut", "price_source": "gemelnet",
                                    "symbol": "1234", "opened_on": "2021-03-15"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "150000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "150000"})
     client.post("/settings", data={"monthly_expenses": "12000", "years_to_retirement": "30",
                                    "pension_monthly_contribution": "3000", "pension_conversion_factor": "200", "anomaly_pct": "5"})
     client.post("/networth", data={"name": "Apartment", "kind": "asset", "value": "2,000,000"})
@@ -303,10 +304,10 @@ def test_networth_chart_only_appears_with_at_least_two_months_of_history(client)
     assert 'class="chart trend"' not in page  # no snapshots at all yet
     client.post("/accounts", data={"name": "Bank", "bucket": "short_term"})
     client.db.execute(
-        "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (1, '2026-08-31', 100000, 'entered', 'x')"
+        "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, '2026-08-31', 100000, 'entered', 'x')", (row_id(client.db, "accounts", 1),)
     )
     client.db.execute(
-        "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (1, '2026-09-30', 150000, 'entered', 'x')"
+        "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, '2026-09-30', 150000, 'entered', 'x')", (row_id(client.db, "accounts", 1),)
     )
     client.db.commit()
     page = client.get("/networth").text

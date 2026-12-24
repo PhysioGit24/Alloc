@@ -1,7 +1,10 @@
 """SQLite storage. Money is stored as integer agorot (1 ILS = 100)."""
 import json
 import os
+import secrets
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -369,12 +372,25 @@ def db_path() -> str:
     return os.environ.get("FD_DB_PATH", os.path.join(os.getcwd(), "data", "finance.db"))
 
 
+_last_id = 0
+_id_lock = threading.Lock()
+
+
+def new_id() -> int:
+    """A row ID that sorts by time, is unlikely to clash between devices and fits in a JavaScript number."""
+    global _last_id
+    with _id_lock:
+        _last_id = max(((time.time_ns() // 1_000_000) << 10) | secrets.randbits(10), _last_id + 1)
+        return _last_id
+
+
 def connect(path: str | None = None) -> sqlite3.Connection:
     path = path or db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     # One shared connection; the web app serialises requests (see main.guard).
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.create_function("new_id", 0, new_id)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA recursive_triggers = ON")  # or INSERT OR REPLACE would get past the no-delete triggers
     conn.execute("PRAGMA journal_mode = WAL")
@@ -428,7 +444,7 @@ def audit(conn: sqlite3.Connection, user: str, action: str, detail: dict | str =
     if isinstance(detail, dict):
         detail = json.dumps(detail, ensure_ascii=False)
     conn.execute(
-        "INSERT INTO audit_log (ts, user, action, detail) VALUES (?, ?, ?, ?)",
+        "INSERT INTO audit_log (id, ts, user, action, detail) VALUES (new_id(), ?, ?, ?, ?)",
         (now(), user, action, detail),
     )
 

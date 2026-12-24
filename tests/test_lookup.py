@@ -4,6 +4,7 @@ from datetime import date
 
 from app import lookup, projection, sources
 from conftest import plain
+from conftest import row_id
 
 
 def _no_network(monkeypatch):
@@ -237,7 +238,7 @@ def test_add_several_funds_at_once(client, monkeypatch):
     assert r.headers["location"] == "/accounts/goal/long_term?saved=1"
     rows = client.db.execute("SELECT name, symbol, shares, invested, target_pct FROM accounts ORDER BY id").fetchall()
     assert [tuple(x) for x in rows] == [("VOO ETF", "VOO", 10, 9000, 70), ("QQQ ETF", "QQQ", 5, None, 30)]
-    bal = client.db.execute("SELECT balance FROM snapshots WHERE account_id = 1").fetchone()["balance"]
+    bal = client.db.execute("SELECT balance FROM snapshots WHERE account_id = ?", (row_id(client.db, "accounts", 1),)).fetchone()["balance"]
     assert bal == 10000  # 10 units x ₪10
 
 

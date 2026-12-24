@@ -34,14 +34,14 @@ def cmd_import_csv(conn, args):
             acc = conn.execute("SELECT id FROM accounts WHERE name = ?", (row["account"].strip(),)).fetchone()
             if not acc:
                 conn.execute(
-                    "INSERT INTO accounts (name, bucket, institution, owner, track) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO accounts (id, name, bucket, institution, owner, track) VALUES (new_id(), ?, ?, ?, ?, ?)",
                     (row["account"].strip(), bucket, (row.get("institution") or "").strip(),
                      (row.get("owner") or "joint").strip(), (row.get("track") or "").strip()),
                 )
                 acc = conn.execute("SELECT id FROM accounts WHERE name = ?", (row["account"].strip(),)).fetchone()
                 created += 1
             conn.execute(
-                "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', ?)",
+                "INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (new_id(), ?, ?, ?, 'entered', ?)",
                 (acc["id"], row["date"].strip(), logic.parse_money(row["balance"]), now()),
             )
             added += 1
@@ -82,8 +82,8 @@ def cmd_load_holdings(conn, args):
             acc = _find_account(conn, fund)
             if not acc:
                 conn.execute(
-                    "INSERT INTO accounts (name, bucket, portfolio, institution, price_source, symbol, currency) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO accounts (id, name, bucket, portfolio, institution, price_source, symbol, currency) "
+                    "VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?)",
                     (fund["name"], bucket, port, fund.get("institution", ""), fund.get("source", ""),
                      fund.get("symbol", ""), fund.get("currency", "ILS")))
                 acc = conn.execute("SELECT * FROM accounts WHERE id = last_insert_rowid()").fetchone()
@@ -97,7 +97,7 @@ def cmd_load_holdings(conn, args):
             acc = conn.execute("SELECT * FROM accounts WHERE id = ?", (acc["id"],)).fetchone()
             balance = logic.parse_money(str(fund["amount"]))
             conn.execute(
-                "INSERT INTO snapshots (account_id, date, balance, kind, created_at) VALUES (?, ?, ?, 'entered', ?)",
+                "INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (new_id(), ?, ?, ?, 'entered', ?)",
                 (acc["id"], on, balance, now()))
             price = portfolio.market_price(conn, acc)
             units = round(balance / price, 4) if price else None
