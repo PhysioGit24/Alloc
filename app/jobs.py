@@ -7,7 +7,7 @@ import argparse
 import sys
 from datetime import date, timedelta
 
-from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax
+from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list
 from .db import audit, now, transaction
 
 
@@ -130,6 +130,20 @@ def record_estimates(conn, today: date | None = None) -> int:
     return n
 
 
+def update_tracks(conn) -> None:
+    for source in track_list.SOURCES:
+        if not track_list.due(conn, source):
+            continue
+        label = f"{source} track list"
+        try:
+            if not track_list.refresh(conn, source):
+                raise sources.SourceError(f"{label}: empty or cut off")
+            _status(conn, label, None)
+        except Exception as exc:  # the search keeps the old list
+            print(f"{label} failed: {exc}", file=sys.stderr)
+            _status(conn, label, str(exc))
+
+
 def daily(conn) -> None:
     update_fx(conn)
     update_cpi(conn)
@@ -146,6 +160,7 @@ def daily(conn) -> None:
         funds_list.refresh_fees(conn)
     except Exception as exc:
         print(f"fund fees failed: {exc}", file=sys.stderr)
+    update_tracks(conn)
     fill_start_prices(conn)
     fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday

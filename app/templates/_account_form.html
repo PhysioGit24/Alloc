@@ -39,6 +39,8 @@
   <label>{{ _('Bought on') }} <input type="date" name="invested_date" max="{{ today }}"></label>
   <p class="hint">{{ _("Profit or loss counts from this day's price. Leave it empty to count from today.") }}</p>
   </div>
+  <label data-only-bucket="hishtalmut pension">{{ _('Monthly deposit ₪') }}
+    <input name="monthly_deposit" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="{{ _('optional') }}"></label>
   <label data-only-bucket="hishtalmut">{{ _('Opened on') }} <span class="muted">{{ _('(it unlocks 6 years later)') }}</span>
     <input type="date" name="opened_on" max="{{ today }}"></label>
   <button class="primary block">{{ _('Add fund') }}</button>

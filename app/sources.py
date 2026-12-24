@@ -7,6 +7,7 @@ records the failure and keeps the last good value.
 import csv
 import io
 import json
+import math
 import os
 import time
 import urllib.error
@@ -528,6 +529,58 @@ def fetch_fund_info(source: str, fund_id: str) -> dict:
     return {"name": _first_text(records, ("FUND_NAME",)),
             "manager": _first_text(records, ("MANAGING_CORPORATION", "CONTROLLING_CORPORATION")),
             "rows": rows}
+
+
+TRACK_FIELDS = ("FUND_ID", "FUND_NAME", "MANAGING_CORPORATION", "FUND_CLASSIFICATION", "SPECIALIZATION",
+                "SUB_SPECIALIZATION", "REPORT_PERIOD", "MONTHLY_YIELD", "YIELD_TRAILING_3_YRS", "YIELD_TRAILING_5_YRS")
+
+
+def parse_tracks(records: list[dict]) -> list[dict]:
+    """One row per fund in the latest month (a fund missing from it has closed). The datasets
+    publish 3 and 5-year cumulative returns; 12 months is compounded from the monthly ones."""
+    funds, periods = {}, set()
+    for r in records:
+        number, period = _field(r, "FUND_ID"), _field(r, "REPORT_PERIOD")
+        if number is None or period is None:
+            continue
+        funds.setdefault(str(int(number)), {})[int(period)] = r
+        periods.add(int(period))
+    year = sorted(periods)[-12:]
+
+    def number_or_none(value):
+        return None if value in (None, "") else float(value)
+
+    out = []
+    for number, months in funds.items():
+        last = months.get(year[-1])
+        if not last:
+            continue
+        text = {k: str(_field(last, k.upper()) or "").strip() for k in ("fund_name", "managing_corporation",
+                "fund_classification", "specialization", "sub_specialization")}
+        yields = [number_or_none(_field(months[p], "MONTHLY_YIELD")) if p in months else None for p in year]
+        r12 = None
+        in_a_row = len(year) == 12 and (year[-1] // 100 - year[0] // 100) * 12 + year[-1] % 100 - year[0] % 100 == 11
+        if in_a_row and None not in yields:
+            r12 = round((math.prod(1 + y / 100 for y in yields) - 1) * 100, 2)
+        out.append({"number": number, "name": text["fund_name"], "manager": text["managing_corporation"],
+                    "classification": text["fund_classification"], "specialization": text["specialization"],
+                    "sub_specialization": text["sub_specialization"], "period": f"{year[-1] // 100}-{year[-1] % 100:02d}",
+                    "r12": r12, "r36": number_or_none(_field(last, "YIELD_TRAILING_3_YRS")),
+                    "r60": number_or_none(_field(last, "YIELD_TRAILING_5_YRS"))})
+    return out
+
+
+def fetch_tracks(source: str) -> list[dict]:
+    """Every open fund in a dataset, reaching into older resources until there are 12 months."""
+    records = []
+    for rid in resource_ids(source):
+        # Pensia-Net has no specialization columns, and asking for a missing one fails.
+        fields = [f for f in TRACK_FIELDS if source == "gemelnet" or "SPECIALIZATION" not in f]
+        params = {"resource_id": rid, "fields": ",".join(fields), "sort": "REPORT_PERIOD desc", "limit": 15000}
+        records += _get_json(f"{CKAN}/datastore_search?" + urllib.parse.urlencode(params)).get("result", {}).get("records", [])
+        if len({_field(r, "REPORT_PERIOD") for r in records}) >= 12:
+            break
+    return parse_tracks(records)
 
 
 # ---- Central Bureau of Statistics: general Consumer Price Index --------------

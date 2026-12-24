@@ -123,6 +123,17 @@
       {% if key == 'bank' %}<label>{{ _('Counts toward') }} <select name="bank_bucket">{% for b in ('emergency', 'short_term') %}<option value="{{ b }}" {% if key in have and have[key].bucket == b %}selected{% endif %}>{{ BUCKETS[b]|tr }}</option>{% endfor %}</select></label>{% endif %}
     </div>
     {% endif %}
+    {% if key in WITH_TRACK %}
+    <div class="pick-detail track-pick">
+      <label>{{ _('Company and track, or the fund number (optional)') }}
+        <span class="symbol-box">
+          <input name="symbol_{{ key }}" data-track="{{ key }}" maxlength="40" value="{{ have[key].symbol if key in have else '' }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="track-matches-{{ key }}" autocomplete="off" spellcheck="false">
+          <ul id="track-matches-{{ key }}" class="fund-matches" role="listbox" hidden></ul>
+        </span></label>
+      <p class="lookup-result" aria-live="polite"></p>
+      <label>{{ _('Monthly deposit (₪, optional)') }} <input name="deposit_{{ key }}" inputmode="decimal" {{ MONEY_RULE }} value="{{ have[key].deposit|money_input if key in have else '' }}"></label>
+    </div>
+    {% endif %}
   </div>
   {% endfor %}
   {{ nav('Continue') }}

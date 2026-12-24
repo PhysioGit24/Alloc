@@ -4,6 +4,13 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Pension and Hishtalmut by hand
+
+- Pick a track by company and name from Pensia-Net and Gemel-Net, in setup or when adding a fund, with no paid report needed; a number the list doesn't have is looked up in both
+- An optional monthly deposit per pension and Hishtalmut fund, used for the projection in place of the total in Settings
+- Each track shows its past returns (12 months, and 3 and 5-year totals) in the search and on the Pension page; 12 months only when there are 12 months in a row
+- The first track list fetch doesn't hold up other requests, waits 15 minutes after a failed or empty answer, and a half-arrived list doesn't replace the stored one
+
 ### New name and logo
 
 - The app is now called Alloc (`FD_APP_NAME` still overrides it), with a new green logo and matching accent colors

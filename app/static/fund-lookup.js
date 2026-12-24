@@ -14,6 +14,100 @@
     return symbol ? symbol + n : n + ' ' + currency;
   }
 
+  const TRACKED = ['hishtalmut', 'pension'];
+
+  // Names are searched on the server (/funds/search) and offered in a listbox under the
+  // box. (A native <datalist> hides options whose number doesn't contain the typed words.)
+  // Returns the function that runs the search.
+  function suggest(input, matches, bucket, pick) {
+    const hebrew = document.documentElement.lang === 'he';
+    let searching = null;
+    let active = -1;
+    let timer = null;
+
+    // Hides the list but leaves a pending search to run.
+    function clear() {
+      matches.hidden = true;
+      matches.textContent = '';
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    function close() {
+      clearTimeout(timer);
+      if (searching) searching.abort();
+      clear();
+    }
+    function highlight(i) {
+      const opts = matches.children;
+      if (!opts.length) return;
+      active = (i + opts.length) % opts.length;
+      Array.from(opts).forEach((o, n) => o.setAttribute('aria-selected', String(n === active)));
+      input.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    }
+    function choose(f) {
+      input.value = f.number;
+      close();
+      pick(f);
+    }
+    let found = [];
+    async function search() {
+      const q = input.value.trim();
+      if (searching) searching.abort();
+      if (q.length < 2) { close(); return; }
+      searching = new AbortController();
+      try {
+        const params = new URLSearchParams({ q: q, bucket: bucket() });
+        const resp = await fetch('/funds/search?' + params, { credentials: 'same-origin', signal: searching.signal });
+        const results = await resp.json();
+        clear();
+        found = results;
+        found.forEach((f, n) => {
+          const o = document.createElement('li');
+          o.id = matches.id + '-' + n;
+          o.setAttribute('role', 'option');
+          o.setAttribute('aria-selected', 'false');
+          const name = document.createElement('bdi');
+          name.textContent = hebrew ? f.name_he || f.name_en : f.name_en || f.name_he;
+          const kind = document.createElement('small');
+          kind.textContent = f.number + ' · ' + t(f.kind === 'etf' ? 'ETF' : f.kind);
+          o.append(name, kind);
+          if (f.returns) {
+            const returns = document.createElement('small');
+            returns.className = 'returns';
+            returns.textContent = f.returns;
+            o.append(returns);
+          }
+          o.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the box
+          o.addEventListener('click', () => choose(f));
+          matches.append(o);
+        });
+        matches.hidden = !found.length;
+        input.setAttribute('aria-expanded', String(found.length > 0));
+      } catch (err) { /* the box still works by hand */ }
+    }
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', (e) => {
+      if (matches.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlight(active + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); e.stopImmediatePropagation(); choose(found[active]); }
+    }, true);
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(search, 200);
+    });
+  }
+
+  // First-time setup's pension and Hishtalmut track boxes: the number goes in the box, its name under it.
+  function track(input) {
+    const picked = input.closest('.pick-detail').querySelector('.lookup-result');
+    input.addEventListener('input', () => { picked.textContent = ''; });
+    suggest(input, input.parentElement.querySelector('[role=listbox]'), () => input.dataset.track,
+      (f) => { picked.textContent = f.name_he; });
+  }
+
   function setup(form) {
     const adding = form.dataset.lookup === 'add';
     const el = (sel) => form.querySelector(sel);
@@ -31,6 +125,7 @@
     let unitPrice = null; // agorot per unit, for "≈ ₪ today"
     let pending = null;
     let timer = null;
+    const tracked = () => TRACKED.includes(bucket ? bucket.value : '');
 
     // Fill a field the person hasn't typed in themselves (empty, or filled by us before).
     function fill(name, value) {
@@ -153,84 +248,24 @@
       }
     }
 
-    // Names are searched on the server (/funds/search) and offered in a listbox under the
-    // box. (A native <datalist> hides options whose number doesn't contain the typed words.)
-    const matches = el('[role=listbox]');
-    const hebrew = document.documentElement.lang === 'he';
-    let searching = null;
-    let searchTimer = null;
-    let active = -1;
-
-    function close() {
-      clearTimeout(searchTimer);
-      if (searching) searching.abort();
-      matches.hidden = true;
-      matches.textContent = '';
-      active = -1;
-      symbol.setAttribute('aria-expanded', 'false');
-      symbol.removeAttribute('aria-activedescendant');
-    }
-    function highlight(i) {
-      const opts = matches.children;
-      if (!opts.length) return;
-      active = (i + opts.length) % opts.length;
-      Array.from(opts).forEach((o, n) => o.setAttribute('aria-selected', String(n === active)));
-      symbol.setAttribute('aria-activedescendant', opts[active].id);
-      opts[active].scrollIntoView({ block: 'nearest' });
-    }
-    function pick(number) {
-      symbol.value = number;
-      close();
+    suggest(symbol, el('[role=listbox]'), () => (bucket ? bucket.value : ''), (f) => {
+      const source = form.elements.price_source;
+      if (source && f.source) { source.value = f.source; source.dataset.filled = 'true'; }
       clearTimeout(timer);
       run();
-    }
-    async function search() {
-      const q = symbol.value.trim();
-      if (searching) searching.abort();
-      if (q.length < 2 || ['hishtalmut', 'pension'].includes(bucket ? bucket.value : '')) { close(); return; }
-      searching = new AbortController();
-      try {
-        const resp = await fetch('/funds/search?' + new URLSearchParams({ q: q }), { credentials: 'same-origin', signal: searching.signal });
-        const found = await resp.json();
-        close();
-        found.forEach((f, n) => {
-          const o = document.createElement('li');
-          o.id = 'fund-match-' + n;
-          o.setAttribute('role', 'option');
-          o.setAttribute('aria-selected', 'false');
-          const name = document.createElement('bdi');
-          name.textContent = hebrew ? f.name_he || f.name_en : f.name_en || f.name_he;
-          const kind = document.createElement('small');
-          kind.textContent = f.number + ' · ' + t(f.kind === 'etf' ? 'ETF' : f.kind);
-          o.append(name, kind);
-          o.dataset.number = f.number;
-          o.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the box
-          o.addEventListener('click', () => pick(f.number));
-          matches.append(o);
-        });
-        matches.hidden = !found.length;
-        symbol.setAttribute('aria-expanded', String(found.length > 0));
-      } catch (err) { /* the box still works by hand */ }
-    }
-    symbol.addEventListener('blur', close);
-    symbol.addEventListener('keydown', (e) => {
-      if (matches.hidden) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlight(active + (e.key === 'ArrowDown' ? 1 : -1)); }
-      else if (e.key === 'Escape') { e.preventDefault(); close(); }
-      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(matches.children[active].dataset.number); }
-    }, true);
+    });
 
     // A number or a ticker is looked up as it's typed; a name only searches the list.
     const LOOKUP_LIKE = /^[0-9]{3,10}$|^[A-Za-z][A-Za-z0-9.\-]{0,11}$/;
+    // A pension or Hishtalmut has no ticker, so there "harel" is a name, never looked up.
+    const lookupLike = () => LOOKUP_LIKE.test(symbol.value.trim()) && (!tracked() || /^[0-9]+$/.test(symbol.value.trim()));
     symbol.addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(search, 200);
       clearTimeout(timer);
-      if (LOOKUP_LIKE.test(symbol.value.trim())) timer = setTimeout(run, 600);
+      if (lookupLike()) timer = setTimeout(run, 600);
     });
     symbol.addEventListener('change', () => {
       clearTimeout(timer);
-      if (!symbol.value.trim() || LOOKUP_LIKE.test(symbol.value.trim())) run(); // a name was only searched
+      if (!symbol.value.trim() || lookupLike()) run(); // a name was only searched
     });
     symbol.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(); }
@@ -256,4 +291,5 @@
   }
 
   document.querySelectorAll('form[data-lookup]').forEach(setup);
+  document.querySelectorAll('input[data-track]').forEach(track);
 })();

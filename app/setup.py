@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import estimates, jobs, logic, lookup
+from . import estimates, jobs, logic, lookup, track_list
 from .db import audit, get_setting, set_setting, transaction
 from .sources import PRICE_FETCHERS
 
@@ -41,6 +41,7 @@ ACCOUNTS = {
     "pension": ("Pension", "Your pension fund"),
 }
 WITH_BALANCE = ("bank", "hishtalmut", "pension")
+WITH_TRACK = ("hishtalmut", "pension")
 PLACES = {"long_term": "Investment account", "ira": "IRA"}
 MAX_FUNDS = 60
 UNDERSTOOD = "Tick “I understand” to continue."
@@ -139,6 +140,14 @@ def read_accounts(form) -> dict:
     for key, (label, _) in ACCOUNTS.items():
         if form.get(f"has_{key}"):
             out[key] = {"balance": _money(str(form.get(f"balance_{key}", "")), label) if key in WITH_BALANCE else None}
+    for key in WITH_TRACK:
+        number = str(form.get(f"symbol_{key}", "")).strip()
+        if key in out and number:
+            if not re.fullmatch(r"[0-9]{1,10}", number):
+                raise ValueError(f"{ACCOUNTS[key][0]}: pick a track from the suggestions, or type its fund number.")
+            out[key]["symbol"] = number
+        if key in out:
+            out[key]["deposit"] = _money(str(form.get(f"deposit_{key}", "")), ACCOUNTS[key][0])
     if "bank" in out:
         bucket = str(form.get("bank_bucket", ""))
         out["bank"]["bucket"] = bucket if bucket in ("emergency", "short_term") else "emergency"
@@ -288,7 +297,7 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
             number=list(STEPS).index(step) + 1 if step in STEPS else None,
             back=None if step == "welcome" else "welcome" if step == "goals" else ORDER[ORDER.index(step) - 1],
             GOALS=GOALS, goals=goals, DROPS=DROPS, PARTS=PARTS, BAD_YEAR=BAD_YEAR, ACCOUNTS=ACCOUNTS,
-            WITH_BALANCE=WITH_BALANCE, PLACES=PLACES, places=places(draft), split=split,
+            WITH_BALANCE=WITH_BALANCE, WITH_TRACK=WITH_TRACK, PLACES=PLACES, places=places(draft), split=split,
             bad_year=bad_year_drop(split) if split else None,
             funds=[{**f, "n": n, "target": fund_targets[n]} for n, f in enumerate(draft.get("funds", []))],
             summary=summary(draft, {held_in(a) for a in imported(conn)}) if step == "review" else [],
@@ -339,8 +348,16 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
         for key, acc in (draft.get("accounts") or {}).items():
             if key in WITH_BALANCE:
                 balance = acc["balance"]
-                to_save.append((f"account:{key}", {"name": ACCOUNTS[key][0], "bucket": acc.get("bucket", key),
-                                                   "balance": "" if balance is None else f"{balance / 100:.2f}"}))
+                fields = {"name": ACCOUNTS[key][0], "bucket": acc.get("bucket", key),
+                          "balance": "" if balance is None else f"{balance / 100:.2f}"}
+                if acc.get("deposit") is not None:
+                    fields["monthly_deposit"] = f"{acc['deposit'] / 100:.2f}"
+                if acc.get("symbol"):
+                    track = track_list.find(conn, acc["symbol"], key)
+                    fields.update(symbol=acc["symbol"], name=track["name"] if track else fields["name"],
+                                  # Blank: saving the account then looks the number up in both datasets.
+                                  price_source=track["source"] if track else "")
+                to_save.append((f"account:{key}", fields))
         for f, target in zip(draft.get("funds", []), targets(draft)):
             to_save.append((f"{f['place']}:{f['symbol']}", {
                 "name": f["name"], "bucket": f["place"], "price_source": f["source"], "symbol": f["symbol"],

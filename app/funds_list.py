@@ -45,10 +45,29 @@ def refresh(conn, rows=None) -> int:
 
 
 def search(conn, q: str, limit: int = 50) -> list[dict]:
+    where, args, key = match(q)
+    if not where:
+        return []
+    rows = conn.execute(
+        f"SELECT l.number, l.name_he, l.name_en, l.kind, l.isin, f.fee, f.abroad FROM fund_list l "
+        f"LEFT JOIN fund_fees f ON f.number = l.number WHERE {where} ORDER BY l.number = ? DESC, "
+        "l.number LIKE ? DESC, l.kind = 'stock', LENGTH(l.name_he), l.name_he",
+        args + [key, key + "%"]).fetchall()
+
+    def rank(r):  # exact number, then known cost cheapest first, then today's order (sort is stable)
+        c = fund_cost.cost(r["isin"], r["fee"], r["abroad"] or 0)
+        return (r["number"] != key, c is None, c or 0)
+
+    rows.sort(key=rank)
+    return [{k: r[k] for k in ("number", "name_he", "name_en", "kind")} for r in rows[:limit]]
+
+
+def match(q: str) -> tuple[str, list, str]:
+    """-> (SQL condition on a `search` column, its arguments, the words joined); "" for a query too short."""
     typed = [t for t in q[:40].lower().split() if normalise(t)]
     words = [normalise(t) for t in typed]
     if sum(map(len, words)) < 2:
-        return []
+        return "", [], ""
     # A word of 3+ characters may sit anywhere, even across the spaces TASE leaves out of names;
     # a shorter one must start a word ("sp" must not match "bonds plus"), or be typed as-is inside a name ("s&p").
     spaced = "substr(search, 1, instr(search, ' | ') - 1)"
@@ -61,19 +80,7 @@ def search(conn, q: str, limit: int = 50) -> list[dict]:
         else:
             where.append(f"((' ' || {spaced}) LIKE ? OR instr({raw}, ?) > 0)")
             args += [f"% {w}%", t]
-    key = "".join(words)
-    rows = conn.execute(
-        f"SELECT l.number, l.name_he, l.name_en, l.kind, l.isin, f.fee, f.abroad FROM fund_list l "
-        f"LEFT JOIN fund_fees f ON f.number = l.number WHERE {' AND '.join(where)} ORDER BY l.number = ? DESC, "
-        "l.number LIKE ? DESC, l.kind = 'stock', LENGTH(l.name_he), l.name_he",
-        args + [key, key + "%"]).fetchall()
-
-    def rank(r):  # exact number, then known cost cheapest first, then today's order (sort is stable)
-        c = fund_cost.cost(r["isin"], r["fee"], r["abroad"] or 0)
-        return (r["number"] != key, c is None, c or 0)
-
-    rows.sort(key=rank)
-    return [{k: r[k] for k in ("number", "name_he", "name_en", "kind")} for r in rows[:limit]]
+    return " AND ".join(where), args, "".join(words)
 
 
 def refresh_fees(conn, limit: int = 400, pause: float = 0.3) -> int:

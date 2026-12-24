@@ -68,6 +68,11 @@
     <p class="hint">{{ _("Profit or loss counts from this day's price. Empty counts from the day you entered the fund.") }}</p>
   {% endcall %}
   {% endif %}
+  {% if acc.bucket in ('hishtalmut', 'pension') %}
+  {% call line('deposit', _('Monthly deposit'), acc.monthly_deposit|money if acc.monthly_deposit is not none else _('not set'), acc.monthly_deposit is not none) %}
+    <input name="value" aria-label="{{ _('Monthly deposit in shekels') }}" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" value="{{ acc.monthly_deposit|money_input or ('0' if acc.monthly_deposit == 0 else '') }}">
+  {% endcall %}
+  {% endif %}
   {% if acc.bucket == 'hishtalmut' %}
   {% call line('opened', _('Opened on'), acc.opened_on|date_label if acc.opened_on else _('not set'), acc.opened_on) %}
     <input type="date" name="value" aria-label="{{ _('Opened on') }}" value="{{ acc.opened_on or '' }}" max="{{ today }}">
