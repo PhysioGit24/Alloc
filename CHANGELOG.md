@@ -54,7 +54,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - Import funds and every purchase from an Excellence export file (transactions, and optionally holdings). Nothing is saved until you confirm the preview; the files and your account number are never stored
 - Units the history doesn't explain become one estimated, older purchase at the broker's average cost. Gain and tax use the imported cost
-- Psagot is next. Sells are read as `מ/רצף`, which is unconfirmed against a real file
+- Psagot's History export is supported. It has no units, so they are estimated from each day's price range for you to check and correct in the preview, and balances are worked out from the latest price
+- Psagot funds are only matched to Psagot accounts or ones with no institution. Price lookups during an upload no longer hold up the rest of the app, and give up after a time limit
+- Excellence sells are read as `מ/רצף`, which is unconfirmed against a real file
 
 ### Find a fund by name
 

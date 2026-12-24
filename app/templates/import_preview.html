@@ -30,9 +30,10 @@
   <section class="card">
     <label class="inline"><span><input type="checkbox" name="take_{{ f.symbol }}" checked> <strong><bdi>{{ f.name }}</bdi></strong> <span class="muted"><bdi>{{ f.symbol }}</bdi></span></span></label>
     {% if not f.lots and not f.trades|selectattr('units', 'none')|list %}<p class="muted">{{ _('Sold: units will be 0.') }}</p>{% endif %}
-    {% if f.acc and not (no_units and f.unpriced) %}
-    <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }} → {{ f.units|units }}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }} → {{ f.cost_ils|money }}.</p>
-    {% elif not f.acc %}
+    {% if f.acc %}
+    {% set known = not (no_units and f.unpriced) %}
+    <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }}{% if known %} → {{ f.units|units }}{% endif %}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }}{% if known and f.cost_ils is not none %} → {{ f.cost_ils|money }}{% endif %}.</p>
+    {% else %}
     <label>{{ _('New fund. Goal') }}
       <select name="bucket_{{ f.symbol }}">
         <option value="long_term">{{ _('Long term') }}</option><option value="short_term">{{ _('Short term') }}</option>
@@ -45,7 +46,7 @@
     <label>{{ _('Units') }} <input name="units_{{ f.symbol }}" value="{{ f.typed or '' }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
     <p class="muted">{{ _("Type the units shown in the Psagot app. Left empty, this fund is not saved.") if f.unpriced else _("Estimated from the day's price range. Check against the Psagot app.") }}</p>
     {% elif no_units %}
-    <p class="error">{{ _("This fund can't be saved from the file. Add it by hand.") }}</p>
+    <p class="error">{{ _("No exchange rate was found, so this fund can't be saved now. Try again later.") if f.no_rate else _("This fund can't be saved from the file. Add it by hand.") }}</p>
     {% endif %}
     <table>
       <thead><tr><th>{{ _('Bought on') }}</th><th>{{ _('Units') }}</th><th>{{ _('Cost') }}</th><th></th></tr></thead>
@@ -58,6 +59,7 @@
     </table>
   </section>
   {% endfor %}
+  {% if no_units %}<p class="muted">{{ _("Each balance is worked out from the units and the latest price.") }}</p>{% endif %}
   <button class="primary block">{{ _('Save these funds') }}</button>
 </form>
 <form method="post" action="/accounts/import/cancel"><button class="link">{{ _('Cancel') }}</button></form>

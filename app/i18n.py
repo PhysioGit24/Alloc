@@ -558,6 +558,8 @@ HE = {
     "Type the units shown in the Psagot app. Left empty, this fund is not saved.": "הקלידו את מספר היחידות שמופיע באפליקציה של פסגות. אם נשאר ריק, הקרן לא תישמר.",
     "Estimated from the day's price range. Check against the Psagot app.": "הערכה לפי טווח המחירים של אותו יום. כדאי לבדוק מול האפליקציה של פסגות.",
     "This fund can't be saved from the file. Add it by hand.": "אי אפשר לשמור את הקרן מהקובץ. הוסיפו אותה ידנית.",
+    "No exchange rate was found, so this fund can't be saved now. Try again later.": "לא נמצא שער חליפין, ולכן אי אפשר לשמור את הקרן כרגע. נסו שוב מאוחר יותר.",
+    "Each balance is worked out from the units and the latest price.": "כל יתרה מחושבת לפי היחידות והמחיר האחרון.",
     "Type the units as a number, 0 or more.": "הקלידו את היחידות כמספר, 0 או יותר.",
     "No current price was found for some funds, so they have no balance yet. Type it on the fund page.":
         "לחלק מהקרנות לא נמצא מחיר עדכני, ולכן אין להן עדיין יתרה. הקלידו אותה בדף הקרן.",

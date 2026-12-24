@@ -6,6 +6,7 @@ import pytest
 
 from app import brokers
 from app.brokers import BrokerFileError, read_xlsx
+from conftest import plain
 
 
 def _col(i):
@@ -336,7 +337,7 @@ def test_estimate_units_whole_cached_and_flagged():
     assert calls[:2] == [("yahoo", "ABC", "2025-03-03"), ("maya", "1234567", "2025-03-03")] and len(calls) == 4
     plans = {p.symbol: p for p in brokers.combine(trades, None, "2025-03-03")}
     assert plans["ABC"].units == 15 and plans["ABC"].cost == 150_400 and not plans["ABC"].flags
-    assert plans["GONE"].lots == [] and plans["GONE"].flags == ["no price found for 2025-03-03"]
+    assert plans["GONE"].lots == [] and plans["GONE"].flags == ["no price found for 2025-03-03, try again later"]
 
 
 def test_psagot_upload_saves_no_unpriced_or_unrated_fund(client, monkeypatch):
@@ -459,3 +460,85 @@ def test_psagot_correction_reaches_trades_and_survives_reimport(client, monkeypa
     psagot_upload(client, monkeypatch, latest)
     client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": "11"})  # corrected again
     assert stored() == [11.0]
+
+
+def test_psagot_matches_only_psagot_or_no_institution(conn):
+    add = "INSERT INTO accounts (name, bucket, symbol, institution) VALUES (?, 'long_term', 'ABC', ?)"
+    conn.execute(add, ("Other", "Excellence"))
+    assert brokers.match_account(conn, "ABC", "Other", "psagot") is None
+    assert brokers.match_account(conn, "ABC", "Other", "excellence")["name"] == "Other"
+    conn.execute(add, ("Typed", ""))
+    assert brokers.match_account(conn, "ABC", "x", "psagot")["name"] == "Typed"
+
+
+def test_psagot_keeps_a_trade_identical_to_another_brokers(client, monkeypatch):
+    client.db.execute("INSERT INTO accounts (name, bucket, symbol) VALUES ('Mine', 'long_term', 'ABC')")
+    client.db.execute("INSERT INTO trades (account_id, date, action, units, amount, fee, estimated, source, created_at) "
+                      "VALUES (1, '2025-03-03', 'buy', 7, 300000, 600, 0, 'excellence', 'x')")
+    client.db.commit()
+    psagot_upload(client, monkeypatch, lambda s: ("USD", [("2025-05-01", 200.0)]))
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": "10"})
+    assert [tuple(r) for r in client.db.execute("SELECT source, units FROM trades ORDER BY id")] == \
+        [("excellence", 7), ("psagot", 10)]
+
+
+def test_psagot_unpriced_match_is_still_shown(client, monkeypatch):
+    client.db.execute("INSERT INTO accounts (name, bucket, symbol, shares) VALUES ('Mine', 'long_term', 'GONE', 7)")
+    client.db.commit()
+    page = psagot_upload(client, monkeypatch, lambda s: ("USD", [("2025-05-01", 200.0)]))
+    assert "Matches your fund <bdi>Mine</bdi>. Units: 7." in plain(page.text)
+    assert "worked out from the units and the latest price" in page.text
+
+
+def test_psagot_missing_rate_says_try_later(client, monkeypatch):
+    monkeypatch.setattr(brokers.sources, "fetch_range_on", lambda *a: ("USD", 100.0, None, None))
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000")])
+    page = client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+    assert "Try again later" in page.text and "Add it by hand" not in page.text
+
+
+def test_stored_trades_are_not_looked_up_again(client, monkeypatch):
+    psagot_upload(client, monkeypatch, lambda s: ("USD", [("2025-05-01", 200.0)]))
+    client.post("/accounts/import/confirm", data={"take_ABC": "on", "units_ABC": "10"})
+    asked = []
+    monkeypatch.setattr(brokers.sources, "fetch_range_on",
+                        lambda source, symbol, day: asked.append(symbol) or ("USD", 100.0, None, None))
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000")])
+    client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+    assert asked == []
+
+
+def test_split_units_fills_only_the_unpriced_buy():
+    buy = lambda day, units: brokers.Trade("A", "A", day, "buy", units, 1000, 0)
+    plan = brokers.combine([buy("2025-01-01", 4), buy("2025-02-01", None)], None, None)[0]
+    assert [t.units for t in brokers.split_units(plan, 10).trades] == [4, 6]
+    assert [t.units for t in brokers.split_units(plan, 3).trades] == [1.5, 1.5]
+
+
+def test_limited_lookups_give_up_on_a_dead_host_and_after_the_deadline(monkeypatch):
+    calls = []
+
+    def urlopen(req, timeout):
+        calls.append(timeout)
+        raise TimeoutError("slow")
+
+    monkeypatch.setattr(brokers.sources.urllib.request, "urlopen", urlopen)
+    fetch = brokers.sources._fetch
+    with brokers.sources.limited(brokers.sources.Budget()):
+        for url in ("https://a.test/1", "https://a.test/2", "https://b.test/1"):
+            with pytest.raises(brokers.sources.SourceError):
+                fetch(url)
+    assert calls == [8, 8]
+    with brokers.sources.limited(brokers.sources.Budget(total=0)):
+        with pytest.raises(brokers.sources.SourceError):
+            fetch("https://c.test/")
+    assert len(calls) == 2
+
+
+def test_upload_lookups_run_without_the_lock(client, monkeypatch):
+    held = []
+    monkeypatch.setattr(brokers.sources, "fetch_range_on",
+                        lambda *a: held.append(client.app.state.lock.locked()) or ("USD", 100.0, None, None))
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000")])
+    client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+    assert held == [False] and not client.app.state.lock.locked()

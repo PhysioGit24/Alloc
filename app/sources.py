@@ -8,8 +8,12 @@ import csv
 import io
 import json
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 
 USER_AGENT = "Mozilla/5.0 (alloc daily job)"
@@ -32,15 +36,45 @@ class SourceError(Exception):
     pass
 
 
+class Budget:
+    """Limits for lookups someone is waiting on: a short timeout per call, one deadline for
+    all of them, and no second call to a host that didn't answer."""
+
+    def __init__(self, timeout: float = 8, total: float = 45):
+        self.timeout, self.deadline, self.dead = timeout, time.monotonic() + total, set()
+
+
+_budget: ContextVar[Budget | None] = ContextVar("budget", default=None)
+
+
+@contextmanager
+def limited(budget: Budget):
+    token = _budget.set(budget)
+    try:
+        yield
+    finally:
+        _budget.reset(token)
+
+
 def _fetch(url: str, headers: dict | None = None, body: dict | None = None) -> str:
     """The response text of a GET, or of a JSON POST when there is a body."""
     req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers={
         "User-Agent": USER_AGENT, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {}), **(headers or {})})
+    host = urllib.parse.urlsplit(url).netloc
+    budget, timeout = _budget.get(), TIMEOUT
+    if budget:
+        timeout = min(budget.timeout, budget.deadline - time.monotonic())
+        if host in budget.dead or timeout <= 0:
+            raise SourceError(f"{host}: gave up")
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read().decode("utf-8")
     except Exception as exc:
-        raise SourceError(f"{urllib.parse.urlsplit(url).netloc}: {exc}") from exc
+        # a 4xx is about this symbol; anything else means the host is not answering
+        code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+        if budget and (code is None or code >= 500 or code == 429):
+            budget.dead.add(host)
+        raise SourceError(f"{host}: {exc}") from exc
 
 
 def _get_json(url: str, headers: dict | None = None, body: dict | None = None):
@@ -352,8 +386,10 @@ def fetch_range_on(source: str, symbol: str, day: str) -> tuple[str, float, floa
         y, m, d = day.split("-")
         for r in data["Items"]:
             if r.get("TradeDate") == f"{d}/{m}/{y}" and r.get("CloseRate") and r.get("LowRate") and r.get("HighRate"):
-                scale = dict(rows)[day] / r["CloseRate"]  # agorot, and the same split correction as the close
-                low, high = r["LowRate"] * scale, r["HighRate"] * scale
+                close = dict(rows).get(day)
+                if close:
+                    scale = close / r["CloseRate"]  # agorot, and the same split correction as the close
+                    low, high = r["LowRate"] * scale, r["HighRate"] * scale
     except SourceError:
         rows = _maya_fund(symbol, first, last)  # a mutual fund has one price a day
     return "ILS", _closing_by(rows, day), low, high

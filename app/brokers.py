@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from . import estimates, logic, setup, sources
 from .db import audit, get_setting, now, set_setting, transaction
@@ -320,9 +321,9 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
     for sym, ts in by.items():
         held = (holdings or {}).get(sym)
         unknown = sorted({t.date for t in ts if t.units is None})
-        lots, flags = [] if unknown else held_lots(ts), [f"no price found for {d}" for d in unknown]
+        lots, flags = [] if unknown else held_lots(ts), [f"no price found for {d}, try again later" for d in unknown]
         flags += [f"units uncertain for {d}" for d in sorted({t.date for t in ts if t.uncertain})]
-        flags += [f"no exchange rate found for {d}" for d in sorted({t.date for t in ts if t.rate is None})]
+        flags += [f"no exchange rate found for {d}, try again later" for d in sorted({t.date for t in ts if t.rate is None})]
         if not unknown and sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
             flags.append("sells exceed the purchases in the file")
         if holdings is not None:
@@ -362,7 +363,7 @@ def keep_stored_units(conn, broker: str, trades: list[Trade]) -> None:
     used = set()
     for symbol in {t.symbol for t in trades}:
         ts = [t for t in trades if t.symbol == symbol and t.rate is not None]
-        acc = match_account(conn, symbol, ts[0].name) if ts else None
+        acc = match_account(conn, symbol, ts[0].name, broker) if ts else None
         for t in ts if acc else []:
             for row in conn.execute("SELECT id, units FROM trades WHERE account_id = ? AND date = ? AND action = ? "
                                     "AND amount = ? AND source = ? ORDER BY id",
@@ -382,11 +383,16 @@ def typeable(trades: list[Trade]) -> bool:
 
 
 def split_units(f: FundPlan, total: float) -> FundPlan:
-    """No price was found: share the typed count between the buys by what each one cost."""
-    paid = sum(t.amount for t in f.trades)
-    trades = [replace(t, units=total * t.amount / paid) for t in f.trades]
+    """No price was found for some buys: share what the typed count adds to the known units
+    between them by what each one cost. A count no higher than the known units is split anew."""
+    known = sum(t.units for t in f.trades if t.units is not None)
+    rest, fill = total - known, [t.units is None for t in f.trades]
+    if rest <= 0:
+        rest, fill = total, [True] * len(f.trades)
+    paid = sum(t.amount for t, new in zip(f.trades, fill) if new)
+    trades = [replace(t, units=rest * t.amount / paid if paid else 0) if new else replace(t) for t, new in zip(f.trades, fill)]
     lots = held_lots(trades)
-    return replace(f, trades=trades, lots=lots, units=total, cost=sum(lot.cost for lot in lots))
+    return replace(f, trades=trades, lots=lots, units=sum(lot.units for lot in lots), cost=sum(lot.cost for lot in lots))
 
 
 def latest_value(symbol: str, units: float, on: str) -> int | None:
@@ -401,13 +407,17 @@ def latest_value(symbol: str, units: float, on: str) -> int | None:
     return round(units * price * rate * 100)
 
 
-def match_account(conn, symbol: str, name: str):
-    """First active account with this TASE number (exchange suffix ignored), else the same name."""
+def match_account(conn, symbol: str, name: str, broker: str):
+    """First active account with this TASE number (exchange suffix ignored), else the same name.
+    A Psagot fund only matches an account at Psagot or with no institution."""
+    where = "active = 1"
+    if broker == "psagot":
+        where += " AND lower(trim(institution)) IN ('', 'psagot')"
     base = symbol.strip().upper().split(".")[0]
-    for row in conn.execute("SELECT * FROM accounts WHERE active = 1 AND symbol != '' ORDER BY id"):
+    for row in conn.execute(f"SELECT * FROM accounts WHERE {where} AND symbol != '' ORDER BY id"):
         if base and row["symbol"].upper().split(".")[0] == base:
             return row
-    return conn.execute("SELECT * FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
+    return conn.execute(f"SELECT * FROM accounts WHERE {where} AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
 
 
 def _balance(conn, account_id: int, on: str, balance: int) -> None:
@@ -445,7 +455,7 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             lots = shekel_lots(f.trades) if foreign else f.lots
             cost = sum(lot.cost for lot in lots) if foreign else f.cost
             trades = [replace(t, amount=round(t.amount * t.rate), fee=round(t.fee * t.rate)) for t in f.trades]
-            acc = match_account(conn, f.symbol, f.name)
+            acc = match_account(conn, f.symbol, f.name, broker)
             if acc is None and not f.lots:
                 continue  # fully sold and never entered here
             if acc is None:
@@ -471,9 +481,11 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             for r in rows:
                 key = (r[0], r[1], r[3]) if priced else r[:4]
                 seen[key] = seen.get(key, 0) + 1
-                have = conn.execute("SELECT id, units FROM trades WHERE account_id = ? AND date = ? AND action = ? "
-                                    "AND amount = ? ORDER BY id", (acc["id"], r[0], r[1], r[3])).fetchall()
-                if not priced:
+                have = conn.execute("SELECT id, units, source FROM trades WHERE account_id = ? AND date = ? "
+                                    "AND action = ? AND amount = ? ORDER BY id", (acc["id"], r[0], r[1], r[3])).fetchall()
+                if priced:  # another broker's identical trade is not this one
+                    have = [h for h in have if h["source"] == broker]
+                else:
                     have = [h for h in have if h["units"] == r[2]]
                 if len(have) < seen[key]:
                     conn.execute("INSERT INTO trades (account_id, date, action, units, amount, fee, estimated, source, "
@@ -540,6 +552,20 @@ def add_routes(app, conn, current_user, render) -> None:
             return d
         return None
 
+    async def unlocked(request: Request, budget, fn, trades) -> None:
+        """A network lookup off the event loop, letting other requests in while it waits.
+        It must not touch the database."""
+        def run():
+            with sources.limited(budget):
+                fn(trades)
+
+        lock = request.app.state.lock
+        lock.release()
+        try:
+            await run_in_threadpool(run)
+        finally:
+            await lock.acquire()
+
     def drop(user) -> None:
         with transaction(conn):
             conn.execute("DELETE FROM settings WHERE key = ?", (key(user),))
@@ -571,10 +597,11 @@ def add_routes(app, conn, current_user, render) -> None:
                 return back("Attach the transactions file.")
             hold = await read_file(form, "holdings")
             trades, skipped, first, cash = parse_transactions(tx, broker)
-            estimate_units(trades)
-            add_rates(trades)
+            budget = sources.Budget()
+            await unlocked(request, budget, add_rates, trades)
             if "units" not in BROKERS[broker]["transactions"]:
                 keep_stored_units(conn, broker, trades)
+            await unlocked(request, budget, estimate_units, trades)
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))
@@ -595,7 +622,7 @@ def add_routes(app, conn, current_user, render) -> None:
             return RedirectResponse("/accounts/import", status_code=303)
         funds = []
         for f in d["funds"]:
-            acc = match_account(conn, f["symbol"], f["name"])
+            acc = match_account(conn, f["symbol"], f["name"], d["broker"])
             trades = [Trade(**t) for t in f["trades"]]
             currency = trades[0].currency if trades else "ILS"
             cost_ils = f["cost"]
@@ -605,7 +632,8 @@ def add_routes(app, conn, current_user, render) -> None:
             if all(t.units is not None for t in trades):
                 units = logic.plain_number(f["units"]).removesuffix(".0")
             funds.append({**f, "acc": acc, "currency": currency, "cost_ils": cost_ils, "typeable": typeable(trades),
-                          "typed": units, "unpriced": units is None})
+                          "typed": units, "unpriced": units is None,
+                          "no_rate": any(t.rate is None for t in trades)})
         owners = ["joint", *[r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id")]]
         return render(request, "import_preview.html", user, d=d, funds=funds, owners=owners,
                       error=request.query_params.get("_err", "")[:300],
