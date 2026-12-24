@@ -8,8 +8,12 @@ import csv
 import io
 import json
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 
 USER_AGENT = "Mozilla/5.0 (alloc daily job)"
@@ -32,15 +36,45 @@ class SourceError(Exception):
     pass
 
 
+class Budget:
+    """Limits for lookups someone is waiting on: a short timeout per call, one deadline for
+    all of them, and no second call to a host that didn't answer."""
+
+    def __init__(self, timeout: float = 8, total: float = 45):
+        self.timeout, self.deadline, self.dead = timeout, time.monotonic() + total, set()
+
+
+_budget: ContextVar[Budget | None] = ContextVar("budget", default=None)
+
+
+@contextmanager
+def limited(budget: Budget):
+    token = _budget.set(budget)
+    try:
+        yield
+    finally:
+        _budget.reset(token)
+
+
 def _fetch(url: str, headers: dict | None = None, body: dict | None = None) -> str:
     """The response text of a GET, or of a JSON POST when there is a body."""
     req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers={
         "User-Agent": USER_AGENT, "Accept": "application/json", **({"Content-Type": "application/json"} if body else {}), **(headers or {})})
+    host = urllib.parse.urlsplit(url).netloc
+    budget, timeout = _budget.get(), TIMEOUT
+    if budget:
+        timeout = min(budget.timeout, budget.deadline - time.monotonic())
+        if host in budget.dead or timeout <= 0:
+            raise SourceError(f"{host}: gave up")
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read().decode("utf-8")
     except Exception as exc:
-        raise SourceError(f"{urllib.parse.urlsplit(url).netloc}: {exc}") from exc
+        # a 4xx is about this symbol; anything else means the host is not answering
+        code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+        if budget and (code is None or code >= 500 or code == 429):
+            budget.dead.add(host)
+        raise SourceError(f"{host}: {exc}") from exc
 
 
 def _get_json(url: str, headers: dict | None = None, body: dict | None = None):
@@ -325,8 +359,9 @@ def parse_maya_adjusted(data: dict) -> list[tuple[str, float]]:
     return [(d, price / factors.get(d, 1)) for d, price in parse_maya_security(data)]
 
 
-def fetch_price_on(source: str, symbol: str, day: str) -> tuple[str, float]:
-    """-> (currency, price of one of today's units on `day`)."""
+def fetch_range_on(source: str, symbol: str, day: str) -> tuple[str, float, float | None, float | None]:
+    """-> (currency, close, low, high) for one of today's units. The close is the nearest one
+    to `day`; low and high are of `day` itself, None when there are none."""
     on = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     start, end = on - timedelta(days=PAST_WINDOW_DAYS), on + timedelta(days=PAST_WINDOW_DAYS)
     quoted = urllib.parse.quote(symbol)
@@ -335,19 +370,46 @@ def fetch_price_on(source: str, symbol: str, day: str) -> tuple[str, float]:
                 f"&period2={int(end.timestamp())}&interval=1d")
         for i, host in enumerate(YAHOO_HOSTS):
             try:
-                currency, rows = parse_yahoo(_get_json(f"https://{host}{path}"))
-                return currency, _closing_by(rows, day)
+                data = _get_json(f"https://{host}{path}")
+                currency, rows = parse_yahoo(data)
+                return (currency, _closing_by(rows, day), *_yahoo_range(data, day))
             except SourceError:
                 if i == len(YAHOO_HOSTS) - 1:
                     raise
     if source != "maya":
         raise SourceError(f"no past prices from {source or 'nowhere'}")
     first, last = start.date(), end.date()
+    low = high = None
     try:
-        rows = parse_maya_adjusted(_maya_security(symbol, first, last))
+        data = _maya_security(symbol, first, last)
+        rows = parse_maya_adjusted(data)
+        y, m, d = day.split("-")
+        for r in data["Items"]:
+            if r.get("TradeDate") == f"{d}/{m}/{y}" and r.get("CloseRate") and r.get("LowRate") and r.get("HighRate"):
+                close = dict(rows).get(day)
+                if close:
+                    scale = close / r["CloseRate"]  # agorot, and the same split correction as the close
+                    low, high = r["LowRate"] * scale, r["HighRate"] * scale
     except SourceError:
-        rows = _maya_fund(symbol, first, last)
-    return "ILS", _closing_by(rows, day)
+        rows = _maya_fund(symbol, first, last)  # a mutual fund has one price a day
+    return "ILS", _closing_by(rows, day), low, high
+
+
+def _yahoo_range(data: dict, day: str) -> tuple[float | None, float | None]:
+    try:
+        result = data["chart"]["result"][0]
+        quote = result["indicators"]["quote"][0]
+        for t, low, high in zip(result["timestamp"], quote["low"], quote["high"]):
+            if low and high and datetime.fromtimestamp(t, timezone.utc).date().isoformat() == day:
+                return float(low), float(high)
+    except (KeyError, IndexError, TypeError):
+        pass
+    return None, None
+
+
+def fetch_price_on(source: str, symbol: str, day: str) -> tuple[str, float]:
+    """-> (currency, price of one of today's units on `day`)."""
+    return fetch_range_on(source, symbol, day)[:2]
 
 
 BOI_SERIES_URL = ("https://edge.boi.gov.il/FusionEdgeServer/sdmx/v2/data/dataflow/BOI.STATISTICS/EXR/1.0/"

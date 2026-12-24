@@ -3,14 +3,15 @@ import io
 import json
 import math
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
-from . import logic, setup
+from . import estimates, logic, setup, sources
 from .db import audit, get_setting, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
@@ -79,9 +80,12 @@ class Trade:
     name: str
     date: str  # ISO
     action: str  # "buy" | "sell"
-    units: float
-    amount: int  # agorot, positive
-    fee: int  # agorot, positive
+    units: float | None  # None: not in the file and no price to estimate it from
+    amount: int  # agorot (cents of `currency`), positive, commission not included
+    fee: int  # same, positive
+    currency: str = "ILS"
+    uncertain: bool = False  # units estimated, and no price of that day fits the amount
+    rate: float | None = 1.0  # shekels per unit of `currency` that day; None when unknown
 
 
 @dataclass
@@ -110,7 +114,19 @@ BROKERS = {
             "Free cash is worked out from the transactions file, so it is only right when the file starts on the day the account opened.",
             "The account number at the top of the files is never read or saved.",
         ],
-    }
+    },
+    "psagot": {
+        "name": "Psagot",
+        "transactions": {"name": "Name", "symbol": "Symbol", "action": "Action type", "amount": "Total value",
+                         "fee": "Commission", "currency": "Currency", "date": "Date"},
+        "buy": {"Buy"},
+        "sell": {"Sell"},
+        "skip_symbols": set(),
+        "howto": [
+            "In Psagot open the account's History, set the start date to the day the account opened, and export to Excel. Attach only this file.",
+            "The file has no units, so they are estimated from each day's closing price.",
+        ],
+    },
 }
 
 
@@ -138,10 +154,12 @@ def _table(rows, cols: dict, kind: str):
 
 def parse_transactions(rows, broker: str):
     """Trades, skipped count per action label, earliest date in the file, and the free cash
-    (agorot) the file adds up to: buys and sells with fees, every other ILS row by its own sign."""
+    (agorot) the file adds up to: buys and sells with fees, every other ILS row by its own sign.
+    A file with no units column (Psagot) leaves units None and gives no cash."""
     b = BROKERS[broker]
     idx, body = _table(rows, b["transactions"], "transactions")
     trades, skipped, cash = [], {}, 0
+    has_units = "units" in b["transactions"]
     for row in body:
         row = row + [""] * (max(idx.values()) + 1 - len(row))
         g = {f: row[i].strip() for f, i in idx.items()}
@@ -153,6 +171,8 @@ def parse_transactions(rows, broker: str):
         kind = "buy" if action in b["buy"] else "sell" if action in b["sell"] else None
         if kind is None:
             skipped[action] = skipped.get(action, 0) + 1
+            if not has_units:
+                continue
             try:
                 if not g["rate"] or _num(g["rate"]) == 1:
                     cash += _agorot(g["amount"])
@@ -160,21 +180,23 @@ def parse_transactions(rows, broker: str):
                 raise BrokerFileError("A row in the transactions file could not be read.") from None
             continue
         try:
-            if _num(g["rate"]) != 1:
+            if has_units and _num(g["rate"]) != 1:
                 skipped["foreign currency"] = skipped.get("foreign currency", 0) + 1
                 continue
             day = datetime.strptime(g["date"], "%d/%m/%Y").date().isoformat()
-            trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])),
-                                abs(_agorot(g["amount"])), abs(_agorot(g["fee"]))))
+            trades.append(Trade(g["symbol"], g["name"], day, kind, abs(_num(g["units"])) if has_units else None,
+                                abs(_agorot(g["amount"])), abs(_agorot(g["fee"])), g.get("currency", "ILS")))
             t = trades[-1]
             cash += -(t.amount + t.fee) if kind == "buy" else t.amount - t.fee
         except ValueError:
             raise BrokerFileError("A row in the transactions file could not be read.") from None
-    return trades, skipped, min((t.date for t in trades), default=None), cash
+    return trades, skipped, min((t.date for t in trades), default=None), cash if has_units else None
 
 
 def parse_holdings(rows, broker: str) -> dict[str, Held]:
     """Holdings keyed by TASE number."""
+    if "holdings" not in BROKERS[broker]:
+        raise BrokerFileError("For this broker attach only the transactions file.")
     idx, body = _table(rows, BROKERS[broker]["holdings"], "holdings")
     out = {}
     for row in body:
@@ -215,7 +237,10 @@ def held_lots(trades: list[Trade]) -> list[Lot]:
     lots = []
     for t in sorted(trades, key=lambda t: (t.date, t.action == "sell")):
         if t.action == "buy":
-            lots.append(Lot(t.date, t.units, t.amount + t.fee, False))
+            if t.units:
+                lots.append(Lot(t.date, t.units, t.amount + t.fee, False))
+            elif lots:  # a buy corrected down to no units: the money paid stays
+                lots[-1].cost += t.amount + t.fee
             continue
         left = t.units
         while left > 1e-9 and lots:
@@ -229,6 +254,61 @@ def held_lots(trades: list[Trade]) -> list[Lot]:
     return lots
 
 
+def estimate_units(trades: list[Trade], price=None) -> None:
+    """Fill in missing units: the whole number whose price per unit falls inside that day's
+    range, nearest to the amount over the close when several do (or none does)."""
+    price = price or sources.fetch_range_on
+    days = {}
+    for t in trades:
+        if t.units is not None:
+            continue
+        if (t.symbol, t.date) not in days:
+            try:
+                days[t.symbol, t.date] = price("maya" if t.symbol.isdigit() else "yahoo", t.symbol, t.date)
+            except sources.SourceError:
+                days[t.symbol, t.date] = None
+        found = days[t.symbol, t.date]
+        if not found or found[0] != t.currency or found[1] <= 0:
+            continue
+        _, close, low, high = found
+        amount = t.amount / 100
+        n = round(amount / close)
+        if low and high:
+            # the slack is for Yahoo's float noise (99.9999923 for 100)
+            first, last = max(1, math.ceil(amount / high - 1e-4)), math.floor(amount / low + 1e-4)
+            if first <= last:
+                n = min(max(n, first), last)
+            else:
+                t.uncertain = True
+        t.units = n or None  # 0 units is no estimate either
+
+
+def add_rates(trades: list[Trade], fx=None) -> None:
+    """The Bank of Israel rate of each foreign trade's day."""
+    fx = fx or sources.fetch_fx_on
+    rates = {}
+    for t in trades:
+        if t.currency == "ILS":
+            continue
+        if (t.currency, t.date) not in rates:
+            try:
+                rates[t.currency, t.date] = fx(t.currency, t.date)
+            except (sources.SourceError, ValueError):
+                rates[t.currency, t.date] = None
+        t.rate = rates[t.currency, t.date]
+
+
+def shekel_lots(trades: list[Trade]) -> list[Lot]:
+    """held_lots with every trade's money in shekels at its own day's rate."""
+    return held_lots([replace(t, amount=round(t.amount * t.rate), fee=round(t.fee * t.rate), currency="ILS")
+                      for t in trades])
+
+
+def saveable(trades: list[Trade]) -> bool:
+    """Unknown units, a missing rate or two currencies must never reach the database."""
+    return len({t.currency for t in trades}) <= 1 and all(t.units is not None and t.rate is not None for t in trades)
+
+
 def combine(trades, holdings, first_date) -> list[FundPlan]:
     """One plan per fund from the trades and (optionally) the holdings file."""
     by = {}
@@ -240,8 +320,11 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
     plans = []
     for sym, ts in by.items():
         held = (holdings or {}).get(sym)
-        lots, flags = held_lots(ts), []
-        if sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
+        unknown = sorted({t.date for t in ts if t.units is None})
+        lots, flags = [] if unknown else held_lots(ts), [f"no price found for {d}, try again later" for d in unknown]
+        flags += [f"units uncertain for {d}" for d in sorted({t.date for t in ts if t.uncertain})]
+        flags += [f"no exchange rate found for {d}, try again later" for d in sorted({t.date for t in ts if t.rate is None})]
+        if not unknown and sum(t.units for t in ts if t.action == "sell") > sum(t.units for t in ts if t.action == "buy") + 1e-9:
             flags.append("sells exceed the purchases in the file")
         if holdings is not None:
             have = sum(lot.units for lot in lots)
@@ -259,13 +342,82 @@ def combine(trades, holdings, first_date) -> list[FundPlan]:
     return sorted(plans, key=lambda p: p.name)
 
 
-def match_account(conn, symbol: str, name: str):
-    """First active account with this TASE number (exchange suffix ignored), else the same name."""
+def set_total(trades: list[Trade], total: float) -> list[Trade]:
+    """The user's unit count: the newest buy takes the difference, then older ones."""
+    out = [replace(t) for t in trades]
+    buys = sorted((t for t in out if t.action == "buy"), key=lambda t: t.date, reverse=True)
+    diff = total - sum(lot.units for lot in held_lots(trades))
+    if diff > 0 and buys:
+        # sells beyond the purchases would swallow the added units
+        sold = sum(t.units for t in trades if t.action == "sell")
+        buys[0].units += diff + max(0, sold - sum(t.units for t in buys))
+    for t in buys:
+        take = min(max(0, -diff), t.units)
+        t.units -= take
+        diff += take
+    return out
+
+
+def keep_stored_units(conn, broker: str, trades: list[Trade]) -> None:
+    """A trade saved before keeps its units, so a re-import does not undo a correction."""
+    used = set()
+    for symbol in {t.symbol for t in trades}:
+        ts = [t for t in trades if t.symbol == symbol and t.rate is not None]
+        acc = match_account(conn, symbol, ts[0].name, broker) if ts else None
+        for t in ts if acc else []:
+            for row in conn.execute("SELECT id, units FROM trades WHERE account_id = ? AND date = ? AND action = ? "
+                                    "AND amount = ? AND source = ? ORDER BY id",
+                                    (acc["id"], t.date, t.action, round(t.amount * t.rate), broker)):
+                if row["id"] not in used:
+                    used.add(row["id"])
+                    t.units, t.uncertain = row["units"], False
+                    break
+
+
+def typeable(trades: list[Trade]) -> bool:
+    """Can a typed unit count make this fund saveable? Without a price only buys can be split."""
+    if any(t.rate is None for t in trades) or len({t.currency for t in trades}) > 1:
+        return False
+    return all(t.units is not None for t in trades) or (
+        all(t.action == "buy" for t in trades) and sum(t.amount for t in trades) > 0)
+
+
+def split_units(f: FundPlan, total: float) -> FundPlan:
+    """No price was found for some buys: share what the typed count adds to the known units
+    between them by what each one cost. A count no higher than the known units is split anew."""
+    known = sum(t.units for t in f.trades if t.units is not None)
+    rest, fill = total - known, [t.units is None for t in f.trades]
+    if rest <= 0:
+        rest, fill = total, [True] * len(f.trades)
+    paid = sum(t.amount for t, new in zip(f.trades, fill) if new)
+    trades = [replace(t, units=rest * t.amount / paid if paid else 0) if new else replace(t) for t, new in zip(f.trades, fill)]
+    lots = held_lots(trades)
+    return replace(f, trades=trades, lots=lots, units=sum(lot.units for lot in lots), cost=sum(lot.cost for lot in lots))
+
+
+def latest_value(symbol: str, units: float, on: str) -> int | None:
+    """Shekel agorot of `units` at the latest price; None when there is no price or rate."""
+    source = "maya" if symbol.isdigit() else "yahoo"
+    try:
+        currency, rows = getattr(sources, sources.PRICE_FETCHERS[source])(symbol)
+        currency, price = estimates.in_major_units(currency, rows[-1][1])
+        rate = 1 if currency == "ILS" else sources.fetch_fx_on(currency, on)
+    except (sources.SourceError, ValueError, IndexError):
+        return None
+    return round(units * price * rate * 100)
+
+
+def match_account(conn, symbol: str, name: str, broker: str):
+    """First active account with this TASE number (exchange suffix ignored), else the same name.
+    A Psagot fund only matches an account at Psagot or with no institution."""
+    where = "active = 1"
+    if broker == "psagot":
+        where += " AND lower(trim(institution)) IN ('', 'psagot')"
     base = symbol.strip().upper().split(".")[0]
-    for row in conn.execute("SELECT * FROM accounts WHERE active = 1 AND symbol != '' ORDER BY id"):
+    for row in conn.execute(f"SELECT * FROM accounts WHERE {where} AND symbol != '' ORDER BY id"):
         if base and row["symbol"].upper().split(".")[0] == base:
             return row
-    return conn.execute("SELECT * FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
+    return conn.execute(f"SELECT * FROM accounts WHERE {where} AND name = ? ORDER BY id LIMIT 1", (name,)).fetchone()
 
 
 def _balance(conn, account_id: int, on: str, balance: int) -> None:
@@ -281,25 +433,45 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
     """Save the ticked funds (those in `choices`) with their trades, units, cost and one balance."""
     label = BROKERS[broker]["name"]
     done = {"funds": 0, "trades": 0, "created": 0}
+    priced = "units" not in BROKERS[broker]["transactions"]  # no holdings file: the balance comes from the price
+    to_price = []
     with transaction(conn):
         for f in funds:
             pick = choices.get(f.symbol)
             if not pick:
                 continue
-            acc = match_account(conn, f.symbol, f.name)
+            total = pick.get("units")
+            if total and any(t.units is None for t in f.trades) and typeable(f.trades):
+                f = split_units(f, total)
+            if not saveable(f.trades):
+                continue
+            if total is not None and abs(total - f.units) > 1e-9:
+                fixed = set_total(f.trades, total)
+                lots = held_lots(fixed)
+                f = replace(f, trades=fixed, lots=lots, units=total if lots else 0, cost=sum(lot.cost for lot in lots))
+            currency = f.trades[0].currency if f.trades else "ILS"
+            foreign = currency != "ILS"
+            # the database holds shekels; a foreign fund also keeps what it cost in its own currency
+            lots = shekel_lots(f.trades) if foreign else f.lots
+            cost = sum(lot.cost for lot in lots) if foreign else f.cost
+            trades = [replace(t, amount=round(t.amount * t.rate), fee=round(t.fee * t.rate)) for t in f.trades]
+            acc = match_account(conn, f.symbol, f.name, broker)
             if acc is None and not f.lots:
                 continue  # fully sold and never entered here
             if acc is None:
                 ira = pick["bucket"] == "ira"
                 conn.execute(
-                    "INSERT INTO accounts (id, name, bucket, portfolio, owner, institution, price_source, symbol) "
-                    "VALUES (new_id(), ?, ?, ?, ?, ?, 'maya', ?)",
-                    (f.name, "long_term" if ira else pick["bucket"], "ira" if ira else "", pick["owner"], label, f.symbol))
+                    "INSERT INTO accounts (id, name, bucket, portfolio, owner, institution, price_source, symbol, "
+                    "currency, tax_method, exposure_currency) VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (f.name, "long_term" if ira else pick["bucket"], "ira" if ira else "", pick["owner"], label,
+                     "maya" if f.symbol.isdigit() else "yahoo", f.symbol, currency,
+                     "foreign_fx" if foreign else "", currency if currency in ("USD", "EUR", "GBP") else ""))
                 acc = conn.execute("SELECT * FROM accounts WHERE id = last_insert_rowid()").fetchone()
                 done["created"] += 1
             done["funds"] += 1
-            # identical trades on one day are kept by count: add only what is not stored yet
-            rows = [(t.date, t.action, t.units, t.amount, t.fee, 0) for t in f.trades]
+            # identical trades on one day are kept by count: add only what is not stored yet.
+            # Estimated units (no units column) are not part of the identity; they are updated.
+            rows = [(t.date, t.action, t.units, t.amount, t.fee, 0) for t in trades]
             rows += [(lot.date, "buy", lot.units, lot.cost, 0, 1) for lot in f.lots if lot.estimated]
             for lot in f.lots:  # a re-import with another date range replaces the estimated lot
                 if lot.estimated:
@@ -307,26 +479,39 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  "(date = ? AND units = ? AND amount = ?)", (acc["id"], lot.date, lot.units, lot.cost))
             seen = {}
             for r in rows:
-                key = r[:4]
+                key = (r[0], r[1], r[3]) if priced else r[:4]
                 seen[key] = seen.get(key, 0) + 1
-                have = conn.execute("SELECT COUNT(*) FROM trades WHERE account_id = ? AND date = ? AND action = ? "
-                                    "AND units = ? AND amount = ?", (acc["id"], *key)).fetchone()[0]
-                if have < seen[key]:
+                have = conn.execute("SELECT id, units, source FROM trades WHERE account_id = ? AND date = ? "
+                                    "AND action = ? AND amount = ? ORDER BY id", (acc["id"], r[0], r[1], r[3])).fetchall()
+                if priced:  # another broker's identical trade is not this one
+                    have = [h for h in have if h["source"] == broker]
+                else:
+                    have = [h for h in have if h["units"] == r[2]]
+                if len(have) < seen[key]:
                     conn.execute("INSERT INTO trades (id, account_id, date, action, units, amount, fee, estimated, source, "
                                  "created_at) VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                  (acc["id"], *r, broker, now()))
                     done["trades"] += 1
+                elif priced:
+                    conn.execute("UPDATE trades SET units = ? WHERE id = ?", (r[2], have[seen[key] - 1]["id"]))
             if not f.lots:  # sold out
                 conn.execute("UPDATE accounts SET shares = 0, invested = 0, tracked_units = 0, tracked_basis = 0 "
                              "WHERE id = ?", (acc["id"],))
+                if foreign:
+                    conn.execute("UPDATE accounts SET invested_fx = NULL, tracked_fx = NULL WHERE id = ?", (acc["id"],))
             else:
                 since = date.fromordinal(round(sum(date.fromisoformat(lot.date).toordinal() * lot.units
-                                                   for lot in f.lots) / f.units)).isoformat()
+                                                   for lot in lots) / f.units)).isoformat()
                 conn.execute("UPDATE accounts SET shares = ?, invested = ?, invested_date = ?, tracked_since = ?, "
                              "tracked_units = ?, tracked_basis = ? WHERE id = ?",
-                             (f.units, f.cost, since, since, f.units, f.cost, acc["id"]))
+                             (f.units, cost, since, since, f.units, cost, acc["id"]))
+                if foreign and acc["currency"] == currency:
+                    conn.execute("UPDATE accounts SET invested_fx = ?, tracked_fx = ? WHERE id = ?",
+                                 (f.cost, cost / f.cost, acc["id"]))
             if f.value is not None:
                 _balance(conn, acc["id"], on, f.value)
+            elif priced:
+                to_price.append((acc["id"], f.symbol, f.units if f.lots else 0))
         if cash is not None:  # one cash account per broker, found again on the next import
             acc = conn.execute("SELECT id FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1",
                                (f"{label} cash",)).fetchone()
@@ -338,6 +523,14 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                 acc = conn.execute("SELECT id FROM accounts WHERE id = last_insert_rowid()").fetchone()
             _balance(conn, acc["id"], on, cash)
         audit(conn, user, "broker_imported", {"broker": broker, "funds": done["funds"], "trades": done["trades"]})
+    # looked up outside the transaction, so no network wait holds the database
+    values = [(acc_id, latest_value(symbol, units, on) if units else 0) for acc_id, symbol, units in to_price]
+    with transaction(conn):
+        for acc_id, value in values:
+            if value is None:
+                done["unpriced"] = done.get("unpriced", 0) + 1
+            else:
+                _balance(conn, acc_id, on, value)
     return done
 
 
@@ -358,6 +551,20 @@ def add_routes(app, conn, current_user, render) -> None:
         if d and datetime.fromisoformat(d["saved_at"]) > datetime.now() - timedelta(days=1):
             return d
         return None
+
+    async def unlocked(request: Request, budget, fn, trades) -> None:
+        """A network lookup off the event loop, letting other requests in while it waits.
+        It must not touch the database."""
+        def run():
+            with sources.limited(budget):
+                fn(trades)
+
+        lock = request.app.state.lock
+        lock.release()
+        try:
+            await run_in_threadpool(run)
+        finally:
+            await lock.acquire()
 
     def drop(user) -> None:
         with transaction(conn):
@@ -390,6 +597,11 @@ def add_routes(app, conn, current_user, render) -> None:
                 return back("Attach the transactions file.")
             hold = await read_file(form, "holdings")
             trades, skipped, first, cash = parse_transactions(tx, broker)
+            budget = sources.Budget()
+            await unlocked(request, budget, add_rates, trades)
+            if "units" not in BROKERS[broker]["transactions"]:
+                keep_stored_units(conn, broker, trades)
+            await unlocked(request, budget, estimate_units, trades)
             plans = combine(trades, parse_holdings(hold, broker) if hold else None, first)
         except BrokerFileError as exc:
             return back(str(exc))
@@ -410,12 +622,22 @@ def add_routes(app, conn, current_user, render) -> None:
             return RedirectResponse("/accounts/import", status_code=303)
         funds = []
         for f in d["funds"]:
-            acc = match_account(conn, f["symbol"], f["name"])
-            funds.append({**f, "acc": acc})
+            acc = match_account(conn, f["symbol"], f["name"], d["broker"])
+            trades = [Trade(**t) for t in f["trades"]]
+            currency = trades[0].currency if trades else "ILS"
+            cost_ils = f["cost"]
+            if currency != "ILS":
+                cost_ils = sum(lot.cost for lot in shekel_lots(trades)) if saveable(trades) else None
+            units = None
+            if all(t.units is not None for t in trades):
+                units = logic.plain_number(f["units"]).removesuffix(".0")
+            funds.append({**f, "acc": acc, "currency": currency, "cost_ils": cost_ils, "typeable": typeable(trades),
+                          "typed": units, "unpriced": units is None,
+                          "no_rate": any(t.rate is None for t in trades)})
         owners = ["joint", *[r["name"] for r in conn.execute("SELECT name FROM users ORDER BY id")]]
         return render(request, "import_preview.html", user, d=d, funds=funds, owners=owners,
                       error=request.query_params.get("_err", "")[:300],
-                      broker=BROKERS[d["broker"]]["name"])
+                      broker=BROKERS[d["broker"]]["name"], no_units="units" not in BROKERS[d["broker"]]["transactions"])
 
     @app.post("/accounts/import/confirm")
     async def import_confirm(request: Request, user=Depends(current_user)):
@@ -433,6 +655,14 @@ def add_routes(app, conn, current_user, render) -> None:
             if form.get(f"take_{f['symbol']}"):
                 bucket = str(form.get(f"bucket_{f['symbol']}", ""))
                 choices[f["symbol"]] = {"bucket": bucket if bucket in BUCKET_CHOICES else "long_term", "owner": owner}
+                typed = form.get(f"units_{f['symbol']}")
+                unpriced = any(t["units"] is None for t in f["trades"])
+                if typed is not None and "units" not in BROKERS[d["broker"]]["transactions"] and (typed or not unpriced):
+                    try:
+                        choices[f["symbol"]]["units"] = logic.parse_number(str(typed), logic.MAX_UNITS)
+                    except ValueError:
+                        query = urlencode({"_err": "Type the units as a number, 0 or more."})
+                        return RedirectResponse(f"/accounts/import/preview?{query}", status_code=303)
         cash = None
         if form.get("cash_take"):
             try:
@@ -446,10 +676,11 @@ def add_routes(app, conn, current_user, render) -> None:
         done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
                            cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
+        note = f"&unpriced={done['unpriced']}" if done.get("unpriced") else ""
         if in_setup:  # imported from inside first-time setup: carry on there
             setup.start(conn)
-            return RedirectResponse("/setup?step=funds", status_code=303)
-        return RedirectResponse(f"/accounts?imported={done['funds']}", status_code=303)
+            return RedirectResponse(f"/setup?step=funds{note}", status_code=303)
+        return RedirectResponse(f"/accounts?imported={done['funds']}{note}", status_code=303)
 
     @app.post("/accounts/import/cancel")
     def import_cancel(user=Depends(current_user)):

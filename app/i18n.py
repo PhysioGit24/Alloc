@@ -554,10 +554,22 @@ HE = {
         "אין קובץ יתרות, ולכן היחידות הן מה שהתנועות מסתכמות בו, ומכירות לא נבדקות.",
     "foreign currency": "מטבע חוץ", "Owner of these funds": "הבעלים של הקרנות",
     "Skipped rows (not purchases or sales, but they count toward free cash):": "שורות שדולגו (לא קניות או מכירות, אבל הן נספרות במזומן הפנוי):",
+    "Skipped rows (not purchases or sales):": "שורות שדולגו (לא קניות או מכירות):",
+    "Type the units shown in the Psagot app. Left empty, this fund is not saved.": "הקלידו את מספר היחידות שמופיע באפליקציה של פסגות. אם נשאר ריק, הקרן לא תישמר.",
+    "Estimated from the day's price range. Check against the Psagot app.": "הערכה לפי טווח המחירים של אותו יום. כדאי לבדוק מול האפליקציה של פסגות.",
+    "This fund can't be saved from the file. Add it by hand.": "אי אפשר לשמור את הקרן מהקובץ. הוסיפו אותה ידנית.",
+    "No exchange rate was found, so this fund can't be saved now. Try again later.": "לא נמצא שער חליפין, ולכן אי אפשר לשמור את הקרן כרגע. נסו שוב מאוחר יותר.",
+    "Each balance is worked out from the units and the latest price.": "כל יתרה מחושבת לפי היחידות והמחיר האחרון.",
+    "Type the units as a number, 0 or more.": "הקלידו את היחידות כמספר, 0 או יותר.",
+    "No current price was found for some funds, so they have no balance yet. Type it on the fund page.":
+        "לחלק מהקרנות לא נמצא מחיר עדכני, ולכן אין להן עדיין יתרה. הקלידו אותה בדף הקרן.",
     "Free cash": "מזומן פנוי", "Amount ₪": "סכום ₪",
     "Worked out from the file. Right only if the file starts on the day the account opened.": "חושב מהקובץ. נכון רק אם הקובץ מתחיל ביום פתיחת החשבון.",
     "Type the free cash as an amount in shekels.": "הקלידו את המזומן הפנוי כסכום בשקלים.",
     "How to get the files": "איך משיגים את הקבצים",
+    "In Psagot open the account's History, set the start date to the day the account opened, and export to Excel. Attach only this file.": 'בפסגות פותחים את ההיסטוריה של החשבון, קובעים את תאריך ההתחלה ליום פתיחת החשבון ומייצאים לאקסל. מצרפים רק את הקובץ הזה.',
+    "The file has no units, so they are estimated from each day's closing price.": 'בקובץ אין כמויות, ולכן הן מוערכות לפי שער הסגירה של אותו יום.',
+    'For this broker attach only the transactions file.': 'בבית ההשקעות הזה מצרפים רק את קובץ התנועות.',
     'Transactions: in Excellence\'s trading system open "תנועות היסטוריות" (historical transactions), set the start date to the day the account opened, and export to Excel.':
         'תנועות: במערכת המסחר של אקסלנס פתחו את "תנועות היסטוריות", הגדירו כתאריך התחלה את היום שבו החשבון נפתח, וייצאו לאקסל.',
     'Holdings (optional): open "יתרות מקוונות" (online balances) and export to Excel.':

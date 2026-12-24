@@ -176,6 +176,7 @@ def create_app() -> FastAPI:
     gains.set_up(conn)
     # Two users, tiny load: handling one request at a time keeps every transaction simple and safe.
     one_at_a_time = asyncio.Lock()
+    app.state.lock = one_at_a_time  # the broker upload lets go of it while it waits on the network
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
