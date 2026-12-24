@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Import from broker file') }}{% endblock %}
 {% block content %}
+{% macro amount(cents, currency) %}{% if currency == 'ILS' %}{{ cents|money }}{% else %}<bdi>{{ '$' if currency == 'USD' else currency ~ ' ' }}{{ '{:,.2f}'.format(cents / 100) }}</bdi>{% endif %}{% endmacro %}
 <p class="eyebrow"><a href="/accounts/import">{{ _('Import from broker file') }}</a></p>
 <h1>{{ _('Check before saving') }}</h1>
 <p class="muted">{{ _('Nothing is saved until you confirm. Untick a fund to leave it out.') }}</p>
@@ -30,21 +31,21 @@
     <label class="inline"><span><input type="checkbox" name="take_{{ f.symbol }}" checked> <strong><bdi>{{ f.name }}</bdi></strong> <span class="muted"><bdi>{{ f.symbol }}</bdi></span></span></label>
     {% if not f.lots and not f.trades|selectattr('units', 'none')|list %}<p class="muted">{{ _('Sold: units will be 0.') }}</p>{% endif %}
     {% if f.acc %}
-    <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }} → {{ f.units|units }}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }} → {{ f.cost|money }}.</p>
+    <p class="muted">{{ _('Matches your fund') }} <bdi>{{ f.acc['name'] }}</bdi>. {{ _('Units') }}: {{ (f.acc['shares'] or 0)|units }} → {{ f.units|units }}. {{ _('Invested') }}: {{ (f.acc['invested'] or 0)|money }} → {{ f.cost_ils|money }}.</p>
     {% else %}
     <label>{{ _('New fund. Goal') }}
       <select name="bucket_{{ f.symbol }}">
         <option value="long_term">{{ _('Long term') }}</option><option value="short_term">{{ _('Short term') }}</option>
         <option value="emergency">{{ _('Emergency') }}</option><option value="ira">{{ _('IRA') }}</option>
       </select></label>
-    <p class="muted">{{ _('Units') }}: {{ f.units|units }} · {{ _('Invested') }}: {{ f.cost|money }}{% if f.value is not none %} · {{ _('Value') }}: {{ f.value|money }}{% endif %}</p>
+    <p class="muted">{{ _('Units') }}: {{ f.units|units }} · {{ _('Invested') }}: {{ amount(f.cost, f.currency) }}{% if f.currency != 'ILS' and f.cost_ils is not none %} ({{ f.cost_ils|money }}){% endif %}{% if f.value is not none %} · {{ _('Value') }}: {{ f.value|money }}{% endif %}</p>
     {% endif %}
     {% for flag in f.flags %}<p class="error" role="alert">{{ flag|tr }}</p>{% endfor %}
     <table>
       <thead><tr><th>{{ _('Bought on') }}</th><th>{{ _('Units') }}</th><th>{{ _('Cost') }}</th><th></th></tr></thead>
       <tbody>
       {% for lot in f.lots %}
-        <tr><td>{{ lot.date }}</td><td>{{ lot.units|units }}</td><td>{{ lot.cost|money }}</td>
+        <tr><td>{{ lot.date }}</td><td>{{ lot.units|units }}</td><td>{{ amount(lot.cost, f.currency) }}</td>
             <td>{% if lot.estimated %}<span class="muted">{{ _("Estimated: older than the file, at the broker's average cost") }}</span>{% endif %}</td></tr>
       {% endfor %}
       </tbody>

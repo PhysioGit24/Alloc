@@ -43,16 +43,18 @@ Eshed's account opened with the file's first row (2025-04-17), so the file is th
    commission if step 1 says so) and round to a whole unit. Cache by (symbol, day). If a price
    can't be found, leave the units empty and flag the fund. Lots built by `held_lots` as today.
    *Test:* with a stubbed price lookup, amounts give the expected whole units; a missing price flags.
-3. [ ] **Shekel cost for USD buys.** Convert each USD trade with `sources.fetch_fx_on` on its date,
+3. [x] **Shekel cost for USD buys.** Convert each USD trade with `sources.fetch_fx_on` on its date,
    store agorot like Excellence, and save the fund with the existing foreign-currency fields
    (`currency`, `invested_fx`, `tracked_fx`, `price_source='yahoo'`), so tax and gain work as for a
    USD fund typed in by hand.
+   Also: units are now the whole number whose unit price is inside that day's low-high range
+   (nearest the close estimate when several or none fit; none is flagged "units uncertain").
    *Test:* a USD buy saves the right shekel cost and USD cost; the fund page shows it.
 4. [ ] **Check and correct in the preview.** Show each fund's estimated units as an editable number,
    labelled "estimated from the closing price, check against the Psagot app". On save, a corrected
-   total scales that fund's lots (newest lot takes the difference). Flag a fund when any buy's
-   amount divided by the close is far from a whole number (more than 0.2 off).
-   *Test:* posting a corrected unit count saves it; the flag shows for an off fit.
+   total scales that fund's lots (newest lot takes the difference). The flag for a doubtful
+   fit is already there (no whole number inside the day's range).
+   *Test:* posting a corrected unit count saves it; the flag still shows.
 5. [ ] **Private check on the real file.** Run the import on a throwaway DB from the real file and
    compare the estimate with how many units the History implies; print only per-fund "fits / off by N
    units", never names or amounts. Eshed confirms the unit counts against the Psagot app in the preview.

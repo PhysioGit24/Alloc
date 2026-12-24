@@ -326,7 +326,7 @@ def test_estimate_units_whole_cached_and_flagged():
         calls.append((source, symbol, day))
         if symbol == "GONE":
             raise brokers.sources.SourceError("none")
-        return ("ILS" if source == "maya" else "USD"), 99.9
+        return ("ILS" if source == "maya" else "USD"), 99.9, None, None
 
     rows = [PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-500"), ps_row("Buy", "-200", "1234567", "ILS"),
             ps_row("Buy", "-200", "GONE"), ps_row("Buy", "-200", "ODD", "ILS")]
@@ -339,16 +339,56 @@ def test_estimate_units_whole_cached_and_flagged():
     assert plans["GONE"].lots == [] and plans["GONE"].flags == ["no price found for 2025-03-03"]
 
 
-def test_psagot_upload_saves_no_unpriced_or_foreign_fund(client, monkeypatch):
+def test_psagot_upload_saves_no_unpriced_or_unrated_fund(client, monkeypatch):
     def price(source, symbol, day):
         if symbol == "GONE":
             raise brokers.sources.SourceError("none")
-        return "USD", 100.0
+        return "USD", 100.0, None, None
 
-    monkeypatch.setattr(brokers.sources, "fetch_price_on", price)
+    monkeypatch.setattr(brokers.sources, "fetch_range_on", price)  # no rate: conftest blocks Bank of Israel
     data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-200", "GONE")])
     page = client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
     assert "no price found for 2025-03-03" in page.text
     assert "cash_take" not in page.text and "Sold: units" not in page.text
     client.post("/accounts/import/confirm", data={"take_ABC": "on", "take_GONE": "on"})
     assert client.db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("low,high,units,uncertain", [
+    (99, 101, 10, False),   # one whole number fits: not the close's
+    (50, 200, 9, False),    # several: the nearest to the close estimate
+    (103, 104, 9, True),    # none: the close estimate, flagged
+    (None, None, 9, False),
+])
+def test_estimate_units_by_the_days_range(low, high, units, uncertain):
+    trades = brokers.parse_transactions([PS_HEAD, ps_row("Buy", "-1,000")], "psagot")[0]
+    brokers.estimate_units(trades, lambda *a: ("USD", 108.0, low, high))
+    assert (trades[0].units, trades[0].uncertain) == (units, uncertain)
+    assert ("units uncertain for 2025-03-03" in brokers.combine(trades, None, None)[0].flags) == uncertain
+
+
+def test_fetch_range_on_reads_low_and_high(monkeypatch):
+    chart = {"chart": {"result": [{"meta": {"currency": "USD"}, "timestamp": [1740990600],  # 2025-03-03
+                                   "indicators": {"quote": [{"close": [10.0], "low": [9.0], "high": [11.0]}]}}]}}
+    monkeypatch.setattr(brokers.sources, "_get_json", lambda *a: chart)
+    assert brokers.sources.fetch_range_on("yahoo", "ABC", "2025-03-03") == ("USD", 10.0, 9.0, 11.0)
+    day = {"TradeDate": "03/03/2025", "CloseRate": 1000, "AdjustmentRate": 10, "LowRate": 900, "HighRate": 1100}
+    monkeypatch.setattr(brokers.sources, "_get_json", lambda *a: {"Items": [day]})  # split 100 to 1
+    assert brokers.sources.fetch_range_on("maya", "1234567", "2025-03-03") == \
+        ("ILS", pytest.approx(0.1), pytest.approx(0.09), pytest.approx(0.11))
+
+
+def test_psagot_usd_buy_saves_shekel_and_dollar_cost(client, monkeypatch):
+    monkeypatch.setattr(brokers.sources, "fetch_range_on", lambda *a: ("USD", 100.0, None, None))
+    monkeypatch.setattr(brokers.sources, "fetch_fx_on", lambda cur, day: {"2025-03-03": 3.0, "2025-04-03": 4.0}[day])
+    data = make_xlsx([PS_HEAD, ps_row("Buy", "-1,000"), ps_row("Buy", "-500", day="03/04/2025")])
+    page = client.post("/accounts/import", data={"broker": "psagot"}, files={"transactions": ("h.xlsx", data)})
+    assert "$1,504.00" in page.text and "₪5,014" in page.text
+    client.post("/accounts/import/confirm", data={"take_ABC": "on"})
+    a = client.db.execute("SELECT * FROM accounts").fetchone()
+    assert (a["price_source"], a["currency"], a["tax_method"], a["shares"]) == ("yahoo", "USD", "foreign_fx", 15)
+    assert (a["invested"], a["invested_fx"], a["tracked_basis"]) == (501_400, 150_400, 501_400)
+    assert a["tracked_fx"] == pytest.approx(501_400 / 150_400) and a["tracked_since"] == a["invested_date"]
+    assert [tuple(r) for r in client.db.execute("SELECT amount, fee FROM trades ORDER BY date")] == \
+        [(300_000, 600), (200_000, 800)]
+    assert client.get(f"/accounts/{a['id']}/edit").status_code == 200
