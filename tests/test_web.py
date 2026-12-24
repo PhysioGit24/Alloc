@@ -3,7 +3,7 @@ import re
 import pytest
 import sqlite3
 from datetime import date
-from conftest import plain
+from conftest import plain, row_id
 def test_requires_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
     from fastapi.testclient import TestClient
@@ -31,7 +31,7 @@ def test_full_monthly_session(client):
     assert r.status_code == 200 and "Example S&amp;P 500" in r.text
 
     # Balances are updated from the Accounts page, not inside the monthly session.
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "30,000", "acc_2": "150000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "30,000", f"acc_{row_id(client.db, 'accounts', 2)}": "150000"})
     r = client.get("/session/2026-10?step=amount")
     assert "below your 3-month minimum" in r.text
 
@@ -213,7 +213,7 @@ def test_per_month_headline_leaves_out_goals_that_cannot_be_reached(client):
 def test_saving_a_goal_that_sets_another_back_asks_first(client):
     month = f"{date.today():%Y-%m}"
     client.post("/accounts", data={"name": "Short savings", "bucket": "short_term"})
-    client.post(f"/session/{month}/balances", data={"acc_1": "45000"})
+    client.post(f"/session/{month}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "45000"})
     year = date.today().year
     client.post("/goals", data={"name": "Demo Holiday", "bucket": "short_term", "target_amount": "45000",
                                 "target_date": f"{year + 2}-01-01"})
@@ -329,7 +329,7 @@ def test_an_unusual_amount_asks_to_confirm(client):
 
 def test_more_than_the_total_savings_asks_to_confirm(client):
     client.post("/accounts", data={"name": "Cash", "bucket": "emergency"})
-    client.post("/session/2026-10/balances", data={"acc_1": "1,000"})
+    client.post("/session/2026-10/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "1,000"})
     r = client.post("/session/2026-10/plan", data={"savings_amount": "2,000", "next": "split"})
     assert "more than usual" in r.text
 

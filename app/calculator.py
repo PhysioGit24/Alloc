@@ -23,7 +23,7 @@ CAN_SELL = {"ira"}
 MAX_MONTHS = 120
 # accounts.id and holdings.id are separate sequences that can collide numerically; a
 # holding's Fund.account_id is offset so every Fund in a portfolio has a unique key.
-HOLDING_ID_OFFSET = 1_000_000_000
+HOLDING_ID_OFFSET = 2**53  # above every row id (db.new_id)
 
 
 @dataclass

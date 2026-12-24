@@ -5,6 +5,7 @@ import re
 import pytest
 
 from app import i18n
+from conftest import row_id
 
 TEMPLATES = pathlib.Path(__file__).parent.parent / "app" / "templates"
 
@@ -61,6 +62,8 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
     client.db.execute("DELETE FROM users")
     client.db.commit()
     seed_demo.seed(client.db)
+    for n, user in enumerate(client.users.values(), start=1):  # the seeded people replace the fixture's
+        user["id"] = row_id(client.db, "users", n)
     month = logic.current_month()
     client.post(f"/session/{month}/plan", data={"savings_amount": "10,000", "alloc_long_term": "", "next": "buy"})
     client.users["Alex"]["language"] = client.users["Partner"]["language"] = "he"

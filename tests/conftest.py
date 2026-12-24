@@ -65,3 +65,8 @@ def client(tmp_path, monkeypatch):
     tc.approve = approve
     tc.db = c
     return tc
+
+
+def row_id(conn, table, n):
+    """The id of the n-th row made (1 is the first): ids are random, but grow."""
+    return conn.execute(f"SELECT id FROM {table} ORDER BY id LIMIT 1 OFFSET ?", (n - 1,)).fetchone()[0]

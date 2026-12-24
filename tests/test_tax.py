@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app import db, jobs, logic, sources, tax
+from conftest import row_id
 
 
 def add(conn, name, bucket, **kw):
@@ -200,13 +201,13 @@ def test_surtax_on_splits_joint_ownership_in_half(conn):
 def test_networth_page_shows_after_tax_breakdown(client):
     client.post("/accounts", data={"name": "ILS fund", "bucket": "long_term", "currency": "ILS",
                                     "invested": "10000", "invested_date": "2024-01-01"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "15000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 1)}": "15000"})
     # Also an IRA account - its row is built by hand in portfolio_tax() rather than
     # via fund_tax(), which once had a different (and incomplete) set of keys; this
     # specifically guards that it renders through the real template, not just the
     # dict shape in isolation.
     client.post("/accounts", data={"name": "IRA fund", "bucket": "ira"})
-    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_2": "5000"})
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={f"acc_{row_id(client.db, 'accounts', 2)}": "5000"})
     page = client.get("/networth").text
     assert "After-tax net worth (estimate)" in page
     assert "ILS fund" in page and "IRA fund" in page and "How this is calculated" in page

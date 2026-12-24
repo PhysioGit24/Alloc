@@ -127,7 +127,7 @@ def refresh(conn, today: date | None = None) -> int:
                 conn.execute("UPDATE alerts SET message = ? WHERE key = ?", (message, key))
             else:
                 conn.execute(
-                    "INSERT INTO alerts (key, kind, message, created_at) VALUES (?, ?, ?, ?) "
+                    "INSERT INTO alerts (id, key, kind, message, created_at) VALUES (new_id(), ?, ?, ?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET message = excluded.message, resolved_at = NULL, "
                     "created_at = excluded.created_at, notified = 0",
                     (key, kind, message, now()),

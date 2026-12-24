@@ -213,7 +213,7 @@ def write_answers(conn, draft: dict, user_name: str) -> None:
     """The goals and settings, and the end of setup, in one go."""
     with transaction(conn):
         for g in draft.get("goals", []):
-            conn.execute("INSERT INTO goals (name, bucket, target_amount, target_date) VALUES (?, ?, ?, ?)",
+            conn.execute("INSERT INTO goals (id, name, bucket, target_amount, target_date) VALUES (new_id(), ?, ?, ?, ?)",
                          (g["name"], g["bucket"], g["amount"] or 0, f"{g['year']}-12-31" if g["year"] else None))
         if draft.get("expenses"):
             set_setting(conn, "monthly_expenses", str(draft["expenses"]))

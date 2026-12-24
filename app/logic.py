@@ -265,7 +265,7 @@ def get_or_create_session(conn: sqlite3.Connection, month: str) -> sqlite3.Row:
     if row:
         return row
     with transaction(conn):
-        conn.execute("INSERT INTO sessions (month, created_at) VALUES (?, ?)", (month, now()))
+        conn.execute("INSERT INTO sessions (id, month, created_at) VALUES (new_id(), ?, ?)", (month, now()))
     return conn.execute("SELECT * FROM sessions WHERE month = ?", (month,)).fetchone()
 
 
@@ -278,8 +278,8 @@ def record_balance(conn, account_id: int, balance: int, holding_id: int | None =
                    session_id: int | None = None, on_date: str | None = None) -> None:
     """One entered balance. History is append-only, so this never overwrites. The caller holds the transaction."""
     conn.execute(
-        "INSERT INTO snapshots (account_id, holding_id, date, balance, kind, session_id, created_at) "
-        "VALUES (?, ?, ?, ?, 'entered', ?, ?)",
+        "INSERT INTO snapshots (id, account_id, holding_id, date, balance, kind, session_id, created_at) "
+        "VALUES (new_id(), ?, ?, ?, ?, 'entered', ?, ?)",
         (account_id, holding_id, on_date or date.today().isoformat(), balance, session_id, now()))
 
 
@@ -357,7 +357,7 @@ def save_plan(conn, session, savings: int, allocation: dict[str, int], answers: 
         for bucket in remove_withdrawals | ({withdrawal[0]} if withdrawal else set()):
             conn.execute("DELETE FROM withdrawals WHERE session_id = ? AND bucket = ?", (session["id"], bucket))
         if withdrawal:
-            conn.execute("INSERT INTO withdrawals (session_id, bucket, amount, note, created_at) VALUES (?, ?, ?, ?, ?)",
+            conn.execute("INSERT INTO withdrawals (id, session_id, bucket, amount, note, created_at) VALUES (new_id(), ?, ?, ?, ?, ?)",
                          (session["id"], *withdrawal, now()))
         # As in save_balances: an old approval doesn't carry over to a changed plan.
         if (savings, notes or "", {b: a for b, a in allocation.items() if a}) != before or _withdrawal_set(conn, session["id"]) != taken:
@@ -426,7 +426,7 @@ def approve(conn, session, user_id: int, user_name: str) -> None:
             unpriced = {f.real_id for f in portfolio.group_funds(conn, bucket) if f.unpriced and f.kind == "account"}  # maybe a typo
             funds = [f for f in funds if f["id"] not in unpriced]
             conn.execute(
-                "INSERT INTO transfers (session_id, description, amount, account_id, action) VALUES (?, ?, ?, ?, 'move')",
+                "INSERT INTO transfers (id, session_id, description, amount, account_id, action) VALUES (new_id(), ?, ?, ?, ?, 'move')",
                 (session["id"], f"{verb} {BUCKETS[bucket]}", amount, funds[0]["id"] if len(funds) == 1 else None),
             )
         for result in planned.values():
@@ -435,8 +435,8 @@ def approve(conn, session, user_id: int, user_name: str) -> None:
                 verb = "Sell" if line.action == "sell" else "Buy"
                 is_holding = line.account_id >= calculator.HOLDING_ID_OFFSET
                 conn.execute(
-                    "INSERT INTO transfers (session_id, description, amount, account_id, holding_id, units, action) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO transfers (id, session_id, description, amount, account_id, holding_id, units, action) "
+                    "VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?)",
                     (session["id"], f"{verb} {units}{line.fund_name}", line.amount,
                      None if is_holding else line.account_id,
                      line.account_id - calculator.HOLDING_ID_OFFSET if is_holding else None, line.units, line.action),
@@ -444,7 +444,7 @@ def approve(conn, session, user_id: int, user_name: str) -> None:
             left = result.plans[0].cash_left
             if left >= 100:  # a shekel or more the plan couldn't place, or it would vanish from the totals
                 conn.execute(
-                    "INSERT INTO transfers (session_id, description, amount, action) VALUES (?, ?, ?, 'move')",
+                    "INSERT INTO transfers (id, session_id, description, amount, action) VALUES (new_id(), ?, ?, ?, 'move')",
                     (session["id"], f"Left as cash from {calculator.PORTFOLIOS[result.portfolio]}", left))
         conn.execute(
             "UPDATE sessions SET status = 'approved', approved_at = ? WHERE id = ?",

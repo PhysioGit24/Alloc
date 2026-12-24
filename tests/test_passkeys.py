@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 from app import alerts, auth, db, main
+from conftest import row_id
 
 ORIGIN = "http://testserver"
 
@@ -103,11 +104,11 @@ def another(raw):
 def test_sign_in_records_which_passkey_and_when(raw):
     device = Authenticator()
     register(raw, device)
-    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(1,)]
+    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(row_id(raw.db, "credentials", 1),)]
     assert rows(raw, "SELECT last_used_at FROM credentials") == [(None,)]
     raw.post("/auth/logout")
     sign_in(raw, device)
-    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(1,)]
+    assert rows(raw, "SELECT credential_id FROM login_sessions") == [(row_id(raw.db, "credentials", 1),)]
     assert rows(raw, "SELECT last_used_at FROM credentials")[0][0]
 
 
@@ -125,32 +126,32 @@ def test_page_lists_only_your_own_passkeys_and_renames_them(raw):
     register(another(raw), Authenticator(b"partner-device-1"), "Partner")
     raw.headers["user-agent"] = "Firefox/1 (Windows)"
     register(raw, Authenticator())
-    raw.post("/passkeys/2/label", data={"label": "Desk"})
+    raw.post(f"/passkeys/{row_id(raw.db, "credentials", 2)}/label", data={"label": "Desk"})
     page = raw.get("/passkeys").text
     assert 'value="Desk"' in page and page.count("/remove") == 1 and "Used for this sign-in" in page
-    assert raw.post("/passkeys/1/label", data={"label": "x"}).status_code == 404
+    assert raw.post(f"/passkeys/{row_id(raw.db, "credentials", 1)}/label", data={"label": "x"}).status_code == 404
 
 
 def test_removing_a_passkey(raw):
     laptop, phone, theirs = Authenticator(), Authenticator(b"phone-device-001"), Authenticator(b"partner-device-1")
     register(raw, laptop)
     register(another(raw), theirs, "Partner")
-    refused = raw.post("/passkeys/1/remove")
+    refused = raw.post(f"/passkeys/{row_id(raw.db, "credentials", 1)}/remove")
     assert "Add another first." in refused.text
-    assert raw.post("/passkeys/2/remove").status_code == 404
+    assert raw.post(f"/passkeys/{row_id(raw.db, "credentials", 2)}/remove").status_code == 404
 
     lost = another(raw)
     assert open_link(lost, phone, raw.post("/passkeys/add")).status_code == 200
     assert lost.get("/passkeys", follow_redirects=False).status_code == 200
     assert raw.get("/passkeys").text.count("/remove") == 2
-    raw.post("/passkeys/3/remove")
+    raw.post(f"/passkeys/{row_id(raw.db, "credentials", 3)}/remove")
     assert lost.get("/passkeys", follow_redirects=False).status_code == 303
     assert sign_in(lost, phone).status_code == 403
     assert raw.get("/passkeys", follow_redirects=False).status_code == 200
     assert len(rows(raw, "SELECT * FROM credentials")) == 2
 
     open_link(another(raw), phone, raw.post("/passkeys/add"))
-    gone = raw.post("/passkeys/1/remove", follow_redirects=False)  # the one in use
+    gone = raw.post(f"/passkeys/{row_id(raw.db, "credentials", 1)}/remove", follow_redirects=False)  # the one in use
     assert gone.headers["location"] == "/login"
     assert raw.get("/passkeys", follow_redirects=False).status_code == 303
     assert rows(raw, "SELECT detail FROM audit_log WHERE action = 'passkey_removed'") != []
@@ -162,8 +163,8 @@ def test_partner_recovery(raw, monkeypatch):
     partner = another(raw)
     register(partner, Authenticator(b"partner-device-1"), "Partner")
     register(raw, Authenticator())
-    assert raw.post("/passkeys/recover/2").status_code == 404  # yourself
-    page = raw.post("/passkeys/recover/1")
+    assert raw.post(f"/passkeys/recover/{row_id(raw.db, 'users', 2)}").status_code == 404  # yourself
+    page = raw.post(f"/passkeys/recover/{row_id(raw.db, 'users', 1)}")
     assert open_link(partner, Authenticator(b"partner-device-2"), page).status_code == 200
     assert pushed == ["A recovery link was created", "A new passkey was added"]
     db.set_setting(raw.db, "setup_done", "1")  # or "/" is the first-time setup
@@ -179,8 +180,8 @@ def test_removing_a_passkey_voids_every_outstanding_link(raw):
     register(another(raw), Authenticator(b"partner-device-1"), "Partner")
     register(raw, Authenticator())
     open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
-    recovery = raw.post("/passkeys/recover/1")
-    raw.post("/passkeys/3/remove")
+    recovery = raw.post(f"/passkeys/recover/{row_id(raw.db, 'users', 1)}")
+    raw.post(f"/passkeys/{row_id(raw.db, "credentials", 3)}/remove")
     assert rows(raw, "SELECT COUNT(*) FROM invites WHERE used = 0") == [(0,)]
     code = re.search(r"/register\?code=([\w-]+)", recovery.text)[1]
     assert raw.post("/auth/register/options", json={"code": code}).status_code == 403
@@ -193,7 +194,7 @@ def test_sensitive_actions_need_a_fresh_sign_in(raw):
     raw.db.execute("UPDATE login_sessions SET created_at = '2000-01-01T00:00:00+00:00'")
     raw.db.commit()
     before = rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials")
-    for path in ("/passkeys/add", "/passkeys/recover/1", "/passkeys/2/remove"):
+    for path in ("/passkeys/add", f"/passkeys/recover/{row_id(raw.db, 'users', 1)}", f"/passkeys/{row_id(raw.db, "credentials", 2)}/remove"):
         assert "For safety, sign in again first." in raw.post(path).text, path
     assert rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials") == before
     assert raw.post("/passkeys/reauth", follow_redirects=False).headers["location"] == "/login"
