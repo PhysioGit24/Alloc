@@ -353,9 +353,10 @@ def add_routes(app, conn, current_user, render, new_account) -> None:
                 if acc.get("deposit") is not None:
                     fields["monthly_deposit"] = f"{acc['deposit'] / 100:.2f}"
                 if acc.get("symbol"):
-                    track = track_list.find(conn, acc["symbol"])
+                    track = track_list.find(conn, acc["symbol"], key)
                     fields.update(symbol=acc["symbol"], name=track["name"] if track else fields["name"],
-                                  price_source=track["source"] if track else lookup.infer_source(acc["symbol"], key))
+                                  # Blank: saving the account then looks the number up in both datasets.
+                                  price_source=track["source"] if track else "")
                 to_save.append((f"account:{key}", fields))
         for f, target in zip(draft.get("funds", []), targets(draft)):
             to_save.append((f"{f['place']}:{f['symbol']}", {

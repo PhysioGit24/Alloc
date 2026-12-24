@@ -25,14 +25,18 @@
     let active = -1;
     let timer = null;
 
-    function close() {
-      clearTimeout(timer);
-      if (searching) searching.abort();
+    // Hides the list but leaves a pending search to run.
+    function clear() {
       matches.hidden = true;
       matches.textContent = '';
       active = -1;
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
+    }
+    function close() {
+      clearTimeout(timer);
+      if (searching) searching.abort();
+      clear();
     }
     function highlight(i) {
       const opts = matches.children;
@@ -57,7 +61,7 @@
         const params = new URLSearchParams({ q: q, bucket: bucket() });
         const resp = await fetch('/funds/search?' + params, { credentials: 'same-origin', signal: searching.signal });
         const results = await resp.json();
-        close();
+        clear();
         found = results;
         found.forEach((f, n) => {
           const o = document.createElement('li');

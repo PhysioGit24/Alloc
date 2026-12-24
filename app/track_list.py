@@ -24,9 +24,12 @@ def _key(r: dict) -> str:
 
 
 def refresh(conn, source: str, rows=None) -> int:
-    """Replace one dataset's funds (closed ones drop out); an empty fetch keeps the old ones."""
+    """Replace one dataset's funds (closed ones drop out) and return how many. An empty fetch,
+    or one under half the stored count (partial month, cut-off response), keeps the old ones."""
     rows = sources.fetch_tracks(source) if rows is None else rows
-    if not rows:
+    stored = conn.execute("SELECT COUNT(*) FROM fund_tracks WHERE source = ?", (source,)).fetchone()[0]
+    # shortcut: a dataset that really halves is refused until its rows are cleared by hand
+    if not rows or len(rows) * 2 < stored:
         return 0
     with transaction(conn):
         conn.execute("DELETE FROM fund_tracks WHERE source = ?", (source,))
@@ -43,13 +46,18 @@ def due(conn, source: str) -> bool:
     return not updated or updated[:10] <= (datetime.fromisoformat(now()) - timedelta(days=30)).date().isoformat()
 
 
+def _only(bucket: str) -> str:
+    """The SQL condition for the funds a bucket can hold."""
+    return ("classification = 'קרנות השתלמות'" if bucket == "hishtalmut"
+            else "(source = 'pensianet' OR classification = 'תגמולים ואישית לפיצויים')")
+
+
 def search(conn, q: str, bucket: str, limit: int = 50) -> list[dict]:
     """Shaped like funds_list.search(), with the manager as `kind` and the source to fill in."""
     where, args, key = funds_list.match(q)
     if not where:
         return []
-    only = ("classification = 'קרנות השתלמות'" if bucket == "hishtalmut"
-            else "(source = 'pensianet' OR classification = 'תגמולים ואישית לפיצויים')")
+    only = _only(bucket)
     rows = conn.execute(
         f"SELECT number, name, manager, source, period, r12, r36, r60 FROM fund_tracks WHERE {only} AND {where} "
         "ORDER BY number = ? DESC, source = 'gemelnet', LENGTH(name), name LIMIT ?", args + [key, limit]).fetchall()
@@ -58,6 +66,7 @@ def search(conn, q: str, bucket: str, limit: int = 50) -> list[dict]:
             for r in rows]
 
 
-def find(conn, number: str):
-    """The stored fund with this number, or None. The two datasets don't share numbers."""
-    return conn.execute("SELECT * FROM fund_tracks WHERE number = ?", (number,)).fetchone()
+def find(conn, number: str, bucket: str):
+    """The stored fund with this number that the bucket can hold, or None.
+    The two datasets don't share numbers."""
+    return conn.execute(f"SELECT * FROM fund_tracks WHERE number = ? AND {_only(bucket)}", (number,)).fetchone()

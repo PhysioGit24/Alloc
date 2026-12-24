@@ -126,7 +126,40 @@ def test_pension_page_and_search_show_track_returns(client):
     for name, symbol, source in (("tracked", "1", "pensianet"), ("unknown", "999", "gemelnet")):
         client.post("/accounts", data={"name": name, "bucket": "pension", "symbol": symbol, "price_source": source})
     page = client.get("/retirement").text
-    assert "3 years \u2066+30.0%" in page and "5 years —" in page and "November 2026" in page
+    assert "3 years total \u2066+30.0%" in page and "5 years total —" in page and "November 2026" in page
     assert page.count("not a forecast") == 1 and page.count("No track data") == 1
     found = client.get("/funds/search", params={"q": "harel", "bucket": "hishtalmut"}).json()
     assert "+30.0%" in found[0]["returns"] and "November 2026" in found[0]["returns"]
+
+
+def test_first_fetch_lets_other_requests_in_and_an_empty_one_waits(client, monkeypatch):
+    locked = []
+    monkeypatch.setattr(sources, "fetch_tracks", lambda s: locked.append(client.app.state.lock.locked()) or [])
+    for _ in range(2):
+        assert client.get("/funds/search", params={"q": "harel", "bucket": "pension"}).json() == []
+    assert locked == [False, False]  # one call per dataset, then the cooldown
+
+
+def test_first_fetch_fills_the_search(client, monkeypatch):
+    monkeypatch.setattr(sources, "fetch_tracks",
+                        lambda s: rows((1, "הראל פנסיה", {})) if s == "pensianet" else [])
+    assert numbers(client.get("/funds/search", params={"q": "harel", "bucket": "pension"}).json()) == ["1"]
+
+
+def test_refresh_keeps_the_old_list_when_under_half_arrives(conn):
+    five = rows(*[(n, "a", {}) for n in range(5)])
+    track_list.refresh(conn, "pensianet", five)
+    assert track_list.refresh(conn, "pensianet", five[:2]) == 0
+    assert conn.execute("SELECT COUNT(*) FROM fund_tracks").fetchone()[0] == 5
+    assert track_list.refresh(conn, "pensianet", five[:3]) == 3
+
+
+def test_a_year_needs_twelve_months_in_a_row():
+    gap = [record(1, p, "a") for p in [202511, *MONTHS[1:]]]
+    assert sources.parse_tracks(gap)[0]["r12"] is None
+
+
+def test_find_keeps_to_what_the_bucket_can_hold(conn):
+    load(conn)
+    assert track_list.find(conn, "10", "hishtalmut") and not track_list.find(conn, "10", "pension")
+    assert track_list.find(conn, "1", "pension") and not track_list.find(conn, "1", "hishtalmut")

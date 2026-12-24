@@ -559,7 +559,8 @@ def parse_tracks(records: list[dict]) -> list[dict]:
                 "fund_classification", "specialization", "sub_specialization")}
         yields = [number_or_none(_field(months[p], "MONTHLY_YIELD")) if p in months else None for p in year]
         r12 = None
-        if len(year) == 12 and None not in yields:
+        in_a_row = len(year) == 12 and (year[-1] // 100 - year[0] // 100) * 12 + year[-1] % 100 - year[0] % 100 == 11
+        if in_a_row and None not in yields:
             r12 = round((math.prod(1 + y / 100 for y in yields) - 1) * 100, 2)
         out.append({"number": number, "name": text["fund_name"], "manager": text["managing_corporation"],
                     "classification": text["fund_classification"], "specialization": text["specialization"],

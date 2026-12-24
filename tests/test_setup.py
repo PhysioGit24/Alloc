@@ -278,7 +278,7 @@ def test_import_before_any_saved_step_stays_in_setup(fresh):
 def test_a_picked_track_is_saved_with_its_number_and_source(fresh):
     from app import track_list
     track_list.refresh(fresh.db, "gemelnet", [{
-        "number": "11", "name": "מגדל גמל מניות", "manager": "מגדל", "classification": "", "specialization": "",
+        "number": "11", "name": "מגדל גמל מניות", "manager": "מגדל", "classification": "תגמולים ואישית לפיצויים", "specialization": "",
         "sub_specialization": "", "period": "2026-11", "r12": None, "r36": None, "r60": None}])
     fresh.post("/setup/goals", data={"understood": "1"})
     bad = fresh.post("/setup/accounts", data={"has_pension": "1", "symbol_pension": "harel"})
@@ -293,3 +293,26 @@ def test_setup_reads_a_monthly_deposit():
     from app import setup
     got = setup.read_accounts({"has_pension": "1", "deposit_pension": "1,500"})["accounts"]["pension"]
     assert got["deposit"] == 150000
+
+
+def test_a_number_missing_from_the_track_list_is_looked_up_in_both_datasets(client, monkeypatch):
+    from app import sources  # not `fresh`: the real lookup is what's tested
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    def info(source, number):
+        if source != "gemelnet":
+            raise sources.SourceError("none")
+        return {"name": "x", "manager": "y", "rows": [("2026-11", 1.0)]}
+    monkeypatch.setattr(sources, "fetch_fund_info", info)
+    client.post("/setup/goals", data={"understood": "1"})
+    client.post("/setup/accounts", data={"has_pension": "1", "symbol_pension": "11"})
+    client.post("/setup/finish")
+    assert client.db.execute("SELECT price_source FROM accounts").fetchone()[0] == "gemelnet"
+
+
+def test_a_negative_deposit_is_refused(fresh):
+    from app import setup
+    with pytest.raises(ValueError):
+        setup.read_accounts({"has_pension": "1", "deposit_pension": "-5"})
+    assert fresh.post("/accounts", data={"name": "p", "bucket": "pension", "monthly_deposit": "-5"}).status_code == 400
+    assert not fresh.db.execute("SELECT 1 FROM accounts").fetchone()

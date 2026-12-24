@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -642,7 +643,7 @@ def create_app() -> FastAPI:
             if v:
                 totals[a["bucket"]] += v[0]
             liq = projection.hishtalmut_liquidity(a["opened_on"])
-            track = track_list.find(conn, a["symbol"]) if a["price_source"] in track_list.SOURCES else None
+            track = track_list.find(conn, a["symbol"], a["bucket"]) if a["price_source"] in track_list.SOURCES else None
             if track and (track["source"] != a["price_source"] or track["r12"] is track["r36"] is track["r60"] is None):
                 track = None
             funds.append({"acc": a, "track": track, "value": v[0] if v else None, "is_est": bool(v and v[1]),
@@ -1182,24 +1183,43 @@ def create_app() -> FastAPI:
     fund_list_failed = [-1e9]  # when the last first-time fetch failed (time.monotonic)
 
     track_list_failed = [-1e9]
+    track_list_fetching = [False]
+
+    async def fetch_first_tracks(empty: list[str]) -> None:
+        got = {}
+
+        def fetch():  # off the event loop, so it must not touch the database
+            with sources.limited(sources.Budget(timeout=8, total=20)):
+                for source in empty:
+                    try:
+                        got[source] = sources.fetch_tracks(source)
+                    except Exception as exc:  # the number can still be typed
+                        print(f"track list: {exc}", file=sys.stderr)
+
+        # Let other requests in while data.gov.il answers, as the broker upload does.
+        track_list_fetching[0] = True
+        one_at_a_time.release()
+        try:
+            await run_in_threadpool(fetch)
+        finally:
+            track_list_fetching[0] = False
+            await one_at_a_time.acquire()
+        for source in empty:
+            if not track_list.refresh(conn, source, got.get(source, [])):
+                track_list_failed[0] = time.monotonic()
 
     @app.get("/funds/search")
-    def fund_search(q: str = "", bucket: str = "", user=Depends(current_user)):
+    async def fund_search(q: str = "", bucket: str = "", user=Depends(current_user)):
         if bucket in ("pension", "hishtalmut"):
             empty = [s for s in track_list.SOURCES if not conn.execute(
                 "SELECT 1 FROM fund_tracks WHERE source = ? LIMIT 1", (s,)).fetchone()]
-            if empty and time.monotonic() - track_list_failed[0] >= 900:
-                for source in empty:
-                    try:
-                        track_list.refresh(conn, source)
-                    except Exception as exc:  # the number can still be typed
-                        track_list_failed[0] = time.monotonic()
-                        print(f"track list: {exc}", file=sys.stderr)
+            if empty and not track_list_fetching[0] and time.monotonic() - track_list_failed[0] >= 900:
+                await fetch_first_tracks(empty)
             found = track_list.search(conn, q, bucket)
             lang = i18n.lang_of(user)
             for f in found:
                 f["returns"] = i18n.t("No track data", lang) if f["r12"] is f["r36"] is f["r60"] is None else i18n.t(
-                    "Past returns: 12 months {a} · 3 years {b} · 5 years {c} · {month}", lang,
+                    "Past returns: 12 months {a} · 3 years total {b} · 5 years total {c} · {month}", lang,
                     a=logic.fmt_pct(f["r12"]), b=logic.fmt_pct(f["r36"]), c=logic.fmt_pct(f["r60"]),
                     month=i18n.tr(logic.fmt_month_label(f["period"]), lang))
             return JSONResponse(found)
@@ -1207,7 +1227,7 @@ def create_app() -> FastAPI:
             if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
                 return JSONResponse([])
             try:
-                funds_list.refresh(conn)
+                await run_in_threadpool(funds_list.refresh, conn)
             except Exception as exc:  # the form still works by hand
                 fund_list_failed[0] = time.monotonic()
                 print(f"fund list: {exc}", file=sys.stderr)

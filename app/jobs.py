@@ -137,7 +137,7 @@ def update_tracks(conn) -> None:
         label = f"{source} track list"
         try:
             if not track_list.refresh(conn, source):
-                raise sources.SourceError(f"{label}: empty")
+                raise sources.SourceError(f"{label}: empty or cut off")
             _status(conn, label, None)
         except Exception as exc:  # the search keeps the old list
             print(f"{label} failed: {exc}", file=sys.stderr)
