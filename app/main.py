@@ -642,7 +642,10 @@ def create_app() -> FastAPI:
             if v:
                 totals[a["bucket"]] += v[0]
             liq = projection.hishtalmut_liquidity(a["opened_on"])
-            funds.append({"acc": a, "value": v[0] if v else None, "is_est": bool(v and v[1]),
+            track = track_list.find(conn, a["symbol"]) if a["price_source"] in track_list.SOURCES else None
+            if track and (track["source"] != a["price_source"] or track["r12"] is track["r36"] is track["r60"] is None):
+                track = None
+            funds.append({"acc": a, "track": track, "value": v[0] if v else None, "is_est": bool(v and v[1]),
                           "last": latest.get(a["id"]), "liq": liq,
                           "unlock": logic.fmt_months(max(1, round(liq["days"] / 30.44))) if liq and not liq["liquid"] else None})
         return render(
@@ -1192,7 +1195,14 @@ def create_app() -> FastAPI:
                     except Exception as exc:  # the number can still be typed
                         track_list_failed[0] = time.monotonic()
                         print(f"track list: {exc}", file=sys.stderr)
-            return JSONResponse(track_list.search(conn, q, bucket))
+            found = track_list.search(conn, q, bucket)
+            lang = i18n.lang_of(user)
+            for f in found:
+                f["returns"] = i18n.t("No track data", lang) if f["r12"] is f["r36"] is f["r60"] is None else i18n.t(
+                    "Past returns: 12 months {a} · 3 years {b} · 5 years {c} · {month}", lang,
+                    a=logic.fmt_pct(f["r12"]), b=logic.fmt_pct(f["r36"]), c=logic.fmt_pct(f["r60"]),
+                    month=i18n.tr(logic.fmt_month_label(f["period"]), lang))
+            return JSONResponse(found)
         if not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
             if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
                 return JSONResponse([])

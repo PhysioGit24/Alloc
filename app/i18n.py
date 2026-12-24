@@ -187,6 +187,10 @@ HE = {
     "Monthly deposit in shekels": "הפקדה חודשית בשקלים", "Monthly deposit (₪, optional)": "הפקדה חודשית (₪, לא חובה)",
     "The pension and Hishtalmut deposit totals here are each used only when no fund of that kind has its own monthly deposit.":
         "סכומי ההפקדה לפנסיה ולהשתלמות כאן משמשים רק כשלאף קרן מאותו סוג אין הפקדה חודשית משלה.",
+    "No track data": "אין נתונים על המסלול",
+    "Past returns: 12 months {a} · 3 years {b} · 5 years {c} · {month}": "תשואות עבר: 12 חודשים {a} · 3 שנים {b} · 5 שנים {c} · {month}",
+    "Track returns: 12 months {a} · 3 years {b} · 5 years {c} · {month}": "תשואות המסלול: 12 חודשים {a} · 3 שנים {b} · 5 שנים {c} · {month}",
+    "Past returns, from Pensia-Net / Gemel-Net, not a forecast": "תשואות עבר, מפנסיה-נט / גמל-נט, לא תחזית",
     "Company and track, or the fund number (optional)": "חברה ומסלול, או מספר הקופה (לא חובה)",
     "Leave it empty for a deposit or cash.": "השאירו ריק לפיקדון או למזומן.",
     "No number? Add a deposit or cash instead": "אין מספר? אפשר להוסיף פיקדון או מזומן",

@@ -34,7 +34,7 @@ on data.gov.il). A clearinghouse report import stays a possible later, optional 
 3. [x] **Monthly deposit per fund.** An optional "monthly deposit" field on pension and Hishtalmut
    accounts. The projection uses the sum of these when any are set, else the Settings total.
    *Test:* projection uses per-fund deposits; old setups without them are unchanged.
-4. [ ] **Show track returns.** On the Pension page, each fund shows its track's 1, 3 and 5-year
+4. [x] **Show track returns.** On the Pension page, each fund shows its track's 1, 3 and 5-year
    returns, with the date of the data and "past returns, from Pensia-Net/Gemel-Net". When picking,
    the search results show the same figures.
    *Test:* page renders the figures; a fund with no data says so.

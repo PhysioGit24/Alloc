@@ -119,3 +119,14 @@ def test_per_fund_deposits_replace_the_settings_total_for_their_kind(client):
     client.post("/accounts", data={"name": "new", "bucket": "hishtalmut", "monthly_deposit": "500"})
     assert projection.monthly_deposits(client.db) == 350000
     assert "Monthly deposit" in client.get(f"/accounts/{fund}/edit").text
+
+
+def test_pension_page_and_search_show_track_returns(client):
+    load(client.db)
+    for name, symbol, source in (("tracked", "1", "pensianet"), ("unknown", "999", "gemelnet")):
+        client.post("/accounts", data={"name": name, "bucket": "pension", "symbol": symbol, "price_source": source})
+    page = client.get("/retirement").text
+    assert "3 years \u2066+30.0%" in page and "5 years —" in page and "November 2026" in page
+    assert page.count("not a forecast") == 1 and page.count("No track data") == 1
+    found = client.get("/funds/search", params={"q": "harel", "bucket": "hishtalmut"}).json()
+    assert "+30.0%" in found[0]["returns"] and "November 2026" in found[0]["returns"]

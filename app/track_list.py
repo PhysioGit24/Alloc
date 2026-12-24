@@ -51,9 +51,10 @@ def search(conn, q: str, bucket: str, limit: int = 50) -> list[dict]:
     only = ("classification = 'קרנות השתלמות'" if bucket == "hishtalmut"
             else "(source = 'pensianet' OR classification = 'תגמולים ואישית לפיצויים')")
     rows = conn.execute(
-        f"SELECT number, name, manager, source FROM fund_tracks WHERE {only} AND {where} "
+        f"SELECT number, name, manager, source, period, r12, r36, r60 FROM fund_tracks WHERE {only} AND {where} "
         "ORDER BY number = ? DESC, source = 'gemelnet', LENGTH(name), name LIMIT ?", args + [key, limit]).fetchall()
-    return [{"number": r["number"], "name_he": r["name"], "name_en": "", "kind": r["manager"], "source": r["source"]}
+    return [{"number": r["number"], "name_he": r["name"], "name_en": "", "kind": r["manager"], "source": r["source"],
+             **{k: r[k] for k in ("period", "r12", "r36", "r60")}}
             for r in rows]
 
 

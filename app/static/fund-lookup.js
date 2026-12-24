@@ -69,6 +69,12 @@
           const kind = document.createElement('small');
           kind.textContent = f.number + ' · ' + t(f.kind === 'etf' ? 'ETF' : f.kind);
           o.append(name, kind);
+          if (f.returns) {
+            const returns = document.createElement('small');
+            returns.className = 'returns';
+            returns.textContent = f.returns;
+            o.append(returns);
+          }
           o.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the box
           o.addEventListener('click', () => choose(f));
           matches.append(o);

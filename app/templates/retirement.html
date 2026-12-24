@@ -38,6 +38,8 @@
               {% set liq = f.liq %}
               {% if a.bucket == 'hishtalmut' %} · {% if liq %}{% if liq.liquid %}<span class="status reached">{{ _('Withdrawable') }}</span> {{ _('since {date}', date=liq.date|date_label) }}{% else %}{{ _('Withdrawable tax-free from {date}, in {duration}', date=liq.date|date_label, duration=f.unlock|tr) }}{% endif %}{% else %}{% set date_link %}<a href="/accounts/{{ a.id }}/edit">{{ _('set the opening date') }}</a>{% endset %}{{ _('{link} to see when it unlocks', link=date_link) }}{% endif %}{% endif %}</span>
             <span>{% if f.is_est %}{{ _('Estimate') }}{% if f.last %}{{ _(', typed {date}', date=f.last.date|date_label) }}{% endif %}{% elif f.last %}{{ _('Typed {date}', date=f.last.date|date_label) }}{% else %}{{ _('No balance yet') }}{% endif %}</span>
+            {% set t = f.track %}{% if t %}<span>{{ _('Track returns: 12 months {a} · 3 years {b} · 5 years {c} · {month}', a=t.r12|pct, b=t.r36|pct, c=t.r60|pct, month=t.period|month_label) }}</span>
+            <span class="muted">{{ _('Past returns, from Pensia-Net / Gemel-Net, not a forecast') }}</span>{% else %}<span class="muted">{{ _('No track data') }}</span>{% endif %}
           </div>
           <div class="side-val">{{ f.value|money }}</div>
           <span class="chevron" aria-hidden="true">›</span>
