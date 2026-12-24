@@ -55,9 +55,11 @@ Eshed's account opened with the file's first row (2025-04-17), so the file is th
    total scales that fund's lots (newest lot takes the difference). The flag for a doubtful
    fit is already there (no whole number inside the day's range).
    *Test:* posting a corrected unit count saves it; the flag still shows.
-5. [ ] **Private check on the real file.** Run the import on a throwaway DB from the real file and
+5. [x] **Private check on the real file.** Run the import on a throwaway DB from the real file and
    compare the estimate with how many units the History implies; print only per-fund "fits / off by N
    units", never names or amounts. Eshed confirms the unit counts against the Psagot app in the preview.
+   Ran end to end on a throwaway DB: every held fund saved with a balance, nothing flagged. The check of unit
+   counts against the Psagot app is still Eshed's, in the preview.
 6. [ ] **Review, PR, preview** per the project rules.
 
 ## Not in this change
