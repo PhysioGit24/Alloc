@@ -384,6 +384,10 @@ def new_id() -> int:
         return _last_id
 
 
+ID_TABLES = ("users", "credentials", "accounts", "holdings", "trades", "goals", "sessions", "withdrawals",
+             "snapshots", "transfers", "alerts", "net_items", "net_values", "audit_log")
+
+
 def connect(path: str | None = None) -> sqlite3.Connection:
     path = path or db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -398,6 +402,7 @@ def connect(path: str | None = None) -> sqlite3.Connection:
 
 
 def init(conn: sqlite3.Connection) -> None:
+    global _last_id
     conn.executescript(SCHEMA)
     for table, column, definition in MIGRATIONS:
         have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
@@ -428,6 +433,10 @@ def init(conn: sqlite3.Connection) -> None:
                 )
                 break
     conn.commit()
+    # New IDs stay above the stored ones even if the clock was set back since they were made.
+    newest = max(conn.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] for table in ID_TABLES)
+    with _id_lock:
+        _last_id = max(_last_id, newest)
 
 
 @contextmanager

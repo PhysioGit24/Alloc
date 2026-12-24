@@ -23,16 +23,19 @@ def test_new_ids_unique_in_burst():
 
 
 def test_every_insert_uses_new_id():
+    root = Path(__file__).parent.parent
     found, missing = 0, []
-    for path in (Path(__file__).parent.parent / "app").glob("*.py"):
+    for path in [*(root / "app").rglob("*.py"), *(root / "scripts").glob("*.py")]:
         text = path.read_text()
-        for m in re.finditer(rf"INSERT(?:\s+OR\s+\w+)?\s+INTO\s+(?:{TABLES})\b", text):
+        statements = list(re.finditer(r"(?:INSERT(?:\s+OR\s+\w+)?|REPLACE)\s+INTO\s+(\w+)", text, re.I))
+        ends = [m.start() for m in statements[1:]] + [len(text)]
+        for m, end in zip(statements, ends):
+            if not re.fullmatch(TABLES, m[1], re.I):
+                continue
             found += 1
-            # the column list, then everything up to the end of the VALUES list or SELECT
-            head = re.compile(r"(?:VALUES\s*\((?:new_id\(\))?|SELECT\s+(?:new_id\(\))?)").search(text, m.end())
-            if not (head and "new_id()" in head.group()):
+            if "new_id()" not in text[m.end():end]:
                 missing.append(f"{path.name}:{text.count(chr(10), 0, m.start()) + 1}")
-    assert found >= 25 and not missing, missing
+    assert found >= 29 and not missing, missing
 
 
 def test_old_rows_kept(conn, tmp_path):
@@ -49,6 +52,14 @@ def test_old_rows_kept(conn, tmp_path):
 
 def test_sql_new_id(conn):
     assert conn.execute("SELECT new_id()").fetchone()[0] > 10**9
+
+
+def test_new_ids_stay_above_existing_rows(conn, monkeypatch):
+    monkeypatch.setattr(db, "_last_id", 0)  # a fresh process; restored so later tests get ordinary IDs
+    conn.execute("INSERT INTO accounts (id, name, bucket) VALUES (?, 'Ahead', 'emergency')", (2**52,))
+    conn.commit()
+    db.init(conn)
+    assert db.new_id() > 2**52
 
 
 def test_holding_ids_stay_apart_from_account_ids():
