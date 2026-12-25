@@ -52,6 +52,7 @@ class Authenticator:
 def raw(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "app.db"))
     tc = TestClient(main.create_app(), headers={"Origin": ORIGIN})
+    tc.cookies.set("lang", "en", domain="testserver.local")  # so the people made here read English
     tc.db = db.connect()
     return tc
 
@@ -97,6 +98,7 @@ def rows(tc, sql):
 def another(raw):
     """A second browser on the same app."""
     tc = TestClient(raw.app, headers={"Origin": ORIGIN})
+    tc.cookies.set("lang", "en", domain="testserver.local")
     tc.db = raw.db
     return tc
 
@@ -238,3 +240,12 @@ def test_the_people_limit_holds_when_a_link_is_used(raw):
         answers.append(tc.post("/auth/register/verify", json=device.create(options)).status_code)
     assert answers == [200, 403]
     assert rows(raw, "SELECT COUNT(*) FROM users") == [(2,)]
+
+
+@pytest.mark.parametrize("cookie, language", [("en", "en"), (None, "he"), ("xx", "he")])
+def test_a_new_person_gets_the_language_they_were_shown(raw, cookie, language):
+    raw.cookies.clear()
+    if cookie:
+        raw.cookies.set("lang", cookie, domain="testserver.local")
+    assert register(raw, Authenticator(), name="New").status_code == 200
+    assert rows(raw, "SELECT language FROM users WHERE name = 'New'") == [(language,)]

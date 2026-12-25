@@ -1,0 +1,6 @@
+<form method="post" action="/language" class="lang-switch">
+  <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+  <div class="seg" role="group" aria-label="{{ _('Language') }}">{% for code, name in LANGUAGES.items() %}
+    <button name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if code == current_lang() else 'false' }}">{{ name }}</button>{% endfor %}
+  </div>
+</form>

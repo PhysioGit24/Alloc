@@ -9,8 +9,13 @@ def make(tmp_path, monkeypatch, local=True):
         monkeypatch.setenv("FD_LOCAL", "1")
     else:
         monkeypatch.delenv("FD_LOCAL", raising=False)
-    from app import main
-    return TestClient(main.create_app(), headers={"Origin": "http://testserver"}, follow_redirects=False)
+    from app import db, main
+    app = main.create_app()
+    if local:  # the phone's user starts in Hebrew; these tests read English
+        conn = db.connect()
+        conn.execute("UPDATE users SET language = 'en'")
+        conn.commit()
+    return TestClient(app, headers={"Origin": "http://testserver"}, follow_redirects=False)
 
 
 def users():
@@ -35,6 +40,14 @@ def test_home_works_without_a_cookie(tmp_path, monkeypatch):
 ])
 def test_sign_in_pages_are_gone(tmp_path, monkeypatch, method, path):
     assert make(tmp_path, monkeypatch).request(method, path).status_code == 404
+
+
+def test_the_phones_first_user_starts_in_hebrew(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "new.db"))
+    monkeypatch.setenv("FD_LOCAL", "1")
+    from app import db, main
+    main.create_app()
+    assert db.connect().execute("SELECT language FROM users").fetchone()[0] == "he"
 
 
 def test_second_start_reuses_the_user(tmp_path, monkeypatch):

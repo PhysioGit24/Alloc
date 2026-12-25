@@ -143,11 +143,14 @@ def test_the_script_words_come_before_any_script_that_reads_them(client):
     assert page.index('id="words"') < page.index("add-several.js") and page.index('id="words"') < page.index("fund-lookup.js")
 
 
-def test_signed_out_pages_follow_the_browser(client):
+def test_signed_out_pages_are_hebrew_until_english_is_picked(client):
+    client.cookies.clear()
     for path in ("/login", "/register?code=x"):
-        page = client.get(path, headers={"Accept-Language": "he-IL,he;q=0.9"}).text
-        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Alloc", "Face ID"}), path
-        assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "en-US"}).text
+        page = client.get(path, headers={"Accept-Language": "en-US"}).text
+        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Alloc", "Face ID", "English"}), path
+        client.cookies.set("lang", "en", domain="testserver.local")
+        assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "he-IL"}).text
+        client.cookies.clear()
 
 
 def test_setup_has_no_english_left_in_hebrew(client):
@@ -156,7 +159,7 @@ def test_setup_has_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = "he"
     for step in ("welcome", "goals", "comfort", "split", "accounts", "funds", "review"):
         page = client.get(f"/setup?step={step}")
-        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Alloc", "IRA"}), (step, _english_left(page.text, set()))
+        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Alloc", "IRA", "English"}), (step, _english_left(page.text, set()))
 
 
 def test_typed_goal_names_and_lists_in_setup():

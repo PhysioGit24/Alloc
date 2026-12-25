@@ -191,7 +191,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
     if local and not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         with transaction(conn):
-            conn.execute("INSERT INTO users (id, name, created_at) VALUES (new_id(), 'Me', ?)", (db.now(),))
+            # No request yet, so nothing was picked: Hebrew, like every other first screen.
+            conn.execute("INSERT INTO users (id, name, created_at, language) VALUES (new_id(), 'Me', ?, 'he')", (db.now(),))
             audit(conn, "Me", "local_user_created")
 
     def user_of(request: Request) -> dict | None:
@@ -297,6 +298,11 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     app.state.current_user = current_user
 
+    def save_language(user: dict, language: str) -> None:
+        with transaction(conn):
+            conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
+            audit(conn, user["name"], "language_changed", {"language": language})
+
     def render(request, name, user, **ctx):
         rules = HE_RULES if i18n.lang_of(user) == "he" else {}
         return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **rules, **ctx})
@@ -325,6 +331,20 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     def register_page(request: Request, code: str = ""):
         return templates.TemplateResponse(request, "register.html", {
             "user": None, "code": code, "valid": auth._valid_invite(conn, code) is not None})
+
+    @app.post("/language")
+    def language_pick(request: Request, language: str = Form(""), next_path: str = Form("", alias="next")):
+        """The switch on the sign-in and first setup screens; needs no sign-in."""
+        if language not in i18n.LANGUAGES:
+            raise HTTPException(400, "Unknown language.")
+        # Same site only: browsers read "//host" and "/\\host" as another site.
+        safe = next_path.startswith("/") and not next_path.startswith("//") and "\\" not in next_path and next_path.isprintable()
+        if user := user_of(request):  # during setup someone is already signed in
+            save_language(user, language)
+        response = RedirectResponse(next_path if safe else "/login", status_code=303)
+        response.set_cookie("lang", language, max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
+                            secure=auth.origin().startswith("https://"))
+        return response
 
     # ---- overview ------------------------------------------------------------
 
@@ -1813,9 +1833,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     def language_save(user=Depends(current_user), language: str = Form(...)):
         if language not in i18n.LANGUAGES:
             raise HTTPException(400, "Unknown language.")
-        with transaction(conn):
-            conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
-            audit(conn, user["name"], "language_changed", {"language": language})
+        save_language(user, language)
         return RedirectResponse("/settings", status_code=303)
 
     @app.post("/settings")

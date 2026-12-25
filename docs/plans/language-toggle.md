@@ -26,12 +26,12 @@ Decisions (Eshed may change):
 
 ## Steps
 
-1. [ ] Server default and cookie: `page_lang` uses cookie `lang` then `he`; `POST /language`
+1. [x] Server default and cookie: `page_lang` uses cookie `lang` then `he`; `POST /language`
    (validated against `i18n.LANGUAGES`, same-origin, safe `next` path only). Test: no cookie
    gives `lang="he" dir="rtl"` on /login; after posting `en`, /login is English.
-2. [ ] Switch on login, register and setup pages. Test: each page shows both buttons, the
+2. [x] Switch on login, register and setup pages. Test: each page shows both buttons, the
    current one marked `aria-pressed="true"`.
-3. [ ] New account gets the picked language (register and the phone's first user).
+3. [x] New account gets the picked language (register and the phone's first user).
    Test: register with cookie `en` gives a user with `language='en'`; with no cookie, `he`.
 4. [ ] Phone screens in Hebrew: text table in `unlock.js`, switch on the first visible card,
    `lang`/`dir` set on `<html>`, default `he`. Test: `web/check.js` or a unit test that every

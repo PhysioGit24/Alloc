@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from . import alerts
+from . import i18n
 from .db import app_name, audit, now, set_setting, transaction
 
 router = APIRouter(prefix="/auth")
@@ -198,8 +199,8 @@ async def register_verify(request: Request):
         _failed(request, invite["user_name"], "register_failed")
         raise HTTPException(400, "The passkey could not be verified. Open the invite link and try again.")
     with transaction(conn):
-        # A new person starts in their browser's language; someone adding a passkey keeps theirs.
-        language = "he" if request.headers.get("accept-language", "").lower().startswith(("he", "iw")) else "en"
+        # A new person starts in the language shown to them; someone adding a passkey keeps theirs.
+        language = i18n.visitor_lang(request)
         existed = conn.execute("SELECT 1 FROM users WHERE name = ?", (invite["user_name"],)).fetchone()
         # Two invitations may be out at once; the limit holds when they are used, too.
         if not existed and conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] >= MAX_USERS:
