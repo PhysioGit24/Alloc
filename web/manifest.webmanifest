@@ -3,7 +3,7 @@
   "short_name": "Alloc",
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#17b384",
+  "theme_color": "#111714",
   "background_color": "#111714",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

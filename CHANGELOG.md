@@ -6,9 +6,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ### New look
 
-- A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop
+- A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop, including sign-in, setup and the phone version
 - Text and control borders meet contrast targets, every control shows a focus ring, tap targets on phones are at least 44px tall, and reduced-motion settings are respected
-- Test suite: 802 tests
+- Test suite: 812 tests
 
 ### Hebrew from the first screen
 

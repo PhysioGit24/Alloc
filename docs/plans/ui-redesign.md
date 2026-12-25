@@ -61,5 +61,5 @@ hand-moved chart axis.
       fixing whatever breaks (long fund names, wide tables, forms). Test: screenshot sheet.
 - [ ] 8. Checks: UI/UX Pro Max pre-delivery checklist (contrast, focus, 44px targets, reduced
       motion), break-ui worst-case names and numbers, full test suite, code review.
-- [ ] 9. Phone version screens in `web/`, after the sign-in language PR merges.
+- [x] 9. Phone version screens in `web/`, after the sign-in language PR merges.
 - [ ] 10. PR, preview on slimpad for Eshed, merge after OK.

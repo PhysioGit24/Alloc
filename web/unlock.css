@@ -1,1 +1,7 @@
 [hidden] { display: none !important; }  /* the button styles would otherwise show hidden buttons */
+/* The app's banner, drawn in CSS so the markup stays as it is. */
+main.narrow { margin-block-start: 16px; }
+main::before { content: "Alloc"; display: block; line-height: 30px; padding-inline-start: 42px; margin-block-end: 32px;
+  background: url(static/icon.svg) left center / 30px no-repeat; font-size: 17px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; }
+[dir="rtl"] main::before { background-position: right center; }
+#language { max-inline-size: 16rem; margin-inline: auto; display: grid; margin-block-end: 16px; }
