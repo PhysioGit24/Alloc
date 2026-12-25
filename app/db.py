@@ -388,8 +388,13 @@ def app_name() -> str:
 
 
 def local_mode() -> bool:
-    """The phone version (web/): one person, no sign-in, and no network."""
+    """The phone version (web/): one person and no sign-in."""
     return os.environ.get("FD_LOCAL") == "1"
+
+
+def prices_on() -> bool:
+    """A server always looks prices up; the phone only when built with a relay (web/boot.py)."""
+    return not local_mode() or os.environ.get("FD_PRICES") == "1"
 
 
 def now() -> str:

@@ -6,7 +6,7 @@
   <div class="step-nav"><a class="back" href="/setup{% if back != 'welcome' %}?step={{ back }}{% endif %}">{{ _('Back') }}</a><button class="primary block">{{ _(label) }}</button></div>
 {% endmacro %}
 {% macro already() %}
-{% if request.query_params.get('unpriced') %}<p class="banner" role="status">{{ _('Some funds have no balance yet. Type it on the fund page.') if LOCAL_MODE else _('No current price was found for some funds, so they have no balance yet. Type it on the fund page.') }}</p>{% endif %}
+{% if request.query_params.get('unpriced') %}<p class="banner" role="status">{{ _('Some funds have no balance yet. Type it on the fund page.') if not prices_on() else _('No current price was found for some funds, so they have no balance yet. Type it on the fund page.') }}</p>{% endif %}
 {% if request.query_params.get('moved') %}<p class="banner" role="status">{{ _('Some balances were only moved by what was bought or sold. Update them to what your broker shows now.') }}</p>{% endif %}
 {% if imported %}
 <section class="card">
@@ -126,9 +126,9 @@
     {% endif %}
     {% if key in WITH_TRACK %}
     <div class="pick-detail track-pick">
-      <label>{{ _('Fund number (optional)') if LOCAL_MODE else _('Company and track, or the fund number (optional)') }}
+      <label>{{ _('Fund number (optional)') if not prices_on() else _('Company and track, or the fund number (optional)') }}
         <span class="symbol-box">
-          <input name="symbol_{{ key }}" {% if not LOCAL_MODE %}data-track="{{ key }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="track-matches-{{ key }}"{% endif %} maxlength="40" value="{{ have[key].symbol if key in have else '' }}" autocomplete="off" spellcheck="false">
+          <input name="symbol_{{ key }}" {% if prices_on() %}data-track="{{ key }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="track-matches-{{ key }}"{% endif %} maxlength="40" value="{{ have[key].symbol if key in have else '' }}" autocomplete="off" spellcheck="false">
           <ul id="track-matches-{{ key }}" class="fund-matches" role="listbox" hidden></ul>
         </span></label>
       <p class="lookup-result" aria-live="polite"></p>
@@ -142,11 +142,11 @@
 
 {% elif step == 'funds' %}
 <h1 class="question">{{ _('Add the funds you already hold') }}</h1>
-<p class="muted">{% if LOCAL_MODE %}{{ _("Prices aren't looked up on the phone. After setup, add each fund on the Funds page with today's balance.") }}{% else %}{{ _("Find each fund by name, TASE number or ticker, and type how many units you have. You can also do this later.") }}{% endif %}</p>
+<p class="muted">{% if not prices_on() %}{{ _("Prices aren't looked up on the phone. After setup, add each fund on the Funds page with today's balance.") }}{% else %}{{ _("Find each fund by name, TASE number or ticker, and type how many units you have. You can also do this later.") }}{% endif %}</p>
 {% if split and funds %}<p class="muted">{{ _("Each fund's target starts as its type's share of your split, divided equally between funds of that type. You can change targets later on Edit funds.") }}</p>{% endif %}
 <p><a class="button secondary" href="/accounts/import">{{ _('Import from broker file') }}</a></p>
 {{ already() }}
-{% for key, label in PARTS.items() if not LOCAL_MODE %}
+{% for key, label in PARTS.items() if prices_on() %}
 <section class="card">
   <div class="row-head"><span class="name"><span class="swatch s{{ loop.index0 }}" aria-hidden="true"></span> {{ label|tr }}</span>{% if split %}<span class="muted">{{ _('{n}% of your split', n=split[key]) }}</span>{% endif %}</div>
   <ul class="lines">

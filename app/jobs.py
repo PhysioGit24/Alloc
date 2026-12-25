@@ -9,7 +9,8 @@ import argparse
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list, watch
+from . import (alerts, db, estimates, funds_list, gains, logic, lookup, portfolio, returns, sources, tax, track_list,
+               watch)
 from .db import audit, get_setting, now, set_setting, transaction
 
 
@@ -119,6 +120,30 @@ def fill_start_prices(conn) -> None:
             continue
 
 
+def adopt_sources(conn) -> None:
+    """Once, on a phone that just got prices: funds typed by number or ticker before then get
+    the source it implies. They keep their balance and follow the price from its day."""
+    if get_setting(conn, "sources_adopted"):
+        return
+    with transaction(conn):
+        for acc in conn.execute("SELECT id, symbol, bucket FROM accounts WHERE price_source = '' AND symbol != ''").fetchall():
+            source = lookup.infer_source(acc["symbol"], acc["bucket"])
+            conn.execute("UPDATE accounts SET price_source = ? WHERE id = ?", (source, acc["id"]))
+            audit(conn, "daily job", "price_source_filled", {"symbol": acc["symbol"], "source": source})
+        set_setting(conn, "sources_adopted", "1")
+
+
+def value_new_units(conn) -> None:
+    """A fund added by units while offline has no balance yet; its first price gives it one."""
+    with transaction(conn):
+        for acc in conn.execute("SELECT * FROM accounts WHERE active = 1 AND shares > 0 AND NOT EXISTS "
+                                "(SELECT 1 FROM snapshots WHERE account_id = accounts.id)").fetchall():
+            price = portfolio.market_price(conn, acc)
+            if price:
+                logic.record_balance(conn, acc["id"], round(acc["shares"] * price))
+                gains.follow_units(conn, acc["id"])
+
+
 def fill_missing_names(conn) -> int:
     """A fund added while its lookup failed is named after its number or ticker ("1183441",
     "TASE 1183441"). Look those up again; a name someone typed is never touched."""
@@ -200,6 +225,8 @@ def daily(conn, full: bool = False) -> None:
     full = full or not last or (last != day and not night)
     since = day if full else last
     done = frozenset() if full else frozenset(_ok_since(conn, since))
+    if phone and db.prices_on():
+        adopt_sources(conn)
     update_fx(conn, done)
     update_cpi(conn, done)
     if not phone:
@@ -223,6 +250,8 @@ def daily(conn, full: bool = False) -> None:
 
 
 def _apply(conn, full: bool, push: bool) -> None:
+    if db.local_mode():
+        value_new_units(conn)
     fill_start_prices(conn)
     if full:
         fill_missing_names(conn)

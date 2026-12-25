@@ -50,6 +50,7 @@ function answer(host, url, body) {
     const [y, m, d] = today.split('-');
     return JSON.parse(body).oId.startsWith('5') ? { Items: [] } : { Items: [{ CloseRate: 12345, TradeDate: `${d}/${m}/${y}` }] };
   }
+  if (u.pathname === '/api/v1/funds/mutual/5112233') return { Name: 'Example TASE fund' };
   if (host === 'maya.tase.co.il') return [{ sellPrice: 12.5, tradeDate: `${today}T00:00:00` }];
   if (u.pathname.endsWith('package_show')) return { result: { resources: [{ id: 'r1', datastore_active: true, name: 'data' }] } };
   const filters = u.searchParams.get('filters');
@@ -266,6 +267,52 @@ conn.commit()`);
 began = time.perf_counter(); kept = conn.serialize(); took = time.perf_counter() - began
 f"{len(kept) / 1e6:.1f} MB database, copy {took * 1000:.1f} ms, {conn.execute('SELECT COUNT(*) FROM fund_list').fetchone()[0]} funds"`);
   console.log(`OK copy per tap: ${timing}`);
+  // One fund the way a person adds it: the number, the name and price found, units, the home screen.
+  const open = async url => {
+    await app.locator('body').evaluate((body, url) => {
+      body.insertAdjacentHTML('beforeend', `<a id="go" href="${url}">go</a>`);
+      body.querySelector('#go').click();
+    }, url);
+    await page.waitForFunction(url => !document.getElementById('status').textContent && document.getElementById('page').contentDocument
+      ?.querySelector('main') && !document.getElementById('page').contentDocument.getElementById('go') , url);
+  };
+  const home = async () => {
+    await open('/');
+    return (await app.locator('main').innerText()).replace(/[\u2066\u2069]/g, '');
+  };
+  const total = async () => Number((await home()).match(/₪([\d,]+)/)[1].replaceAll(',', ''));
+  const before = await total();
+  await open('/accounts/add?g=long_term');
+  await app.locator('form.fund-form input[name="symbol"]').fill('5112233');
+  await app.locator('[data-lookup-result]').getByText('Example TASE fund').waitFor();
+  const shown = await app.locator('[data-lookup-result]').innerText();
+  assert.match(shown, /₪/, shown);
+  await app.locator('input[name="shares"]').fill('4,000');
+  await app.getByRole('button', { name: 'Add fund' }).click();
+  await app.getByText('Example TASE fund').first().waitFor();
+  assert.equal(await total() - before, 50000);
+  await reopen();
+  await settled();
+  asked = [];
+  await reopen();
+  await settled();
+  assert.deepEqual(asked, []);
+  console.log(`OK a number typed, found (${shown.replace(/\s+/g, ' ')}), saved with units, on the home screen; reopened with no calls`);
+
+  offline = true;
+  await reopen();
+  await settled();
+  const then = await home();
+  assert.equal(await total() - before, 50000);
+  assert.match(then, /Prices (as of |from )?\S/);
+  assert.equal(await page.locator('#alert').isVisible(), false);
+  const missed = JSON.parse((await inPage('/funds/lookup?q=1234567')).text);
+  assert.match(missed.message, /by hand/);
+  assert.equal((await inPage('/accounts', { name: 'By hand', bucket: 'long_term', balance: '250' })).status, 200);
+  assert.equal(await total() - before, 50250);
+  console.log(`OK offline: ${then.match(/Prices [^\n]*/)[0]}, the value stays, no error, and a fund is added by hand`);
+  offline = false;
+
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

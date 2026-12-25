@@ -47,6 +47,7 @@ def start(saved) -> None:
 def use_relay() -> None:
     """Prices can be fetched: every piece of work below is then an attempt (app/attempts.py)."""
     sources._fetch = attempts.fetch
+    os.environ["FD_PRICES"] = "1"
 
 
 def changes() -> int:

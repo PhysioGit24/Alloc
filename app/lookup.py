@@ -11,7 +11,7 @@ import sys
 from datetime import date
 
 from . import estimates, portfolio, sources
-from .db import local_mode, now, transaction
+from .db import prices_on, now, transaction
 
 # Words in a fund's name that tell its market, checked in order. Hebrew names on
 # TASE often mix Hebrew and the index's English name, so both are listed.
@@ -86,7 +86,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
     q = (query or "").strip()
     if not q:
         return {"found": False, "message": "Type a TASE fund number or a ticker."}
-    if local_mode():
+    if not prices_on():
         return {"found": False, "message": "Prices aren't looked up on the phone. Type the name and today's balance."}
     try:
         if q.isdigit():
@@ -141,7 +141,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
 def infer_source(symbol: str, bucket: str) -> str:
     """The price source a symbol implies when nothing could be looked up."""
     s = (symbol or "").strip()
-    if not s or local_mode():
+    if not s or not prices_on():
         return ""
     if s.isdigit():
         return {"hishtalmut": "gemelnet", "pension": "pensianet"}.get(bucket, "maya")

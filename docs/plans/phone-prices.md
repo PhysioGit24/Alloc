@@ -51,7 +51,7 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
   (TASE weekly, tracks every 30 days), and fund fees are skipped. *Test:* `web/check-prices.mjs`.
   Measured on slimpad: taps during the job wait about 0.1 s (0.4 s slowed four times); while the
   lists are read about 0.8 s, and about 4 s slowed four times, once a week.
-- [ ] 5. **Screens.** With prices on, the fund form, setup and broker files work as in the
+- [x] 5. **Screens.** With prices on, the fund form, setup and broker files work as in the
   server version (number or ticker, units). Funds already typed by balance keep their
   balance and follow their price from that day. With no relay set at build time
   (`FD_RELAY_URL`), everything stays as it is today. Offline or on failure the last

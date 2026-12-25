@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import estimates, logic, setup, sources
-from .db import audit, get_setting, local_mode, now, set_setting, transaction
+from .db import audit, get_setting, local_mode, prices_on, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -510,7 +510,7 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  (f.cost, cost / f.cost, acc["id"]))
             if f.value is not None:
                 _balance(conn, acc["id"], on, f.value)
-            elif local_mode():  # nothing will price it: sold funds are 0, the rest are typed by hand
+            elif not prices_on():  # nothing will price it: sold funds are 0, the rest are typed by hand
                 last = logic.latest_balances(conn).get(acc["id"])
                 if not f.lots:
                     if not last or last["balance"]:
@@ -524,8 +524,11 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                     done["moved"] = done.get("moved", 0) + 1
             elif priced:
                 to_price.append((acc["id"], f.symbol, f.units if f.lots else 0))
-            if local_mode():
+            if not prices_on():
                 conn.execute("UPDATE accounts SET price_source = '', shares = NULL WHERE id = ?", (acc["id"],))
+            elif local_mode():  # added before the phone had prices: it needs a source for its new units
+                conn.execute("UPDATE accounts SET price_source = ? WHERE id = ? AND price_source = ''",
+                             ("maya" if f.symbol.isdigit() else "yahoo", acc["id"]))
         if cash is not None:  # one cash account per broker, found again on the next import
             acc = conn.execute("SELECT id FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1",
                                (f"{label} cash",)).fetchone()

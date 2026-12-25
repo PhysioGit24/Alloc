@@ -102,10 +102,12 @@ The same app can also run inside the phone's browser, with nothing to install on
 
 What it can't do yet:
 
-- Prices don't update by themselves, and funds, tracks and exchange rates aren't looked up. Type each fund's name and balance by hand.
+- Without a relay (see below), prices don't update and funds, tracks and exchange rates aren't looked up: type each fund's name and balance by hand.
 - No sharing between two people or two devices.
 - No RiseUp and no phone notifications.
-- A broker file that lists a fund in a foreign currency can't save that fund. Add it by hand.
+- Without a relay, a broker file that lists a fund in a foreign currency can't save that fund. Add it by hand.
+
+**Prices.** A browser can't ask the price sources directly. Built with `FD_RELAY_URL=wss://…` pointing at `relay/server.mjs`, the phone version looks funds up and updates prices once a day when opened, as the server version does (fund fees excepted). The relay only passes encrypted traffic to the listed price sources: it sees which of them a phone talks to, not which funds or how much.
 
 It has to be served from an HTTPS address, and there is no public address yet. To build and check it (the build needs Docker):
 
