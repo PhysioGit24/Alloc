@@ -9,7 +9,7 @@ import secrets
 import sys
 import time
 from contextlib import asynccontextmanager, suppress
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -301,7 +301,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     def remember_language(response: RedirectResponse, language: str) -> RedirectResponse:
         """The cookie the screens before sign-in read, so signing out keeps the language."""
-        response.set_cookie("lang", language, max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
+        # A constant, not the posted text, goes into the header (callers already checked LANGUAGES).
+        response.set_cookie("lang", "he" if language == "he" else "en", max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
                             secure=auth.origin().startswith("https://"))
         return response
 
@@ -344,11 +345,14 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         """The switch on the sign-in and first setup screens; needs no sign-in."""
         if language not in i18n.LANGUAGES:
             raise HTTPException(400, "Unknown language.")
-        # Same site only: browsers read "//host" and "/\\host" as another site.
-        safe = next_path.startswith("/") and not next_path.startswith("//") and "\\" not in next_path and next_path.isprintable()
+        # Only back to a page that has the switch: the address is ours, never the posted text.
+        page, _, query = next_path.partition("?")
+        target = {"/login": "/login", "/register": "/register", "/setup": "/setup"}.get(page, "/login")
+        if target == "/register" and (code := parse_qs(query).get("code")):
+            target += "?" + urlencode({"code": code[0]})
         if user := user_of(request):  # during setup someone is already signed in
             save_language(user, language)
-        return remember_language(RedirectResponse(next_path if safe else "/login", status_code=303), language)
+        return remember_language(RedirectResponse(target, status_code=303), language)
 
     # ---- overview ------------------------------------------------------------
 

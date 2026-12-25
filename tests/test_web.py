@@ -620,9 +620,11 @@ def test_language_switch_before_sign_in(client):
     assert "secure" not in cookie  # plain http in tests
     assert '<html lang="en" dir="ltr">' in tc.get("/login").text
     assert tc.post("/language", data={"language": "xx"}).status_code == 400
-    for bad in ("//evil.com", "https://evil.com", "/\\evil.com", "/\t/evil.com", ""):
+    for bad in ("//evil.com", "https://evil.com", "/\\evil.com", "/\t/evil.com", "", "/accounts", "/login/../accounts"):
         r = tc.post("/language", data={"language": "he", "next": bad}, follow_redirects=False)
         assert r.headers["location"] == "/login", bad
+    r = tc.post("/language", data={"language": "en", "next": "/register?code=a%26b&x=//evil.com"}, follow_redirects=False)
+    assert r.headers["location"] == "/register?code=a%26b"
     assert tc.post("/language", data={"language": "en"}, headers={"Origin": "https://evil.com"}).status_code == 403
 
 
