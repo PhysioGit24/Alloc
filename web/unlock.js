@@ -12,6 +12,8 @@ let restoring;  // the database from a backup file, while that file is being unl
 
 function show(id) {
   for (const el of document.querySelectorAll('main > [id]:not(#error)')) el.hidden = el.id !== id;
+  // Only before there is an account: after that, the language saved in its Settings wins.
+  $('language').hidden = !['add-home', 'new-passphrase', 'orphan', 'restore'].includes(id);
   $('error').textContent = '';
 }
 
@@ -180,7 +182,7 @@ async function firstStart() {
     show('orphan');
     $('orphan-backup').addEventListener('click', startFromBackup);
     on($('orphan-fresh'), async () => {
-      if (!confirm('Delete the unreadable data on this phone and start fresh? This cannot be undone.')) return;
+      if (!confirm(words.t('Delete the unreadable data on this phone and start fresh? This cannot be undone.'))) return;
       await store.discard();
       location.reload();
     });

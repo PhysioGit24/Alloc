@@ -110,6 +110,7 @@ a.card {
 }
 a.card:active { transform: scale(0.97); background-color: var(--accent-soft); transition: transform 90ms var(--ease-out), background-color 0ms; }
 .narrow { max-width: 420px; margin: 40px auto; }
+.lang-switch { max-inline-size: 16rem; margin-block-start: 24px; margin-inline: auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .amount { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin: 4px 0; }
 .total { font-size: 17px; }

@@ -7,8 +7,13 @@
 <link rel="stylesheet" href="static/style.css">
 <link rel="stylesheet" href="unlock.css">
 <script src="static/theme.js"></script>
+<script src="words.js"></script>
 <script type="module" src="unlock.js"></script>
 <main class="narrow">
+  <div id="language" class="seg" role="group" aria-label="Language" hidden>
+    <button type="button" data-lang="en" lang="en">English</button>
+    <button type="button" data-lang="he" lang="he">עברית</button>
+  </div>
   <section id="open" class="card" hidden>
     <h1 id="open-title">Unlock Alloc</h1>
     <button type="button" id="open-passkey" class="primary block">Use Face ID / fingerprint</button>

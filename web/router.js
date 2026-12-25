@@ -100,7 +100,7 @@
       unlocked = true;
       localStorage['alloc-since'] ||= Date.now();
       lastTap = Date.now();
-      worker.postMessage({ key });
+      worker.postMessage({ key, lang: words.lang() });
       go('/');
       closeUnlock();
     },
@@ -116,9 +116,9 @@
     const from = Number(localStorage['alloc-last-backup'] || localStorage['alloc-since']);
     if (current.split(/[?#]/)[0] !== '/' || !(Date.now() - from > 30 * 24 * 60 * 60 * 1000)) return;
     const note = Object.assign(doc.createElement('p'), { id: 'backup-due', className: 'banner' });
-    const link = Object.assign(doc.createElement('a'), { textContent: 'Download a backup' });
+    const link = Object.assign(doc.createElement('a'), { textContent: words.t('Download a backup') });
     link.setAttribute('href', '/security');
-    note.append('Your data is only on this phone, with no backup started in the last 30 days. ', link);
+    note.append(words.t('Your data is only on this phone, with no backup started in the last 30 days.'), ' ', link);
     doc.querySelector('main')?.prepend(note);
   }
 
@@ -213,6 +213,10 @@
     watch(frame.contentWindow);
     wireFetch(frame.contentWindow);
     wire(frame.contentDocument);
+    // The language saved in the app's Settings also goes for the screens before it.
+    const shown = frame.contentDocument.documentElement.lang;
+    if (shown) localStorage.lang = shown;
+    dispatchEvent(new Event('storage'));
     remind(frame.contentDocument);
     const hash = current.split('#')[1];
     if (hash) frame.contentDocument.getElementById(hash)?.scrollIntoView();

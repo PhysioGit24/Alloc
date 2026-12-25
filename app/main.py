@@ -9,7 +9,7 @@ import secrets
 import sys
 import time
 from contextlib import asynccontextmanager, suppress
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -191,7 +191,9 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
     if local and not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         with transaction(conn):
-            conn.execute("INSERT INTO users (id, name, created_at) VALUES (new_id(), 'Me', ?)", (db.now(),))
+            picked = os.environ.get("FD_LANGUAGE")  # web/boot.py: the choice made on the first screen
+            conn.execute("INSERT INTO users (id, name, created_at, language) VALUES (new_id(), 'Me', ?, ?)",
+                         (db.now(), picked if picked in i18n.LANGUAGES else "he"))
             audit(conn, "Me", "local_user_created")
 
     def user_of(request: Request) -> dict | None:
@@ -297,6 +299,18 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     app.state.current_user = current_user
 
+    def remember_language(response: RedirectResponse, language: str) -> RedirectResponse:
+        """The cookie the screens before sign-in read, so signing out keeps the language."""
+        # A constant, not the posted text, goes into the header (callers already checked LANGUAGES).
+        response.set_cookie("lang", "he" if language == "he" else "en", max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
+                            secure=auth.origin().startswith("https://"))
+        return response
+
+    def save_language(user: dict, language: str) -> None:
+        with transaction(conn):
+            conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
+            audit(conn, user["name"], "language_changed", {"language": language})
+
     def render(request, name, user, **ctx):
         rules = HE_RULES if i18n.lang_of(user) == "he" else {}
         return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **rules, **ctx})
@@ -325,6 +339,20 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     def register_page(request: Request, code: str = ""):
         return templates.TemplateResponse(request, "register.html", {
             "user": None, "code": code, "valid": auth._valid_invite(conn, code) is not None})
+
+    @app.post("/language")
+    def language_pick(request: Request, language: str = Form(""), next_path: str = Form("", alias="next")):
+        """The switch on the sign-in and first setup screens; needs no sign-in."""
+        if language not in i18n.LANGUAGES:
+            raise HTTPException(400, "Unknown language.")
+        # Only back to a page that has the switch: the address is ours, never the posted text.
+        page, _, query = next_path.partition("?")
+        target = {"/login": "/login", "/register": "/register", "/setup": "/setup"}.get(page, "/login")
+        if target == "/register" and (code := parse_qs(query).get("code")):
+            target += "?" + urlencode({"code": code[0]})
+        if user := user_of(request):  # during setup someone is already signed in
+            save_language(user, language)
+        return remember_language(RedirectResponse(target, status_code=303), language)
 
     # ---- overview ------------------------------------------------------------
 
@@ -1813,10 +1841,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     def language_save(user=Depends(current_user), language: str = Form(...)):
         if language not in i18n.LANGUAGES:
             raise HTTPException(400, "Unknown language.")
-        with transaction(conn):
-            conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
-            audit(conn, user["name"], "language_changed", {"language": language})
-        return RedirectResponse("/settings", status_code=303)
+        save_language(user, language)
+        return remember_language(RedirectResponse("/settings", status_code=303), language)
 
     @app.post("/settings")
     def settings_save(
