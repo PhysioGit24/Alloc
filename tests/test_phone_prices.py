@@ -154,7 +154,7 @@ def test_funds_from_before_prices_follow_them_from_their_balance(tmp_path, monke
     client, conn = phone(tmp_path, monkeypatch, prices=False)
     client.post("/accounts", data={"bucket": "long_term", "symbol": "VOO", "balance": "20,000"})
     client.post("/accounts", data={"bucket": "pension", "symbol": "14193", "balance": "90,000"})
-    client.post("/accounts", data={"bucket": "long_term", "name": "Jar", "balance": "500"})
+    client.post("/accounts", data={"bucket": "long_term", "name": "Jar", "symbol": "my jar", "balance": "500"})
     client.post("/accounts", data={"bucket": "long_term", "symbol": "1159094"})  # no balance typed
     typed = rows(conn)["snapshots"]
     monkeypatch.setenv("FD_PRICES", "1")
@@ -163,7 +163,7 @@ def test_funds_from_before_prices_follow_them_from_their_balance(tmp_path, monke
     jobs.daily(conn, full=True)  # once only
     accounts = {a["name"]: a for a in conn.execute("SELECT * FROM accounts")}
     assert sorted((a["symbol"], a["price_source"]) for a in accounts.values()) == [
-        ("", ""), ("1159094", "maya"), ("14193", "pensianet"), ("VOO", "yahoo")]
+        ("1159094", "maya"), ("14193", "pensianet"), ("MY JAR", ""), ("VOO", "yahoo")]
     assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'price_source_filled'").fetchone()[0] == 3
     assert rows(conn)["snapshots"] == typed  # the estimate never replaces what was typed
     empty = next(a for a in accounts.values() if a["symbol"] == "1159094")

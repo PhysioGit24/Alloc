@@ -7,6 +7,7 @@ Keren Hishtalmut or pension fund; anything else is a ticker on Yahoo. The prices
 fetched along the way are cached in market_data exactly as the daily job stores
 them, so a fund saved with its units gets a balance right away.
 """
+import re
 import sys
 from datetime import date
 
@@ -28,6 +29,8 @@ MARKET_WORDS = [
     ("europe", ("europe", "stoxx", "אירופה")),
 ]
 USD_MARKETS = {"us_large", "us_tech"}
+# What reads as a fund number or a ticker; anything else is a name or a note. static/fund-lookup.js has the same.
+LOOKUP_LIKE = re.compile(r"[0-9]{3,10}|[A-Za-z][A-Za-z0-9.\-]{0,11}")
 SOURCE_LABELS = {
     "": "Nothing (I type the balance)", "maya": "TASE (Maya), daily price", "yahoo": "Ticker, daily price",
     "gemelnet": "Gemel-Net, monthly return", "pensianet": "Pensia-Net, monthly return",

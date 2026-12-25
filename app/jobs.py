@@ -127,6 +127,9 @@ def adopt_sources(conn) -> None:
         return
     with transaction(conn):
         for acc in conn.execute("SELECT id, symbol, bucket FROM accounts WHERE price_source = '' AND symbol != ''").fetchall():
+            tracked = acc["bucket"] in ("pension", "hishtalmut")  # no tickers there, so a word is a name
+            if not lookup.LOOKUP_LIKE.fullmatch(acc["symbol"]) or (tracked and not acc["symbol"].isdigit()):
+                continue
             source = lookup.infer_source(acc["symbol"], acc["bucket"])
             conn.execute("UPDATE accounts SET price_source = ? WHERE id = ?", (source, acc["id"]))
             audit(conn, "daily job", "price_source_filled", {"symbol": acc["symbol"], "source": source})
