@@ -1,10 +1,22 @@
-"""How well the price updater is doing: the share of prices in use that had been fetched by noon UTC."""
-from datetime import datetime, timedelta
+"""How well the price updater is doing: the share of prices in use that had been fetched by noon UTC.
+The app process watches it, since the job can't report its own absence."""
+import asyncio
+import os
+import sys
+from datetime import datetime, timedelta, timezone
 
-from . import sources
-from .db import set_setting, transaction
+from . import alerts, sources
+from .db import app_name, get_setting, set_setting, transaction
 
 RATE_DAYS = 30
+MIN_RATE, MIN_DAYS = 0.98, 7
+LATE_AFTER = timedelta(hours=26)
+CHECK_SECONDS = 3600
+# No names, amounts or providers in these.
+MESSAGES = {
+    "watch_late_sent": "the price updater hasn't finished a run for over a day.",
+    "watch_low_sent": "fewer prices than usual have been updating this month.",
+}
 
 
 def record_run(conn, when: datetime) -> None:
@@ -37,3 +49,40 @@ def rate(conn, when: datetime) -> tuple[float, int] | None:
             fetched, total, days = fetched + got, total + known, days + 1
         day += timedelta(days=1)
     return (fetched / total, days) if total else None
+
+
+async def check(conn, lock: asyncio.Lock, started: datetime, when: datetime) -> None:
+    """One push when a problem begins, none while it lasts; it re-arms once the problem clears."""
+    if not os.environ.get("FD_NTFY_URL"):
+        return
+    async with lock:
+        last = get_setting(conn, "last_run_at")
+        measured = rate(conn, when)
+        sent = {key: get_setting(conn, key) == "1" for key in MESSAGES}
+    wrong = {
+        "watch_late_sent": when - (datetime.fromisoformat(last) if last else started) > LATE_AFTER,
+        "watch_low_sent": bool(measured) and measured[1] >= MIN_DAYS and measured[0] < MIN_RATE,
+    }
+    for key, text in MESSAGES.items():
+        if wrong[key] == sent[key]:
+            continue
+        if wrong[key]:
+            try:  # off the event loop, holding no lock or transaction
+                await asyncio.to_thread(alerts._push, f"{app_name()}: {text}")
+            except Exception as exc:  # noqa: BLE001 - tried again next time
+                print(f"updater warning not sent: {exc}", file=sys.stderr)
+                continue
+        async with lock:
+            with transaction(conn):
+                set_setting(conn, key, "1" if wrong[key] else "")
+
+
+async def run(conn, lock: asyncio.Lock, clock=lambda: datetime.now(timezone.utc), sleep=asyncio.sleep) -> None:
+    """Sleeps before the first check, so the updater gets to run after the computer was off."""
+    started = clock()
+    while True:
+        await sleep(CHECK_SECONDS)
+        try:
+            await check(conn, lock, started, clock())
+        except Exception as exc:  # noqa: BLE001 - the watch must go on
+            print(f"updater watch failed: {exc}", file=sys.stderr)

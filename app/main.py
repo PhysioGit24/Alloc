@@ -8,6 +8,7 @@ import re
 import secrets
 import sys
 import time
+from contextlib import asynccontextmanager, suppress
 from urllib.parse import quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -24,7 +25,7 @@ from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, year as year_module
+from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
@@ -135,8 +136,17 @@ def retirement_whatif(request: Request, conn, proj: dict) -> dict:
     }
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+def create_app(watch_updater: bool = False) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        task = asyncio.create_task(watch.run(conn, one_at_a_time)) if watch_updater else None
+        yield
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["money"] = logic.fmt_money
     templates.env.filters["pct"] = logic.fmt_pct
@@ -1859,4 +1869,4 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app() if os.environ.get("FD_NO_AUTOAPP") != "1" else None
+app = create_app(watch_updater=True) if os.environ.get("FD_NO_AUTOAPP") != "1" else None

@@ -39,9 +39,11 @@ where Maya's rows are in ILS, so the backup divides by 100.
 - [x] 4. **Measure.** New additive table `price_runs(day, fetched, total)`, updated by each
       run until noon UTC. `check-sources` prints the 30-day rate.
       Test: 15 of 16 is stored; a day with no run counts as 0.
-- [ ] 5. **Watch the updater.** The app process checks hourly and sends one push a day,
-      with no names or amounts, when no run finished in 26 hours or the rate is under 98%.
-      Test: silent when healthy, one push when late, no second push the same day.
+- [x] 5. **Watch the updater.** The app process checks hourly, for two problems tracked
+      separately: no run finished in 26 hours, or the rate is under 98% over at least 7 days.
+      One push when a problem begins, none while it continues, re-armed when it clears;
+      no names, amounts or provider names.
+      Test: silent when healthy, one push when late, re-arms, retries a failed push.
 - [ ] 6. **Hide provider details.** Remove "Data sources" from the Tracks page. Reword the
       3-day alert to "<fund>'s price is from <date>", in English and Hebrew.
       Errors stay in the logs and `check-sources`. Test: no provider name or error
