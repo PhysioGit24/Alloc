@@ -619,3 +619,53 @@ def test_liquidity_percentages_add_to_100(client):
     bar = client.get("/").text.split('id="liquidity"')[1].split("</section>")[0]
     shown = [int(n) for n in re.findall(r'class="pc">(\d+)%', bar)]
     assert len(shown) == 3 and sum(shown) == 100
+
+
+def _signed_out(client):
+    client.app.dependency_overrides.clear()
+    client.cookies.clear()
+    return client
+
+
+def test_language_switch_before_sign_in(client):
+    tc = _signed_out(client)
+    assert '<html lang="he" dir="rtl">' in tc.get("/login").text
+    r = tc.post("/language", data={"language": "en", "next": "/register?code=x"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/register?code=x"
+    cookie = r.headers["set-cookie"].lower()
+    assert all(part in cookie for part in ("lang=en", "max-age=31536000", "samesite=lax", "httponly", "path=/"))
+    assert "secure" not in cookie  # plain http in tests
+    assert '<html lang="en" dir="ltr">' in tc.get("/login").text
+    assert tc.post("/language", data={"language": "xx"}).status_code == 400
+    for bad in ("//evil.com", "https://evil.com", "/\\evil.com", "/\t/evil.com", "", "/accounts", "/login/../accounts"):
+        r = tc.post("/language", data={"language": "he", "next": bad}, follow_redirects=False)
+        assert r.headers["location"] == "/login", bad
+    r = tc.post("/language", data={"language": "en", "next": "/register?code=a%26b&x=//evil.com"}, follow_redirects=False)
+    assert r.headers["location"] == "/register?code=a%26b"
+    assert tc.post("/language", data={"language": "en"}, headers={"Origin": "https://evil.com"}).status_code == 403
+
+
+def test_language_switch_shows_on_the_first_screens(client):
+    client.db.execute("DELETE FROM settings WHERE key = 'setup_done'")
+    client.db.commit()
+    client.cookies.clear()
+    for path in ("/login", "/register?code=x", "/setup"):
+        page = client.get(path).text
+        current = "en" if path == "/setup" else "he"  # setup is signed in: the person's saved language
+        other = "he" if current == "en" else "en"
+        assert f'value="{current}" lang="{current}" aria-pressed="true"' in page, path
+        assert f'value="{other}" lang="{other}" aria-pressed="false"' in page, path
+
+
+def test_language_switch_during_setup_saves_the_persons_language(client, monkeypatch):
+    from app import auth
+    monkeypatch.setattr(auth, "session_user", lambda request: client.users["Alex"])
+    client.post("/language", data={"language": "he", "next": "/setup"}, follow_redirects=False)
+    assert client.db.execute("SELECT language FROM users WHERE name = 'Alex'").fetchone()[0] == "he"
+    assert client.db.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'language_changed'").fetchone()[0] == 1
+
+
+def test_the_language_saved_in_settings_stays_after_signing_out(client):
+    client.post("/settings/language", data={"language": "he"}, follow_redirects=False)
+    client.app.dependency_overrides.clear()
+    assert '<html lang="he" dir="rtl">' in client.get("/login").text

@@ -28,9 +28,10 @@ from app import db, main  # noqa: E402
 cookies = {}  # the one browser's cookie jar: request.session lives here between taps
 
 
-def start(saved) -> None:
+def start(saved, language: str = "he") -> None:
     """Starts the app on the saved database (a JS byte array), or on an empty one."""
     global app, conn
+    os.environ["FD_LANGUAGE"] = language  # picked before the app loads; only a new database uses it
     real_connect = db.connect
 
     def connect():

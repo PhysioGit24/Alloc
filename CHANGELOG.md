@@ -10,6 +10,13 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Text and control borders meet contrast targets, every control shows a focus ring, tap targets on phones are at least 44px tall, and reduced-motion settings are respected
 - Test suite: 802 tests
 
+### Hebrew from the first screen
+
+- Sign-in, new passkey and the phone version's first screens are in Hebrew until someone picks English, whatever the browser's language
+- An English / עברית switch on those screens and on the first setup step; the pick becomes the new account's language
+- The phone version's unlock, first-start, backup and update screens are translated too
+- People who already have an account keep the language saved in Settings
+
 ### On a phone, without a server
 
 - The app can run inside the phone's browser, offline, with its data encrypted on that phone (`web/`).
