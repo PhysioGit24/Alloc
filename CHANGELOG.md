@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### New look
+
+- A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop
+- Text and control borders meet contrast targets, every control shows a focus ring, tap targets on phones are at least 44px tall, and reduced-motion settings are respected
+- Test suite: 802 tests
+
 ### On a phone, without a server
 
 - The app can run inside the phone's browser, offline, with its data encrypted on that phone (`web/`).

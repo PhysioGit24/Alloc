@@ -109,7 +109,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         for i in (2, 1, 0):
             (_, y), value = coords[names[i]][-1], scenarios[names[i]][-1][1]
             y += 20 if i == 0 else -8
-            ends.append({"name": names[i], "mid": i == 1, "y": max(y, ends[-1]["y"] + 22) if ends else y,
+            ends.append({"name": names[i], "mid": i == 1, "y": max(y, ends[-1]["y"] + 30) if ends else y,
                          "amount": logic.LTR + short_money(value, 10 ** (math.floor(math.log10(max(abs(value), 1))) - 2)) + logic.END})
     ticks = [lo + step * i for i in range(round((hi - lo) / step) + 1)]
     x_ticks = []

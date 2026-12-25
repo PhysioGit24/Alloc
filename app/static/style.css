@@ -1,7 +1,7 @@
 /* Forest Editorial palette: dark by default, light only when picked (see /static/theme.js).
    Every color on every page comes from these tokens; nothing is hard-coded below. */
 :root {
-  --bg: #111714; --card: #161e1a; --surface-2: #1b2520; --line: #25302a; --ctl: #44514a;
+  --bg: #111714; --card: #161e1a; --surface-2: #1b2520; --line: #25302a; --ctl: #68776e;
   --text: #e6eae8; --muted: #95a29b; --tile: #e6e9ec;
   --accent: #3b9e70; --accent-2: #3b9e70; --accent-text: #0f1a14; --accent-soft: #1f3a2d;
   /* Two signal colors only: up and down. "Warn" is a quiet grey, not a third hue. */
@@ -26,7 +26,7 @@
   --bg: #f2f5f3; --card: #ffffff; --surface-2: #e8edea; --line: #d5ddd8; --ctl: #76847c;
   --text: #17201b; --muted: #55625b; --tile: #111714;
   --accent: #1f7450; --accent-2: #2c6e52; --accent-text: #ffffff; --accent-soft: #dcede4;
-  --good: #1b7a4e; --bad: #c4302b; --warn: #39443e; --good-soft: #dcefe4; --warn-soft: #e8edea; --bad-soft: #f8e1df;
+  --good: #1a744a; --bad: #ba2d28; --warn: #39443e; --good-soft: #dcefe4; --warn-soft: #e8edea; --bad-soft: #f8e1df;
   --banner: #e8edea;
   --up-1: #dcf3e7; --up-2: #a6dbbf; --up-3: #6fc39a; --down-1: #f0cfcc; --down-2: #eeb6b2; --down-3: #e08a84;
   --bar: rgba(242, 245, 243, .9); --bar-edge: rgba(0, 0, 0, .08);
@@ -186,6 +186,8 @@ input, select, textarea {
 }
 input[type="checkbox"]:not(.sr-only) { width: 20px; height: 20px; padding: 0; flex-shrink: 0; accent-color: var(--accent); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); }
+/* Chromium focuses the day/month/year parts of a date field, not the field itself. */
+input[type="date"]:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 textarea { resize: vertical; }
 button {
@@ -356,8 +358,8 @@ svg.pie path.s6 { fill: var(--series-7); } svg.pie path.s7 { fill: var(--series-
 .pie-legend .num { white-space: nowrap; }
 /* Line and bar charts: amounts sit on the gridlines, dates under them. The drawing
    scales with the card, so phones get larger units to keep the text readable. */
-.chart-box { margin: 14px 0 16px; max-width: 700px; }
-svg.chart { width: 100%; height: auto; display: block; max-width: 700px; overflow: visible; }
+.chart-box, .chart-wrap { margin: 14px 0 16px; container-type: inline-size; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .chart-box svg.chart { touch-action: pan-y; }
 svg.chart .gridline, svg.chart .axis { stroke: var(--line); stroke-width: 1; }
 svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -474,6 +476,7 @@ details.more[open] > summary { margin-bottom: 12px; }
 .fund-row-head .name a { font-weight: 700; color: var(--text); text-decoration: none; }
 .fund-row-head .name a:hover { text-decoration: underline; }
 .fund-row-head .name span { font-size: 13px; color: var(--muted); }
+.fund-row-head .name .tag { align-self: flex-start; }
 .fund-row-head .side-val { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
 .fund-row-fields { display: flex; gap: 10px; }
 .fund-row-fields label { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
@@ -729,7 +732,7 @@ svg.meter .fill { fill: var(--accent); }
 
 /* The Funds table: a figures row, then the fund's name and its week. */
 table.t { font-size: 13px; }
-table.t th a { display: block; padding: 12px 0; }
+table.t th a { margin: 12px 0; }  /* margin, not padding: padding would show a clamped third line */
 .session-bar a.link { min-width: 44px; justify-content: center; }
 .t th, .t td { text-align: end; padding: 10px 0 2px; border: 0; white-space: nowrap; vertical-align: baseline; }
 .t thead th { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -871,4 +874,25 @@ table.audit .day { white-space: nowrap; }
   table.tracks th { white-space: normal; }
   .several-fields { flex-wrap: wrap; }
   .several-fields label:not(.wide) { flex-basis: 130px; }  /* a date needs this much to show its year */
+}
+
+/* In a wide card the whole drawing scales up, so its text and strokes are set smaller to match. */
+@container (min-width: 760px) {
+  svg.chart .label { font-size: 9px; } svg.chart .line { stroke-width: 1.8; } svg.chart .edge .line { stroke-width: .8; }
+}
+@media (max-width: 640px) { svg.chart .label.line-end { stroke-width: 7px; } }
+
+/* 44px tap targets on phones. Inline links grow by padding, which moves nothing. */
+@media (max-width: 899px) {
+  .chip, .toggle, .nav-group a, input, select, label.inline { min-height: 44px; }
+  input[type="checkbox"] { min-height: 0; }
+  button.check { width: 44px; height: 44px; }
+  footer a, footer button.link { min-width: 44px; justify-content: center; }
+  main :is(p, h2) a:not([class]), .back-link, .steps a, .fund-row-head .name a { padding-block: 15px; }
+  p.eyebrow a { padding-inline: 7px; margin-inline: -7px; }
+  main button.link { padding-block: 12px; margin-block: -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  :active { transform: none !important; }
 }
