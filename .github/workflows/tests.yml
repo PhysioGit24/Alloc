@@ -41,7 +41,7 @@ jobs:
 
   # The ready-made image, for ordinary computers and for ARM ones such as a Raspberry Pi.
   image:
-    needs: [pytest, phone]
+    needs: pytest
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
