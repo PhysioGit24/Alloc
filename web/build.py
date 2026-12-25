@@ -134,7 +134,7 @@ def main() -> None:
     compiled_zip("app.zip", [sources])
 
     for name in ("index.html", "index.css", "router.js", "worker.js", "store.js", "boot.py",
-                 "unlock.html", "unlock.css", "unlock.js", "keys.js",
+                 "unlock.html", "unlock.css", "unlock.js", "keys.js", "words.js",
                  "compat.js", "update.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"):
         shutil.copy(WEB / name, DIST / name)
     shutil.copytree(ROOT / "app" / "static", DIST / "static", dirs_exist_ok=True)  # CSS, JS, fonts at /static/

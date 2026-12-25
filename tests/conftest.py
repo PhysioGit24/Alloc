@@ -64,6 +64,7 @@ def client(tmp_path, monkeypatch):
     state = {"user": users["Alex"]}
     app.dependency_overrides[app.state.current_user] = lambda: state["user"]
     tc = TestClient(app, headers={"Origin": "http://testserver"})
+    tc.cookies.set("lang", "en", domain="testserver.local")  # signed-out pages default to Hebrew; the suite reads English
     tc.switch = lambda name: state.update(user=users[name])
     tc.users = users
 

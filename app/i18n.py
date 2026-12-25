@@ -865,13 +865,17 @@ def lang_of(user) -> str:
     return (user or {}).get("language") or "en"
 
 
+def visitor_lang(request) -> str:
+    """Before sign-in: what was picked with the switch, else Hebrew, whatever the browser says."""
+    picked = request.cookies.get("lang") if request else None
+    return picked if picked in LANGUAGES else "he"
+
+
 def page_lang(ctx) -> str:
-    """The signed-in person's language; before sign-in, the browser's own if it prefers Hebrew."""
+    """The signed-in person's language, or the visitor's before sign-in."""
     if ctx.get("user"):
         return lang_of(ctx["user"])
-    request = ctx.get("request")
-    wanted = (request.headers.get("accept-language", "") if request else "").lower()
-    return "he" if wanted.startswith(("he", "iw")) else "en"
+    return visitor_lang(ctx.get("request"))
 
 
 @pass_context

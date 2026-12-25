@@ -32,6 +32,7 @@
 <p class="muted">{{ _('You can skip any step and change every answer later. Setup never moves any money.') }}</p>
 <p><a class="button block" href="/setup?step=goals">{{ _('Continue setup' if draft else 'Start') }}</a></p>
 <form method="post" action="/setup/skip"><button class="link">{{ _("Skip setup, I'll add things myself") }}</button></form>
+{% include "_lang_switch.html" %}
 
 {% elif step == 'goals' %}
 <h1 class="question">{{ _('What are you saving for?') }}</h1>

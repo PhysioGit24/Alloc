@@ -9,6 +9,8 @@ const { chromium } = require('playwright');
 
 const PASSPHRASE = 'correct horse battery';
 const NEXT = 'staple under the zebra';
+// The checks below read English; the first visit is checked on its own.
+const english = () => { localStorage.lang ||= 'en'; };
 
 const freePort = () => new Promise(resolve => {
   const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
@@ -34,7 +36,9 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     const errors = [];
     // A fresh browser with a fingerprint reader; rpId can't be an IP address, so the address is localhost.
     const fresh = async hasPrf => {
-      const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await context.addInitScript(english);
+      const page = await context.newPage();
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()); });
       const cdp = await page.context().newCDPSession(page);
@@ -46,6 +50,7 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
       return page;
     };
     const gate = page => page.frameLocator('#unlock');
+
     const button = (page, name) => gate(page).getByRole('button', { name, exact: true });
     const refused = (page, text) => gate(page).locator('#error').filter({ hasText: text }).waitFor({ timeout: 30000 });
     const type = async (page, passphrase) => {
@@ -57,6 +62,29 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
       await gate(page).locator(`${form} [name="again"]`).fill(again);
       await button(page, name).click();
     };
+    // A first visit is in Hebrew, right to left; the switch changes it without a reload.
+    const first = await (await browser.newContext()).newPage();
+    first.on('pageerror', e => errors.push(e.message));
+    await first.goto(`http://localhost:${port}/`);
+    const shows = async (lang, dir, heading) => {
+      await gate(first).getByRole('heading', { name: heading }).waitFor();
+      assert.deepStrictEqual(await gate(first).locator('html').evaluate(h => [h.lang, h.dir]), [lang, dir]);
+      assert.strictEqual(await gate(first).locator(`[data-lang="${lang}"]`).getAttribute('aria-pressed'), 'true');
+    };
+    await shows('he', 'rtl', 'בחרו ביטוי סיסמה');
+    await gate(first).locator('[data-lang="en"]').click();
+    await shows('en', 'ltr', 'Choose a passphrase');
+    await first.waitForFunction(() => document.documentElement.lang === 'en');
+    await gate(first).locator('[data-lang="he"]').click();
+    await shows('he', 'rtl', 'בחרו ביטוי סיסמה');
+    await choose(first, '#new-passphrase', PASSPHRASE, PASSPHRASE, 'המשך');
+    await first.locator('#unlock').waitFor({ state: 'detached', timeout: 90000 });
+    await first.reload();
+    await gate(first).locator('#open-passphrase').waitFor();
+    assert(!await gate(first).locator('[data-lang="en"]').isVisible());
+    await first.context().close();
+    console.log('OK Hebrew on a first visit, and the switch changes it, only before there is an account');
+
     /** First start up to the unlocked app; with or without a passkey that works. */
     const setUp = async (page, hasPrf) => {
       await choose(page, '#new-passphrase', 'short', 'short', 'Continue');
@@ -420,6 +448,7 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
 
     const visit = async (userAgent, script) => {
       const context = await browser.newContext({ userAgent });
+      await context.addInitScript(english);
       if (script) await context.addInitScript(script);
       const page = await context.newPage();
       page.on('pageerror', e => errors.push(e.message));

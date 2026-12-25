@@ -50,7 +50,7 @@ function answer(host, url, body) {
     const [y, m, d] = today.split('-');
     return JSON.parse(body).oId.startsWith('5') ? { Items: [] } : { Items: [{ CloseRate: 12345, TradeDate: `${d}/${m}/${y}` }] };
   }
-  if (u.pathname === '/api/v1/funds/mutual/5112233') return { Name: 'Example TASE fund' };
+  if (/^\/api\/v1\/funds\/mutual\/51122\d\d$/.test(u.pathname)) return { Name: 'Example TASE fund' };
   if (host === 'maya.tase.co.il') return [{ sellPrice: 12.5, tradeDate: `${today}T00:00:00` }];
   if (u.pathname.endsWith('package_show')) return { result: { resources: [{ id: 'r1', datastore_active: true, name: 'data' }] } };
   const filters = u.searchParams.get('filters');
@@ -122,6 +122,7 @@ try {
   await sleep(1000);
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addInitScript(() => { localStorage.lang ||= 'en'; });  // the checks read English
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -298,6 +299,19 @@ f"{len(kept) / 1e6:.1f} MB database, copy {took * 1000:.1f} ms, {conn.execute('S
   await settled();
   assert.deepEqual(asked, []);
   console.log(`OK a number typed, found (${shown.replace(/\s+/g, ' ')}), saved with units, on the home screen; reopened with no calls`);
+
+  // A tap that fetches is undone and tried again; the language picked before it stays.
+  await inPage('/settings/language', { language: 'he' });
+  asked = [];
+  await open('/accounts/add?g=long_term');
+  await app.locator('form.fund-form input[name="symbol"]').fill('5112244');
+  await app.locator('[data-lookup-result]').getByText('Example TASE fund').waitFor();
+  assert.ok(asked.length, 'it had to fetch');
+  await open('/');
+  assert.equal(await app.locator('html').getAttribute('lang'), 'he');
+  console.log('OK Hebrew picked in Settings stays through a tap that fetches');
+  await inPage('/settings/language', { language: 'en' });
+  await open('/');
 
   offline = true;
   await reopen();

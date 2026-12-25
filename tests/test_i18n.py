@@ -1,4 +1,5 @@
 """Hebrew: each person's language, right to left, and a list of what still needs translating."""
+import json
 import pathlib
 import re
 
@@ -143,11 +144,14 @@ def test_the_script_words_come_before_any_script_that_reads_them(client):
     assert page.index('id="words"') < page.index("add-several.js") and page.index('id="words"') < page.index("fund-lookup.js")
 
 
-def test_signed_out_pages_follow_the_browser(client):
+def test_signed_out_pages_are_hebrew_until_english_is_picked(client):
+    client.cookies.clear()
     for path in ("/login", "/register?code=x"):
-        page = client.get(path, headers={"Accept-Language": "he-IL,he;q=0.9"}).text
-        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Alloc", "Face ID"}), path
-        assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "en-US"}).text
+        page = client.get(path, headers={"Accept-Language": "en-US"}).text
+        assert '<html lang="he" dir="rtl">' in page and not _english_left(page, {"Alloc", "Face ID", "English"}), path
+        client.cookies.set("lang", "en", domain="testserver.local")
+        assert '<html lang="en" dir="ltr">' in client.get(path, headers={"Accept-Language": "he-IL"}).text
+        client.cookies.clear()
 
 
 def test_setup_has_no_english_left_in_hebrew(client):
@@ -156,7 +160,7 @@ def test_setup_has_no_english_left_in_hebrew(client):
     client.users["Alex"]["language"] = "he"
     for step in ("welcome", "goals", "comfort", "split", "accounts", "funds", "review"):
         page = client.get(f"/setup?step={step}")
-        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Alloc", "IRA"}), (step, _english_left(page.text, set()))
+        assert page.status_code == 200 and not _english_left(page.text, {"Alex", "Partner", "Alloc", "IRA", "English"}), (step, _english_left(page.text, set()))
 
 
 def test_typed_goal_names_and_lists_in_setup():
@@ -164,3 +168,22 @@ def test_typed_goal_names_and_lists_in_setup():
     assert i18n.tr("Car (by 2030)", "he") == "רכב (עד 2030)"
     assert i18n.tr("Buy a car: the year should be 2026 or later.", "he") == "Buy a car: השנה צריכה להיות 2026 או מאוחר יותר."
     assert i18n.tr("Stocks 60%", "he") == "מניות 60%" and i18n.tr("Cash 10%", "he") == "מזומן 10%"
+
+
+def test_every_text_on_the_phone_screens_has_hebrew():
+    web = TEMPLATES.parent.parent / "web"
+    words = json.loads(re.search(r"var HE = (\{.*?\n  \});", (web / "words.js").read_text(), re.S)[1])
+    shown = set()
+    for name in ("index.html", "unlock.html", "update.html"):
+        html = re.sub(r"<(script|style)\b.*?</\1>|<!.*?>|<p lang=\"he\".*?</p>", "", (web / name).read_text(), flags=re.S)
+        shown |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html))
+        shown |= {text.strip() for text in re.split(r"<[^>]+>", html)}
+    for name in ("router.js", "unlock.js", "store.js", "keys.js"):
+        code = re.sub(r"^\s*//.*$| // .*$", "", (web / name).read_text(), flags=re.M)
+        # Messages: a literal that starts with a capital and has a space, or is given to Error, a label or fail().
+        for pattern in (r"""(['"`])([A-Z](?:(?!\1).)* (?:(?!\1).)*)\1""",
+                        r"""(?:Error\(|textContent: |textContent = |fail\(|alertWith\([^,]*, )(['"`])((?:(?!\1).)+)\1"""):
+            shown |= {re.sub(r"\$\{[^}]*\}", "{x}", m[1]).strip() for m in re.findall(pattern, code)}
+    shown -= {"", "Alloc", "English", "עברית", "Failed:"}  # "Failed:" gets its reason added
+    missing = sorted(shown - set(words))
+    assert not missing, "No Hebrew yet for:\n" + "\n".join(missing)

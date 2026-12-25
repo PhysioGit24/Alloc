@@ -13,6 +13,7 @@
   <button type="button" id="register" class="primary">{{ _('Create passkey') }}</button>
   <p id="msg" class="error" role="alert"></p>
   {% endif %}
+  {% include "_lang_switch.html" %}
 </section>
 {% if valid %}
 <script src="/static/webauthn.js"></script>
