@@ -110,9 +110,11 @@ def test_points_sit_at_their_real_dates_and_gaps_are_dashed():
 
 def test_axis_has_amounts_and_starts_at_zero_only_when_that_is_honest():
     near = band_chart({"S": [("2026-10-01", 740_000_00), ("2026-10-05", 760_000_00)]})
-    assert near["y_ticks"][0]["label"] == "₪740K" and near["area"] is None
+    assert near["y_ticks"][0]["label"] == "₪740K" and near["area"]
     wide = band_chart({"S": [("2026-10-01", 100_000_00), ("2026-10-05", 760_000_00)]})
     assert wide["y_ticks"][0]["label"] == "₪0" and wide["area"]
+    gapped = band_chart({"S": [("2026-01-01", 1), ("2026-06-01", 2)]})
+    assert gapped["area"] is None
 
 
 def test_a_range_has_three_or_four_ticks_and_names_its_line_ends():

@@ -9,9 +9,12 @@
     {% for t in chart.y_ticks %}
     <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
     {% endfor %}
-    <line class="gridline" x1="{{ chart.right }}" x2="{{ chart.right }}" y1="{{ chart.top }}" y2="{{ chart.baseline }}"></line>
+    <line class="gridline" x1="{{ chart.left }}" x2="{{ chart.left }}" y1="{{ chart.top }}" y2="{{ chart.baseline }}"></line>
     {% if chart.band %}<polygon class="band" points="{{ chart.band }}"></polygon>{% endif %}
-    {% if chart.area %}<polygon class="area" points="{{ chart.area }}"></polygon>{% endif %}
+    {% if chart.area %}
+    <defs><linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".35"></stop><stop offset="1" stop-opacity="0"></stop></linearGradient></defs>
+    <polygon class="area" points="{{ chart.area }}" fill="url(#area-fill)"></polygon>
+    {% endif %}
     {% for s in chart.series %}
     <g class="{{ ('mid' if s.name == chart.mid else 'edge') if chart.band else 'c' ~ s.color }}">
       {% for pts in s.gaps %}<polyline class="line gap" points="{{ pts }}"></polyline>{% endfor %}
@@ -20,7 +23,7 @@
     </g>
     {% endfor %}
     {% for x, y in chart.marks %}<circle class="ring" cx="{{ x }}" cy="{{ y }}" r="7"></circle>{% endfor %}
-    {% for t in chart.y_ticks %}<text class="label amount" x="{{ chart.right + 10 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
+    {% for t in chart.y_ticks %}<text class="label amount end" x="{{ chart.left - 10 }}" y="{{ t.y }}">{{ t.label }}</text>{% endfor %}
     {% for e in chart.ends %}<text class="label end line-end{{ ' mid' if e.mid }}" x="{{ chart.right - 6 }}" y="{{ e.y }}">{{ e.name|tr }} {{ e.amount }}</text>{% endfor %}
     {% for t in chart.x_ticks %}<text class="label {{ t.anchor }}" x="{{ t.x }}" y="{{ chart.height - 8 }}">{{ t.label|tr }}</text>{% endfor %}
     <line class="cursor" y1="{{ chart.top }}" y2="{{ chart.baseline }}" x1="0" x2="0"></line>

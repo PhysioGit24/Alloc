@@ -54,7 +54,7 @@ hand-moved chart axis.
 - [x] 5. Bars without inline styles (CSP): liquidity bar drawn as SVG pieces in percent units,
       longest first so each tucks under the one before; meters with rounded fill; mirrored in
       Hebrew. Test: unit test of the piece widths; screenshot en/he.
-- [ ] 6. Charts: amount axis on the left in `charts.py` and `_line_chart.html`, green fill shown,
+- [x] 6. Charts: amount axis on the left in `charts.py` and `_line_chart.html`, green fill shown,
       `chart.js` read-out still lines up. Other charts (bands, year bars, pies) take the new colors.
       Test: chart tests updated; drag the chart in Playwright and check the read-out date.
 - [ ] 7. Page-by-page pass over all 38 templates in English and Hebrew, phone and desktop,

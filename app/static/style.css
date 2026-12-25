@@ -363,7 +363,8 @@ svg.chart .gridline, svg.chart .axis { stroke: var(--line); stroke-width: 1; }
 svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 svg.chart .line.gap { stroke-width: 2; stroke-dasharray: 2 8; }
 svg.chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
-svg.chart .area { fill: var(--accent-soft); stroke: none; }
+svg.chart .area { stroke: none; }  /* filled by the gradient in _line_chart.html */
+svg.chart stop { stop-color: var(--accent); }
 svg.chart .band { fill: var(--accent); opacity: .16; stroke: none; }
 svg.chart .edge .line { stroke-width: 1; opacity: .55; }
 svg.chart .c1 .line { stroke: var(--series-2); } svg.chart .c1 .dot { fill: var(--series-2); }
@@ -737,14 +738,13 @@ table.t th a { display: block; padding: 12px 0; }
 svg.spark { width: 56px; height: 14px; } svg.spark polyline { fill: none; stroke: var(--muted); stroke-width: 1; }
 .total-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; font-size: 13px; }
 
-/* Charts in the trading look: thin accent line, ₪ scale on the right. */
-svg.chart .line { stroke: var(--accent); stroke-width: 1.5; }
-svg.chart .area { fill: none; }
+/* Charts: accent line, ₪ scale on the left (time runs left to right in Hebrew too). */
+svg.chart .line { stroke: var(--accent); stroke-width: 2.5; }
 svg.chart .dot { fill: var(--accent); stroke: var(--bg); }
 svg.chart .ring { fill: var(--bg); stroke: var(--good); stroke-width: 1.5; }
 svg.chart .label { font-size: 12px; }
 @media (max-width: 640px) {
-  svg.chart .label { font-size: 20px; } svg.chart .line { stroke-width: 3; } svg.chart .ring { stroke-width: 3; r: 11px; }
+  svg.chart .label { font-size: 24px; } svg.chart .line { stroke-width: 4; } svg.chart .ring { stroke-width: 3; r: 11px; }
 }
 
 /* The monthly session: one task, with an exit and a dock instead of tabs. */

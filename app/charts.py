@@ -76,7 +76,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         lo = 0
     step = _nice_step(lo, hi)
     lo, hi = math.floor(lo / step) * step, math.ceil(hi / step) * step
-    pad_l, pad_r, pad_t, pad_b = 10, 100, 18, 40  # room for the ₪ scale on the right, dates below
+    pad_l, pad_r, pad_t, pad_b = 100, 10, 18, 40  # room for the ₪ scale on the left, dates below
 
     def x_at(pos):
         return round(pad_l + (pos - xs[0]) / (xs[-1] - xs[0]) * (width - pad_l - pad_r), 1)
@@ -134,9 +134,9 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         "width": width, "height": height, "left": pad_l, "right": width - pad_r, "top": pad_t, "baseline": height - pad_b,
         "series": drawn, "lines": {n: join(c) for n, c in coords.items()},
         "band": band, "ends": ends, "mid": names[len(names) // 2],
-        # Filling down to the axis is only honest when the axis starts at zero.
+        # A soft fill under a single line; not across a gap, where there is no data to fill.
         "area": f"{pad_l},{height - pad_b} {join(coords[names[0]])} {width - pad_r},{height - pad_b}"
-                if len(names) == 1 and lo == 0 and not breaks else None,
+                if len(names) == 1 and not breaks else None,
         "y_ticks": [{"y": y_at(t), "label": short_money(t, step)} for t in ticks],
         "x_ticks": [{"x": x, "label": t, "anchor": a} for x, t, a in x_ticks],
         "has_gap": bool(breaks),
