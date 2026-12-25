@@ -27,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import i18n
 from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
 from . import portfolio as pm
-from .charts import band_chart, pie_chart, year_bars, stacked_bar
+from .charts import band_chart, percents, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
 from . import sources
 from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
@@ -314,7 +314,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     def render(request, name, user, **ctx):
         rules = HE_RULES if i18n.lang_of(user) == "he" else {}
-        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **rules, **ctx})
+        as_of = pm.prices_as_of(conn)  # the banner's "Updated" date
+        stale = bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat()
+        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(),
+                                                          "updated": as_of, "updated_stale": stale, **rules, **ctx})
 
     app.include_router(auth.router)
 
@@ -323,7 +326,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         name = db.app_name()
         return JSONResponse({
             "name": name, "short_name": name if len(name) <= 12 else name.split()[-1][:12], "start_url": "/", "display": "standalone",
-            "background_color": "#0b0e11", "theme_color": "#0b0e11",
+            "background_color": "#111714", "theme_color": "#111714",
             "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"},
                       {"src": "/static/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, media_type="application/manifest+json")
 
@@ -445,23 +448,23 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             with transaction(conn):
                 db.set_setting(conn, f"welcomed:{user['id']}", date.today().isoformat())
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
-        as_of = pm.prices_as_of(conn)
 
         liquid = pm.liquidity(conn, values)
-        parts = [("Available now", liquid["available"]), ("Invested, can sell", liquid["invested"]),
-                 ("Locked", liquid["locked"])]
-        bar = stacked_bar([v for _, v in parts])
+        parts = [("Available now", liquid["available"], "Emergency fund and short-term savings"),
+                 ("Invested, can sell", liquid["invested"], "Long-term savings and unlocked Hishtalmut funds"),
+                 ("Locked", liquid["locked"], "Pension, IRA and Hishtalmut funds still locked")]
+        values_by_part = [p[1] for p in parts]
+        bar = stacked_bar(values_by_part)
 
         return render(
             request, "overview.html", user,
-            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
+            liquidity=list(zip(parts, percents(values_by_part))) if bar else None, bar=bar, unlocks=liquid["unlocks"], undated=liquid["undated"],
             has_items=bool(conn.execute("SELECT 1 FROM net_items WHERE active = 1").fetchone()), **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
             ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
-            prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_card, setup_open=setup.is_open(conn), welcome=welcome,
         )
 

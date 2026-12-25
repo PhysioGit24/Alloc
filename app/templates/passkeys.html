@@ -24,12 +24,12 @@
 <section class="card stack">
   <form method="post" action="/passkeys/{{ p.id }}/label" class="stack">
     <label>{{ _('Name') }} <input name="label" maxlength="60" value="{{ p.label or '' }}" placeholder="{{ _('Passkey') }}"></label>
-    <button>{{ _('Save') }}</button>
+    <button class="secondary">{{ _('Save') }}</button>
   </form>
   {% if p.id == current %}<p><strong>{{ _('Used for this sign-in') }}</strong></p>{% endif %}
   <p class="muted">{{ _('Added {date}', date=p.created_at[:10]|date_label) }} ·
     {% if p.last_used_at %}{{ _('Last used {date}', date=p.last_used_at[:10]|date_label) }}{% else %}{{ _('Not used to sign in yet') }}{% endif %}</p>
-  <form method="post" action="/passkeys/{{ p.id }}/remove"><button>{{ _('Remove') }}</button></form>
+  <form method="post" action="/passkeys/{{ p.id }}/remove"><button class="secondary">{{ _('Remove') }}</button></form>
 </section>
 {% endfor %}
 <form method="post" action="/passkeys/add" class="card stack">
@@ -41,13 +41,13 @@
   <h2>{{ _('Invite your partner') }}</h2>
   <p class="muted">{{ _('They get their own sign-in and see the same household. The link works once, for 24 hours.') }}</p>
   <label>{{ _('Their name') }} <input name="name" required maxlength="40" autocomplete="off"></label>
-  <button>{{ _('Make an invitation link') }}</button>
+  <button class="secondary">{{ _('Make an invitation link') }}</button>
 </form>
 {% endif %}
 {% for o in others %}
 <form method="post" action="/passkeys/recover/{{ o.id }}" class="card stack">
   <p class="muted">{{ _("If {name} can't sign in, make a link that works once, for 24 hours. They will see that you did.", name=o.name) }}</p>
-  <button>{{ _('Make a recovery link for {name}', name=o.name) }}</button>
+  <button class="secondary">{{ _('Make a recovery link for {name}', name=o.name) }}</button>
 </form>
 {% endfor %}
 {% endblock %}

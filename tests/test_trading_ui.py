@@ -24,7 +24,7 @@ def test_sparkline_and_buy_marks():
     chart = band_chart({"Price": [("2026-01-01", 100), ("2026-02-01", 110), ("2026-03-01", 120)]},
                        marks=("2025-12-01", "2026-02-15"))
     assert chart["marks"] == [chart["series"][0]["dots"][1]]  # a buy before the line starts isn't drawn
-    assert chart["right"] == chart["width"] - 100  # the ₪ scale sits on the right
+    assert chart["left"] == 100  # the ₪ scale sits on the left
 
 
 def _account(db, name, bucket, portfolio="", symbol="", balance=0):

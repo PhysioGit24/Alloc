@@ -3,7 +3,7 @@
 {% block content %}
 <h1>{{ _('Activity log') }}</h1>
 <p class="muted">{{ _('Every sign-in and change, newest first. This log cannot be edited.') }}</p>
-<table><thead><tr><th>{{ _('When (UTC)') }}</th><th>{{ _('Who') }}</th><th>{{ _('What') }}</th><th>{{ _('Detail') }}</th></tr></thead><tbody>
-{% for r in rows %}<tr><td>{{ r.ts[:16]|replace('T', ' ') }}</td><td><bdi>{{ r.user }}</bdi></td><td><code>{{ r.action }}</code></td><td class="muted"><bdi dir="ltr">{{ r.detail }}</bdi></td></tr>{% endfor %}
+<table class="audit"><thead><tr><th>{{ _('When (UTC)') }}</th><th>{{ _('Who') }}</th><th>{{ _('What') }}</th><th>{{ _('Detail') }}</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><span class="day">{{ r.ts[:10] }}</span> {{ r.ts[11:16] }}</td><td><bdi>{{ r.user }}</bdi></td><td><code>{{ r.action }}</code></td><td class="muted"><bdi dir="ltr">{{ r.detail }}</bdi></td></tr>{% endfor %}
 </tbody></table>
 {% endblock %}

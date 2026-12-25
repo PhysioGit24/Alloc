@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 
 from app import history, projection, year
-from app.charts import band_chart, pie_chart, short_money, year_bars
+from app.charts import band_chart, pie_chart, short_money, stacked_bar, year_bars
 
 
 def account(conn, name, bucket="long_term", active=1):
@@ -110,9 +110,11 @@ def test_points_sit_at_their_real_dates_and_gaps_are_dashed():
 
 def test_axis_has_amounts_and_starts_at_zero_only_when_that_is_honest():
     near = band_chart({"S": [("2026-10-01", 740_000_00), ("2026-10-05", 760_000_00)]})
-    assert near["y_ticks"][0]["label"] == "₪740K" and near["area"] is None
+    assert near["y_ticks"][0]["label"] == "₪740K" and near["area"]
     wide = band_chart({"S": [("2026-10-01", 100_000_00), ("2026-10-05", 760_000_00)]})
     assert wide["y_ticks"][0]["label"] == "₪0" and wide["area"]
+    gapped = band_chart({"S": [("2026-01-01", 1), ("2026-06-01", 2)]})
+    assert gapped["area"] is None
 
 
 def test_a_range_has_three_or_four_ticks_and_names_its_line_ends():
@@ -192,3 +194,9 @@ def test_swapping_funds_is_not_a_gain(client):
     assert history.timeline(db) == [("2026-10-19", 88_000_00), (today, 82_000_00)]
     put(old, "active", "1")  # brought back with the balance it had
     assert history.timeline(db)[-1] == (today, 170_000_00)
+
+
+def test_liquidity_pieces_end_where_their_part_does_longest_first():
+    assert stacked_bar([1, 1, 2]) == [(2, 100.0), (1, 50.0), (0, 25.0)]
+    assert stacked_bar([1, 0, 2]) == [(2, 100.0), (0, 33.33)]  # an empty part draws nothing
+    assert stacked_bar([0, 0, 0]) is None

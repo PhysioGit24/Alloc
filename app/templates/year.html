@@ -18,6 +18,7 @@
   <ul class="plain">{% for b, amt in s.alloc.by_bucket.items() %}<li>{{ BUCKETS[b]|tr }}: {{ amt|money }}</li>{% endfor %}</ul>
   {% set chart = year_bars(s.year, s.alloc.by_month) %}
   {% if chart %}
+  <div class="chart-wrap">
   <svg class="chart bars" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
        aria-label="{{ _('Saved each month:') }}{% for b in chart.bars if b.value %} {{ b.label|tr }} {{ b.value|money }}{{ ',' if not loop.last }}{% endfor %}">
     {% for b in chart.bars %}<g><title>{{ b.label|tr }}: {{ b.value|money }}</title>
@@ -26,6 +27,7 @@
     <line x1="0" y1="{{ chart.baseline }}" x2="{{ chart.width }}" y2="{{ chart.baseline }}" class="axis"></line>
     <text class="label strong {{ chart.best.anchor }}" x="{{ chart.best.at }}" y="{{ chart.best.y - 8 }}">{{ chart.best.text }}</text>
   </svg>
+  </div>
   {% endif %}
   <details class="sub">
     <summary>{{ _('Savings rate') }}</summary>

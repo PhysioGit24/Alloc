@@ -9,7 +9,7 @@
   <p class="amount">{{ total_value|money }}</p>
   {% if total_gl %}
   <p class="muted">{{ (total_gl.text|tr|capitalize) ~ ':' if total_gl.since else _('Invested {amount} ·', amount=total_invested|money) }}
-    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ total_gl.gain|money(sign=True) }} ({{ total_gl.pct|pct }})</span>{% if total_gl.partial %}{{ _(' on the funds held in units') }}{% endif %}</p>
+    <span class="{{ 'state ok' if total_gl.gain >= 0 else 'state below' }}">{{ total_gl.gain|money(sign=True) }} <bdi dir="ltr">({{ total_gl.pct|pct }})</bdi></span>{% if total_gl.partial %}{{ _(' on the funds held in units') }}{% endif %}</p>
   {% endif %}
 
   {% if chart %}
@@ -21,7 +21,7 @@
       {% for s in chart.slices %}
       <li><span class="swatch s{{ s.color }}"></span>
         <span class="name"><bdi>{{ s.label }}</bdi>{% if s.ticker %} <span class="ticker">{{ s.ticker }}</span>{% endif %}</span>
-        <span class="num">{{ s.value|money }} <span class="muted">({{ s.pct }}%)</span></span></li>
+        <span class="num">{{ s.value|money }} <bdi dir="ltr" class="muted">({{ s.pct }}%)</bdi></span></li>
       {% endfor %}
     </ul>
   </div>

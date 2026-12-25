@@ -72,6 +72,9 @@ HE = {
     "At retirement, expected": "בפרישה, בתרחיש הצפוי", "in {duration}": "בעוד {duration}",
     "Range {low} to {high}": "טווח: {low} עד {high}", "about {amount} a month": "בערך {amount} בחודש",
     "What if?": "מה אם?", "Ours to use": "זמין לנו", "When you can use it": "מתי אפשר להשתמש",
+    "Emergency fund and short-term savings": "קרן חירום וחיסכון לטווח קצר",
+    "Long-term savings and unlocked Hishtalmut funds": "חיסכון לטווח ארוך וקרנות השתלמות נזילות",
+    "Pension, IRA and Hishtalmut funds still locked": "פנסיה, IRA וקרנות השתלמות שעדיין לא נזילות",
     "Available now": "זמין עכשיו", "Invested, can sell": "מושקע, אפשר למכור", "Locked": "נעול",
     "Savings only. Other assets and debts are on {page}.": "חסכונות בלבד. נכסים וחובות אחרים נמצאים ב{page}.",
     "{amount} unlocks in {year}": "{amount} ישתחררו ב־{year}",
@@ -523,7 +526,7 @@ HE = {
     # Trading layout: tabs, today's map, the Funds table, a fund's page and the session's confirm step
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
     "Hishtalmut / IRA": "השתלמות / IRA", "1M": "חודש", "1Y": "שנה",
-    "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
+    "Updated: {date}": "עודכן: {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
     "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Bigger = more of your money · red/green = today's move": "גדול יותר = חלק גדול יותר מהכסף · אדום/ירוק = התנועה היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}",

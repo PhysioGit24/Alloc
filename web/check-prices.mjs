@@ -316,15 +316,16 @@ f"{len(kept) / 1e6:.1f} MB database, copy {took * 1000:.1f} ms, {conn.execute('S
   offline = true;
   await reopen();
   await settled();
-  const then = await home();
+  await home();
   assert.equal(await total() - before, 50000);
-  assert.match(then, /Prices (as of |from )?\S/);
+  const dated = await app.locator('header.app-bar .status').innerText();
+  assert.match(dated, /^(Updated: |Prices from )\S/);
   assert.equal(await page.locator('#alert').isVisible(), false);
   const missed = JSON.parse((await inPage('/funds/lookup?q=1234567')).text);
   assert.match(missed.message, /by hand/);
   assert.equal((await inPage('/accounts', { name: 'By hand', bucket: 'long_term', balance: '250' })).status, 200);
   assert.equal(await total() - before, 50250);
-  console.log(`OK offline: ${then.match(/Prices [^\n]*/)[0]}, the value stays, no error, and a fund is added by hand`);
+  console.log(`OK offline: ${dated}, the value stays, no error, and a fund is added by hand`);
   offline = false;
 
   assert.deepEqual(errors, []);

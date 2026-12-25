@@ -31,7 +31,7 @@
       {% for s in b.chart.slices %}
       <li><span class="swatch s{{ s.color }}"></span>
         <span class="name">{{ s.label|tr }}</span>
-        <span class="num">{{ s.value|money }} <span class="muted">({{ s.pct }}%)</span></span></li>
+        <span class="num">{{ s.value|money }} <bdi dir="ltr" class="muted">({{ s.pct }}%)</bdi></span></li>
       {% endfor %}
     </ul>
   </div>
