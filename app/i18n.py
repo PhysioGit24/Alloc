@@ -523,7 +523,7 @@ HE = {
     # Trading layout: tabs, today's map, the Funds table, a fund's page and the session's confirm step
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
     "Hishtalmut / IRA": "השתלמות / IRA", "1M": "חודש", "1Y": "שנה",
-    "Prices {date}": "מחירים {date}", "Prices from {date}": "מחירים מ־{date}", "After tax": "אחרי מס",
+    "Updated: {date}": "עודכן: {date}", "After tax": "אחרי מס",
     "Touch and drag the chart to read any day.": "געו בגרף וגררו כדי לקרוא כל יום.", "Hover the chart to read any day.": "העבירו את העכבר על הגרף כדי לקרוא כל יום.",
     "Today's map": "המפה של היום", "Bigger = more of your money · red/green = today's move": "גדול יותר = חלק גדול יותר מהכסף · אדום/ירוק = התנועה היום",
     "All goals": "כל היעדים", "goal {amount}": "יעד {amount}",

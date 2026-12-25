@@ -26,6 +26,10 @@
   </aside>
   {% endif %}
   <div class="content">
+    <header class="topbar app-bar">
+      <span class="mark"><img src="/static/icon.svg" alt="" width="30" height="30">{{ APP_NAME }}</span>
+      {% if updated %}<span class="status{{ ' stale' if updated_stale }}"><span class="sq" aria-hidden="true"></span>{{ _('Updated: {date}', date=updated) }}</span>{% endif %}
+    </header>
     <main class="{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
     </main>

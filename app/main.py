@@ -299,7 +299,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     def render(request, name, user, **ctx):
         rules = HE_RULES if i18n.lang_of(user) == "he" else {}
-        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(), **rules, **ctx})
+        as_of = pm.prices_as_of(conn)  # the banner's "Updated" date
+        stale = bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat()
+        return templates.TemplateResponse(request, name, {"user": user, "today": date.today().isoformat(),
+                                                          "updated": as_of, "updated_stale": stale, **rules, **ctx})
 
     app.include_router(auth.router)
 
@@ -416,7 +419,6 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             with transaction(conn):
                 db.set_setting(conn, f"welcomed:{user['id']}", date.today().isoformat())
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
-        as_of = pm.prices_as_of(conn)
 
         liquid = pm.liquidity(conn, values)
         parts = [("Available now", liquid["available"]), ("Invested, can sell", liquid["invested"]),
@@ -432,7 +434,6 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             chart=chart, proj=proj, changes=changes, any_estimate=any_estimate,
             ours=ours,
             plans=planner.goal_plans(conn), ticker=pm.ticker(conn),
-            prices_as_of=as_of, prices_stale=bool(as_of) and as_of < (date.today() - timedelta(days=4)).isoformat(),
             year_card=year_card, setup_open=setup.is_open(conn), welcome=welcome,
         )
 

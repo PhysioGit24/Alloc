@@ -602,3 +602,11 @@ def test_activity_log_shows_the_last_fifty_and_the_week_range_is_gone(client):
     log = client.get("/audit").text
     assert "act59" in log and "act09" not in log
     assert "range=1w" not in client.get("/").text
+
+
+def test_banner_shows_the_latest_price_date_on_every_page(client):
+    client.db.execute("INSERT INTO market_data (kind, symbol, date, value, source, fetched_at) VALUES ('price', 'X', '2026-01-02', 1, 't', 'x')")
+    client.db.commit()
+    for path in ("/", "/goals"):
+        page = client.get(path).text
+        assert 'class="topbar app-bar"' in page and "Updated: 2026-01-02" in page, path

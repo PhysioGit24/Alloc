@@ -44,7 +44,7 @@ hand-moved chart axis.
 
 - [x] 1. Tokens and fonts: new dark and light palettes, Rubik and Frank Ruhl Libre, drop the
       square-corner rule. Test: suite passes; screenshot Overview en/he.
-- [ ] 2. Banner on every page: move the topbar into `base.html` with "Updated: {date}" (Hebrew
+- [x] 2. Banner on every page: move the topbar into `base.html` with "Updated: {date}" (Hebrew
       string too), hide its wordmark on desktop where the sidebar shows it. Test: a route test
       that the banner and date render on Overview and one other page.
 - [ ] 3. Shared parts: cards, pill range picker, buttons, inputs, tabs, tables, tab bar, sidebar.
