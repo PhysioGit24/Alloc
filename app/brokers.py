@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import estimates, logic, setup, sources
-from .db import audit, get_setting, now, set_setting, transaction
+from .db import audit, get_setting, local_mode, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -510,8 +510,22 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  (f.cost, cost / f.cost, acc["id"]))
             if f.value is not None:
                 _balance(conn, acc["id"], on, f.value)
+            elif local_mode():  # nothing will price it: sold funds are 0, the rest are typed by hand
+                last = logic.latest_balances(conn).get(acc["id"])
+                if not f.lots:
+                    if not last or last["balance"]:
+                        logic.record_balance(conn, acc["id"], 0, on_date=on)
+                elif not last:
+                    done["unpriced"] = done.get("unpriced", 0) + 1
+                elif acc["invested"] is not None and cost != acc["invested"]:
+                    # move by what was bought or sold, so the gain in shekels stays; `acc` still has the old cost.
+                    # Not _balance: going back to an amount saved earlier today must still be written.
+                    logic.record_balance(conn, acc["id"], max(0, last["balance"] + cost - acc["invested"]), on_date=on)
+                    done["moved"] = done.get("moved", 0) + 1
             elif priced:
                 to_price.append((acc["id"], f.symbol, f.units if f.lots else 0))
+            if local_mode():
+                conn.execute("UPDATE accounts SET price_source = '', shares = NULL WHERE id = ?", (acc["id"],))
         if cash is not None:  # one cash account per broker, found again on the next import
             acc = conn.execute("SELECT id FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1",
                                (f"{label} cash",)).fetchone()
@@ -676,7 +690,7 @@ def add_routes(app, conn, current_user, render) -> None:
         done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
                            cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
-        note = f"&unpriced={done['unpriced']}" if done.get("unpriced") else ""
+        note = "".join(f"&{k}={done[k]}" for k in ("unpriced", "moved") if done.get(k))
         if in_setup:  # imported from inside first-time setup: carry on there
             setup.start(conn)
             return RedirectResponse(f"/setup?step=funds{note}", status_code=303)

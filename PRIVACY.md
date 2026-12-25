@@ -23,6 +23,17 @@ If you connect it, the server talks to `input.riseup.co.il` about your household
 - **The code:** choose only `balances:read` and `budget:read` when you make it. It can read, not move money, and lasts 30 days at most.
 - **Removing it:** tap Disconnect under Settings, RiseUp, then revoke the code at [RiseUp](https://input.riseup.co.il/developer/tokens). Disconnect removes it from this server's database; only revoking stops copies, such as one in an older backup.
 
+## The phone version
+
+The app can also run inside the phone's browser, without a server. The sections above about your server and RiseUp don't apply to it.
+
+- **Where the data is:** one encrypted file in the browser's private storage on that phone.
+- **Encryption:** AES-256-GCM, with a random key made on the phone. That key is stored wrapped by a key made from your passphrase (PBKDF2-SHA-256, 600,000 rounds) and, if you turn it on and the phone supports it, by your passkey (Face ID or fingerprint).
+- **Losing it:** there are no recovery words. If the phone is lost, its browser data is cleared, or you forget the passphrase and have no working passkey, the data is gone unless you have a backup file.
+- **Backups:** a backup is the encrypted database and the passphrase-wrapped key, so it opens with your passphrase on another device. Anyone who has the file can try to guess the passphrase, so choose a long one.
+- **Guessing on the phone:** wrong passphrases bring a growing delay, but someone with the phone can clear that count.
+- **The address serving it:** it sees the requests for the app's files, so your IP address and when. Your data is not sent to it. It does decide what code runs, though, so only use an address you trust: changed code could read your data once you unlock it.
+
 ## Limits
 
 - Anyone who can read the database file, or an unencrypted backup, can read every balance. Use the encrypted volume and encrypted backups described in `deploy/SETUP.md`.

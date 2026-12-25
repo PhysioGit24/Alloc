@@ -11,7 +11,8 @@
   </div>
 </div>
 
-{% if request.query_params.get('unpriced') %}<p class="banner" role="status">{{ _('No current price was found for some funds, so they have no balance yet. Type it on the fund page.') }}</p>{% endif %}
+{% if request.query_params.get('unpriced') %}<p class="banner" role="status">{{ _('Some funds have no balance yet. Type it on the fund page.') if LOCAL_MODE else _('No current price was found for some funds, so they have no balance yet. Type it on the fund page.') }}</p>{% endif %}
+{% if request.query_params.get('moved') %}<p class="banner" role="status">{{ _('Some balances were only moved by what was bought or sold. Update them to what your broker shows now.') }}</p>{% endif %}
 {% if request.query_params.get('imported') %}<p class="banner ok" role="status">{{ _('Imported from the broker file. Check the funds below.') }}</p>{% endif %}
 {% if request.query_params.get('nodate') %}<p class="banner" role="status">{{ _("Saved. There's no price for that purchase date, so the gain counts from the day you entered the fund.") }}</p>{% endif %}
 {% if view == 'broker' %}

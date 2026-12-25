@@ -13,7 +13,7 @@
 {% if request.query_params.get('saved') %}<p class="banner ok">{{ _('Saved.') }}</p>{% endif %}
 
 {% if rows %}
-<p class="muted">{{ _("Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.") }}</p>
+<p class="muted">{% if LOCAL_MODE %}{{ _("Balances are typed by hand: tap a fund's name to change its balance or anything else.") }}{% else %}{{ _("Enter the units you hold and the app works out the value from today's price. Tap a fund's name to change anything else, like the day you bought it.") }}{% endif %}</p>
 <form method="post" action="/accounts/goal/{{ key }}/funds" class="funds-editor" data-targets>
   <ul class="fund-rows">
     {% for r in rows %}{% set f = r.fund %}

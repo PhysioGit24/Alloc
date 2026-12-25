@@ -29,6 +29,16 @@ jobs:
       # Fails when an installed version has a known vulnerability. Covers the app's dependencies and the test tools.
       - run: pip-audit --require-hashes --disable-pip -r requirements-dev.txt
 
+  # The phone version: build it, then use it in a real browser.
+  phone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 web/build.py
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node web/check.js
+
   # The ready-made image, for ordinary computers and for ARM ones such as a Raspberry Pi.
   image:
     needs: pytest

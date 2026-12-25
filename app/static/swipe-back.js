@@ -21,7 +21,7 @@
   }, { passive: true });
   addEventListener("touchend", () => {
     if (x0 === null) return;
-    if (dx > innerWidth / 3) { x0 = null; location.href = back.href; } else reset();
+    if (dx > innerWidth / 3) { x0 = null; back.click(); } else reset();
   });
   addEventListener("touchcancel", reset);
   addEventListener("pageshow", (e) => { if (e.persisted) reset(); }); // coming back via the back-forward cache

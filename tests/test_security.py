@@ -1,4 +1,8 @@
 """Sign-in plumbing: server-side sessions, single-use challenges, rate limits, host check."""
+import os
+import subprocess
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -106,3 +110,9 @@ def test_an_error_page_is_in_the_signed_in_persons_language(raw):
     raw.db.commit()
     page = raw.get("/nothing-here")
     assert page.status_code == 404 and "העמוד לא נמצא" in page.text and "אין כלום בכתובת הזו." in page.text
+
+
+def test_app_imports_without_webauthn():
+    """The phone version has no webauthn package; only the passkey routes may need it."""
+    code = "import sys; sys.modules['webauthn'] = None; import app.main"
+    subprocess.run([sys.executable, "-c", code], check=True, env={**os.environ, "FD_NO_AUTOAPP": "1"})

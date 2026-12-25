@@ -13,6 +13,19 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
+    # The phone version
+    "Some funds have no balance yet. Type it on the fund page.": "לחלק מהקרנות אין עדיין יתרה. הקלידו אותה בדף הקרן.",
+    "Some balances were only moved by what was bought or sold. Update them to what your broker shows now.": "חלק מהיתרות רק עודכנו לפי מה שנקנה או נמכר. עדכנו אותן למה שמופיע אצל הברוקר עכשיו.",
+    "Type the balance to include this in the tax estimate.": "הקלידו את היתרה כדי לכלול את הקרן בהערכת המס.",
+    "Prices aren't looked up on the phone. Type the name and today's balance.": "בטלפון לא בודקים מחירים. הקלידו שם ואת היתרה של היום.",
+    "Fund number or ticker (optional)": "מספר קרן או טיקר (לא חובה)",
+    "Fund number (optional)": "מספר קופה (לא חובה)",
+    "Prices aren't looked up on the phone. After setup, add each fund on the Funds page with today's balance.": "בטלפון לא בודקים מחירים. אחרי ההגדרה הוסיפו כל קרן בעמוד הקרנות, עם היתרה של היום.",
+    "The line grows from here: each balance you type adds a point.": "מכאן הקו גדל: כל יתרה שמקלידים מוסיפה נקודה.",
+    "Balances are typed by hand: tap a fund's name to change its balance or anything else.": "את היתרות מקלידים ידנית: לחצו על שם הקרן כדי לשנות את היתרה או כל פרט אחר.",
+    "Exchange rates aren't looked up on the phone, so this fund can't be saved. Add it by hand.": "בטלפון לא בודקים שערי חליפין, ולכן אי אפשר לשמור את הקרן הזו. הוסיפו אותה ידנית.",
+    "Prices aren't looked up on the phone. After saving, type any missing balance on the fund's page.": "בטלפון לא בודקים מחירים. אחרי השמירה הקלידו בעמוד הקרן כל יתרה שחסרה.",
+    "The file has no units, and prices aren't looked up on the phone, so type each fund's units in the preview.": "בקובץ אין יחידות, ובטלפון לא בודקים מחירים, ולכן הקלידו את היחידות של כל קרן בתצוגה המקדימה.",
     # Money taken out
     "Type an amount such as 3,000. To record money taken out, use the toggle below.": "הקלידו סכום כמו 3,000. כדי לרשום כסף שהוצא, השתמשו במתג שלמטה.",
     "That's more than usual. Did you mean {amount}?": "זה יותר מהרגיל. התכוונתם ל־{amount}?",
@@ -32,7 +45,7 @@ HE = {
     "Home": "בית", "Session": "פגישה", "More": "עוד",
     "Color theme": "ערכת צבעים", "Auto": "אוטומטי", "Light": "בהיר", "Dark": "כהה",
     # Footer
-    "Signed in as {name}": "החשבון של {name}", "Activity log": "יומן פעילות", "Sign out": "יציאה",
+    "Signed in as {name}": "החשבון של {name}", "Activity log": "יומן פעילות", "Sign out": "יציאה", "Lock": "נעילה",
     # Disclaimer
     "This app follows the rules and targets you set. It is not investment, tax or pension advice.":
         "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה.",
@@ -606,6 +619,7 @@ HE = {
     "After signing in, come back to Your passkeys from Settings.": "אחרי הכניסה, חוזרים אל מפתחות הגישה שלכם דרך ההגדרות.",
     "Sign out and sign in again": "יציאה וכניסה מחדש",
     "Your passkeys": "מפתחות הגישה שלכם",
+    "Passphrase and Face ID": "ביטוי סיסמה ו-Face ID",
     "Passkey": "מפתח גישה",
     "Dismiss": "סגירה",
     "A recovery link was made for you on {date}.": "ב־{date} נוצר עבורכם קישור שחזור.",

@@ -143,6 +143,10 @@ def fund_tax(conn, account, value: int, today: str | None = None) -> dict:
     from_date = bool(account["invested_date"] and account["shares"] and account["tracked_basis"]
                      and account["tracked_since"] == account["invested_date"])
     invested = account["tracked_basis"] if from_date else account["invested"]
+    if invested and estimates.untyped(value, account):
+        out["cost_unknown"] = True
+        out["note"] = "Type the balance to include this in the tax estimate."
+        return out
     if not invested:
         out["cost_unknown"] = True
         out["note"] = "Add the purchase date to include this in the tax estimate."

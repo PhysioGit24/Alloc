@@ -13,21 +13,6 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from webauthn import (
-    generate_authentication_options,
-    generate_registration_options,
-    options_to_json,
-    verify_authentication_response,
-    verify_registration_response,
-)
-from webauthn.helpers import base64url_to_bytes
-from webauthn.helpers.structs import (
-    AuthenticatorSelectionCriteria,
-    PublicKeyCredentialDescriptor,
-    ResidentKeyRequirement,
-    UserVerificationRequirement,
-)
-
 from . import alerts
 from .db import app_name, audit, now, set_setting, transaction
 
@@ -151,6 +136,10 @@ def _check_rate(request: Request) -> None:
 
 @router.post("/register/options")
 async def register_options(request: Request):
+    from webauthn import generate_registration_options, options_to_json
+    from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
+                                          ResidentKeyRequirement, UserVerificationRequirement)
+
     conn = request.state.db
     _check_rate(request)
     body = await request.json()
@@ -183,6 +172,9 @@ async def register_options(request: Request):
 
 @router.post("/register/verify")
 async def register_verify(request: Request):
+    from webauthn import verify_registration_response
+    from webauthn.helpers import base64url_to_bytes
+
     conn = request.state.db
     _check_rate(request)
     challenge = _take_challenge(request, "reg")
@@ -232,6 +224,9 @@ async def register_verify(request: Request):
 
 @router.post("/login/options")
 async def login_options(request: Request):
+    from webauthn import generate_authentication_options, options_to_json
+    from webauthn.helpers.structs import UserVerificationRequirement
+
     _check_rate(request)
     options = generate_authentication_options(
         rp_id=rp_id(), user_verification=UserVerificationRequirement.REQUIRED
@@ -242,6 +237,9 @@ async def login_options(request: Request):
 
 @router.post("/login/verify")
 async def login_verify(request: Request):
+    from webauthn import verify_authentication_response
+    from webauthn.helpers import base64url_to_bytes
+
     conn = request.state.db
     _check_rate(request)
     challenge = _take_challenge(request, "auth")

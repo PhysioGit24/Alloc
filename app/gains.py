@@ -108,7 +108,7 @@ def of(value: int, acc) -> dict | None:
     """{"gain", "pct", "basis", "since"} for one account: from its purchase or entry day when
     it's held in units, else against the money once typed in (`since` is None). None when
     there is nothing to measure against."""
-    if acc is None:
+    if acc is None or estimates.untyped(value, acc):
         return None
     basis, since = (acc["tracked_basis"], acc["tracked_since"]) if _followed(acc) else (acc["invested"], None)
     out = estimates.gain_loss(value, basis)

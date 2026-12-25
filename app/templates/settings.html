@@ -9,13 +9,21 @@
   </div>
   <p class="muted">{{ _("Each of you picks your own.") }}</p>
 </form>
+{% if not LOCAL_MODE %}
 <section class="card">
   <h2><a href="/passkeys">{{ _('Your passkeys') }}</a></h2>
 </section>
+{% else %}
+<section class="card">
+  <h2><a href="/security">{{ _('Passphrase and Face ID') }}</a></h2>
+</section>
+{% endif %}
+{% if not LOCAL_MODE %}
 <section class="card">
   <h2><a href="/settings/riseup">RiseUp</a></h2>
   <p class="muted">{{ _('A suggested monthly amount from your RiseUp data.') }}</p>
 </section>
+{% endif %}
 <form method="post" action="/settings" class="card stack">
   <label>{{ _('Monthly living expenses (₪)') }}
     <input name="monthly_expenses" inputmode="decimal" {{ MONEY_RULE }} required value="{{ '%.0f'|format(values.monthly_expenses|int / 100) }}"></label>
