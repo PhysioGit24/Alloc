@@ -31,12 +31,12 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
 
 ## Steps
 
-- [ ] 1. **Relay.** Forwards only to the hosts in `sources.py`, port 443, and only for the
+- [x] 1. **Relay.** Forwards only to the hosts in `sources.py`, port 443, and only for the
   app's own address. Logs nothing. Limits per visitor on connections, bytes and calls per
   minute. *Test:* `node --test` in `relay/`: other hosts, ports, raw IPs and other web
   origins are refused; limits hold; what the relay receives contains no fund number.
-- [ ] 2. **Phone side.** `web/net.js` `get(requests)`: HTTPS only, the same host list, a
-  20 s limit, certificate checks on. *Test:* `web/check.js` with a fake source: a wrong
+- [x] 2. **Phone side.** `web/net.js` `get(requests)`: HTTPS only, the same host list, a
+  20 s limit, certificate checks on. *Test:* `web/check-net.mjs` with a fake source: a wrong
   certificate is refused, a dead relay gives an error and nothing hangs.
 - [ ] 3. **Feeding Python.** Python can't wait for the network on every phone browser, so
   `web/boot.py` swaps `sources._fetch` for one that reads answers already fetched and

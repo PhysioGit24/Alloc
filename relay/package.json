@@ -1,0 +1,13 @@
+{
+  "name": "relay",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mercuryworkshop/wisp-js": "0.5.4"
+  }
+}

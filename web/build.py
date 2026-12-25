@@ -3,6 +3,7 @@ import hashlib
 import json
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,33 @@ def compiled_zip(name: str, sources: list) -> None:
                     z.write(path, path.relative_to(tmp))
 
 
+def relay_url() -> str:
+    """FD_RELAY_URL, checked: it ends up in a script and in the page's security policy. "" when unset."""
+    url = os.environ.get("FD_RELAY_URL", "")
+    if url and not re.fullmatch(r"(wss://[A-Za-z0-9.-]+|ws://localhost)(:\d+)?(/[A-Za-z0-9._~/-]*)?", url):
+        sys.exit("FD_RELAY_URL must be a wss:// address (ws://localhost for tests)")
+    return url.rstrip("/") + "/" if url else ""  # the relay protocol needs the slash
+
+
+def relay(url: str) -> None:
+    """dist/relay.js always; the files that reach the relay only when one is set."""
+    (DIST / "relay.js").write_text(f"export const RELAY = {json.dumps(url)};\n")
+    for name in ("net.js", "hosts.mjs", "net"):  # left by an earlier build with a relay
+        path = DIST / name
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
+    if not url:
+        return
+    (DIST / "net.js").write_text((WEB / "net.js").read_text().replace("'../relay/hosts.mjs'", "'./hosts.mjs'"))
+    shutil.copy(ROOT / "relay" / "hosts.mjs", DIST / "hosts.mjs")
+    shutil.copytree(WEB / "net", DIST / "net")
+    page = DIST / "index.html"
+    origin = "/".join(url.split("/")[:3])
+    page.write_text(page.read_text().replace("connect-src 'self'", f"connect-src 'self' {origin}"))
+
+
 def service_worker() -> None:
     """sw.js with the list of files to keep on the phone and a version that changes when any of them does."""
     source = (WEB / "sw.js").read_text()
@@ -70,6 +98,7 @@ def service_worker() -> None:
 
 
 def main() -> None:
+    url = relay_url()  # a bad one stops the build before the downloads
     DIST.mkdir(exist_ok=True)
     for name, sha256 in CORE.items():
         save(name, CDN + name, sha256)
@@ -109,6 +138,7 @@ def main() -> None:
                  "compat.js", "update.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"):
         shutil.copy(WEB / name, DIST / name)
     shutil.copytree(ROOT / "app" / "static", DIST / "static", dirs_exist_ok=True)  # CSS, JS, fonts at /static/
+    relay(url)
     service_worker()
     print(f"built {DIST}")
 
