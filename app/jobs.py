@@ -7,9 +7,9 @@
 """
 import argparse
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
-from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list
+from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list, watch
 from .db import audit, get_setting, now, set_setting, transaction
 
 
@@ -206,6 +206,7 @@ def daily(conn, full: bool = False) -> None:
     if full:  # only now, so a run that crashed is repeated in full
         with transaction(conn):
             set_setting(conn, "full_run_day", day)
+    watch.record_run(conn, datetime.fromisoformat(now()))
 
 
 def _apply(conn, full: bool) -> None:
@@ -245,6 +246,8 @@ def check_sources(conn) -> int:
         else:
             check(f"{acc['name']} (fund {acc['symbol']})",
                   lambda a=acc: "latest month %s: %.2f%%" % sources.fetch_fund_returns(a["price_source"], a["symbol"])[-1])
+    measured = watch.rate(conn, datetime.now(timezone.utc))
+    print("30-day price rate: " + ("%.1f%% over %d days" % (measured[0] * 100, measured[1]) if measured else "no data yet"))
     return failures
 
 

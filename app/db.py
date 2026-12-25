@@ -178,6 +178,12 @@ CREATE TABLE IF NOT EXISTS source_status (
     last_ok TEXT,
     last_error TEXT
 );
+-- How many prices in use had been fetched by noon UTC each day (app/watch.py).
+CREATE TABLE IF NOT EXISTS price_runs (
+    day TEXT PRIMARY KEY,
+    fetched INTEGER NOT NULL,
+    total INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fund_list (
     number TEXT PRIMARY KEY,
     name_he TEXT NOT NULL,

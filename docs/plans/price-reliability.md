@@ -36,7 +36,7 @@ where Maya's rows are in ILS, so the backup divides by 100.
       everything; later runs fetch only prices with no success today, then refresh
       alerts and estimates. Test: a second run fetches only what failed, and does
       nothing when all succeeded.
-- [ ] 4. **Measure.** New additive table `price_runs(day, fetched, total)`, updated by each
+- [x] 4. **Measure.** New additive table `price_runs(day, fetched, total)`, updated by each
       run until noon UTC. `check-sources` prints the 30-day rate.
       Test: 15 of 16 is stored; a day with no run counts as 0.
 - [ ] 5. **Watch the updater.** The app process checks hourly and sends one push a day,
