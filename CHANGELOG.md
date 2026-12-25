@@ -7,7 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 ### On a phone, without a server
 
 - The app can run inside the phone's browser, offline, with its data encrypted on that phone (`web/`).
-- There, funds are kept by their balance: no prices or names are looked up, and the pages say so.
+- With a price relay (`relay/`, `FD_RELAY_URL` at build time), funds are added by number or ticker and prices, fund returns and exchange rates update once a day on opening, without the relay seeing which funds; offline the last prices stay with their date
+- Without one, funds are kept by their balance: no prices or names are looked up, and the pages say so
 
 ### More reliable prices
 

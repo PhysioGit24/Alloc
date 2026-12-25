@@ -57,7 +57,7 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
   (`FD_RELAY_URL`), everything stays as it is today. Offline or on failure the last
   prices stay, with their date, and no error is shown.
   *Test:* `tests/test_local_mode.py` both ways, and Playwright.
-- [ ] 6. **Docs.** README (what works, how to run the relay), PRIVACY.md (what the relay
+- [x] 6. **Docs.** README (what works, how to run the relay), PRIVACY.md (what the relay
   and the sources see), CHANGELOG.
 - [ ] 7. Full tests, code review and fixes, a preview over home Wi-Fi with the relay on the
   same computer, Playwright, PR.

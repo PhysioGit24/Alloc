@@ -100,14 +100,35 @@ That's all: prices update by themselves once a day (anything that fails is retri
 
 The same app can also run inside the phone's browser, with nothing to install on a computer. Your data stays on that phone, encrypted, and is opened with a passphrase or with the phone's own unlock. After the first visit it opens without a network. Download a backup from Settings now and then: there is no other copy.
 
+**Prices** need a small relay (below), because a browser can't ask the price sources directly. With one, you add a fund by its number or ticker and units, broker files and setup work as in the server version, and prices, fund returns and exchange rates update once a day when the app is opened (fund fees aren't fetched). Without a network the last prices stay, with their date.
+
+Without a relay, nothing is looked up: type each fund's name and balance by hand, and a broker file can't save a fund in a foreign currency.
+
 What it can't do yet:
 
-- Without a relay (see below), prices don't update and funds, tracks and exchange rates aren't looked up: type each fund's name and balance by hand.
 - No sharing between two people or two devices.
 - No RiseUp and no phone notifications.
-- Without a relay, a broker file that lists a fund in a foreign currency can't save that fund. Add it by hand.
 
-**Prices.** A browser can't ask the price sources directly. Built with `FD_RELAY_URL=wss://…` pointing at `relay/server.mjs`, the phone version looks funds up and updates prices once a day when opened, as the server version does (fund fees excepted). The relay only passes encrypted traffic to the listed price sources: it sees which of them a phone talks to, not which funds or how much.
+### The relay
+
+`relay/server.mjs` passes encrypted traffic between the phone and the price sources listed in `relay/hosts.mjs`, on port 443, and nowhere else. [PRIVACY.md](PRIVACY.md) says what it can see.
+
+```bash
+cd relay && npm ci
+RELAY_ORIGINS=https://app.example.com npm start
+```
+
+| Variable | Meaning |
+|---|---|
+| `RELAY_ORIGINS` | Addresses the app is served from, separated by commas. Anything else is refused, so with none set nothing connects. |
+| `PORT`, `HOST` | Where it listens. Default `8787` on `127.0.0.1`. |
+| `RELAY_IP_HEADER` | Needed behind a reverse proxy, for example `x-forwarded-for`: otherwise every visitor has the proxy's address and they share one visitor's limits. The last value in the header is used, so the proxy must set or append it. Leave it unset without a proxy, or a visitor could make up an address. |
+
+The relay itself speaks plain `ws://`. A page served over HTTPS needs a `wss://` address, so put a reverse proxy with a certificate in front of it. Then build the phone version with that address:
+
+```bash
+FD_RELAY_URL=wss://relay.example.com python web/build.py
+```
 
 It has to be served from an HTTPS address, and there is no public address yet. To build and check it (the build needs Docker):
 

@@ -32,6 +32,10 @@ The app can also run inside the phone's browser, without a server. The sections 
 - **Losing it:** there are no recovery words. If the phone is lost, its browser data is cleared, or you forget the passphrase and have no working passkey, the data is gone unless you have a backup file.
 - **Backups:** a backup is the encrypted database and the passphrase-wrapped key, so it opens with your passphrase on another device. Anyone who has the file can try to guess the passphrase, so choose a long one.
 - **Guessing on the phone:** wrong passphrases bring a growing delay, but someone with the phone can clear that count.
+- **Price relay (only if the app was built with one):** the phone encrypts its requests all the way to each price source, and the relay passes the bytes on.
+  - The relay sees: the phone's network address, which price site it talks to, when, how many connections and how much data. From the amount of data someone could guess roughly how many funds you follow.
+  - The relay can't see: which funds, units, amounts or names. It keeps addresses in memory to limit use and writes nothing to disk or a log. Whoever hosts it, or a proxy in front of it, may keep logs of their own.
+  - The price sites see: a request for a fund number or ticker, sometimes with a date (such as a purchase date), coming from the relay's address and not the phone's. Units, amounts and names you typed are not sent.
 - **The address serving it:** it sees the requests for the app's files, so your IP address and when. Your data is not sent to it. It does decide what code runs, though, so only use an address you trust: changed code could read your data once you unlock it.
 
 ## Limits
