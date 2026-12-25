@@ -46,8 +46,9 @@ def compiled_zip(name: str, sources: list) -> None:
         for source in sources:
             with zipfile.ZipFile(source) as z:
                 z.extractall(tmp)
+        # pinned by the multi-arch index digest
         subprocess.run(["docker", "run", "--rm", "--network=none", "-u", f"{os.getuid()}:{os.getgid()}", "-v", f"{tmp}:/w",
-                        "python:3.14-slim", "python", "-I", "-m", "compileall", "-q", "-b",
+                        "python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0", "python", "-I", "-m", "compileall", "-q", "-b",
                         "--invalidation-mode", "unchecked-hash", "/w"], check=True)
         with zipfile.ZipFile(DIST / name, "w", zipfile.ZIP_DEFLATED) as z:
             for path in sorted(Path(tmp).rglob("*")):
