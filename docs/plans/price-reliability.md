@@ -20,7 +20,7 @@ where Maya's rows are in ILS, so the backup divides by 100.
 
 `app/sources.py`, `app/jobs.py`, `app/lookup.py`, `app/alerts.py`, `app/db.py`,
 `app/main.py`, `app/i18n.py`, `app/templates/tracks.html`, `docker-compose.yml`,
-`tests/`, `STATUS.md`
+`tests/`
 
 ## Steps
 
@@ -52,8 +52,8 @@ where Maya's rows are in ILS, so the backup divides by 100.
       3-day alert to "<fund>'s price is from <date>", in English and Hebrew.
       Errors stay in the logs and `check-sources`. Test: no provider name or error
       text on any page or alert when a source fails.
-- [ ] 7. Full test suite, Playwright on a preview, `STATUS.md`, review, PR.
-- [ ] 8. After merging, with Eshed's OK: move the live app from its systemd timer to the
+- [x] 7. Full test suite, Playwright on a preview, review, PR.
+- [ ] 8. After merging, with the owner's OK: move the live app from its systemd timer to the
       `prices` service.
 
 ## Not included
