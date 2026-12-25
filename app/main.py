@@ -308,7 +308,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         name = db.app_name()
         return JSONResponse({
             "name": name, "short_name": name if len(name) <= 12 else name.split()[-1][:12], "start_url": "/", "display": "standalone",
-            "background_color": "#0b0e11", "theme_color": "#0b0e11",
+            "background_color": "#111714", "theme_color": "#111714",
             "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"},
                       {"src": "/static/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, media_type="application/manifest+json")
 
