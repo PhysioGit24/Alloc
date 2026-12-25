@@ -7,7 +7,7 @@ What this project does and does not do with your data.
 - The project runs no server and never receives your data. Your data is one SQLite file on your own server.
 - No analytics, telemetry or error reporting. The browser loads nothing from other sites.
 - Apart from the optional RiseUp connection below and the optional phone notifications, the server only asks for public data.
-- The server asks public price sources for prices. They see which funds it asks about, and the server's IP address. They never see your units, amounts or names.
+- The server asks public price sources for prices. They see which funds it asks about, and the server's IP address. They never see your units or amounts. A fund's name is not sent, but whatever reads as a fund number or ticker where one is expected is, so a single short word typed there is sent too.
 - The activity log records who did what, never amounts. It stores only a keyed hash of IP addresses, used to limit failed sign-in attempts.
 - Container access logs are off, so addresses and paths are not written there.
 - Phone notifications (optional) never contain amounts, account names or user names.
@@ -35,7 +35,7 @@ The app can also run inside the phone's browser, without a server. The sections 
 - **Price relay (only if the app was built with one):** the phone encrypts its requests all the way to each price source, and the relay passes the bytes on.
   - The relay sees: the phone's network address, which price site it talks to, when, how many connections and how much data. From the amount of data someone could guess roughly how many funds you follow.
   - The relay can't see: which funds, units, amounts or names. It keeps addresses in memory to limit use and writes nothing to disk or a log. Whoever hosts it, or a proxy in front of it, may keep logs of their own.
-  - The price sites see: a request for a fund number or ticker, sometimes with a date (such as a purchase date), coming from the relay's address and not the phone's. Units, amounts and names you typed are not sent.
+  - The price sites see: a request for a fund number or ticker, sometimes with a date (such as a purchase date), coming from the relay's address and not the phone's. Units and amounts are never sent. Names are not either, with one exception: where a fund number or ticker is expected, a single short word typed there (up to 12 Latin letters and digits, or one with a digit, `.`, `=`, `&` or `^`) reads as a ticker and is sent.
 - **The address serving it:** it sees the requests for the app's files, so your IP address and when. Your data is not sent to it. It does decide what code runs, though, so only use an address you trust: changed code could read your data once you unlock it.
 
 ## Limits
