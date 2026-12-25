@@ -47,7 +47,7 @@ hand-moved chart axis.
 - [x] 2. Banner on every page: move the topbar into `base.html` with "Updated: {date}" (Hebrew
       string too), hide its wordmark on desktop where the sidebar shows it. Test: a route test
       that the banner and date render on Overview and one other page.
-- [ ] 3. Shared parts: cards, pill range picker, buttons, inputs, tabs, tables, tab bar, sidebar.
+- [x] 3. Shared parts: cards, pill range picker, buttons, inputs, tabs, tables, tab bar, sidebar.
       Test: screenshots of Funds, Goals, Settings en/he, phone and desktop.
 - [ ] 4. Overview: rate tiles, hero card with chart, liquidity explanations and percentages.
       Test: route test for the percentages (they add to 100).
