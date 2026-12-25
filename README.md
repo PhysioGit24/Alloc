@@ -96,6 +96,27 @@ That's all: prices update by themselves once a day (anything that fails is retri
 - **Change a setting:** copy [.env.example](.env.example) to `.env` next to `docker-compose.yml`.
 - **Build it yourself:** `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
 
+## On a phone, without a server
+
+The same app can also run inside the phone's browser, with nothing to install on a computer. Your data stays on that phone, encrypted, and is opened with a passphrase or with the phone's own unlock. After the first visit it opens without a network. Download a backup from Settings now and then: there is no other copy.
+
+What it can't do yet:
+
+- Prices don't update by themselves, and funds, tracks and exchange rates aren't looked up. Type each fund's name and balance by hand.
+- No sharing between two people or two devices.
+- No RiseUp and no phone notifications.
+- A broker file that lists a fund in a foreign currency can't save that fund. Add it by hand.
+
+It has to be served from an HTTPS address, and there is no public address yet. To build and check it (the build needs Docker):
+
+```bash
+python web/build.py                                      # writes web/dist
+cd web && npm ci && npx playwright install chromium && cd ..
+node web/check.js
+```
+
+It is built with [Pyodide](https://pyodide.org) (MPL-2.0).
+
 ## Privacy
 
 - Your data is one SQLite file on your server. There is no analytics, and the browser loads nothing from other sites.
