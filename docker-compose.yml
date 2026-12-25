@@ -18,11 +18,11 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  # Fetches exchange rates, prices and fund returns once a day.
+  # Fetches exchange rates, prices and fund returns once a day, and retries hourly what failed.
   prices:
     image: ghcr.io/physiogit24/alloc:latest
     restart: unless-stopped
-    command: sh -c "while true; do python -m app.jobs daily; sleep 86400; done"
+    command: sh -c "while true; do python -m app.jobs daily; sleep 3600; done"
     init: true
     depends_on:
       app:

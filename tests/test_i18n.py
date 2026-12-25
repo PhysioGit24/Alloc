@@ -95,9 +95,9 @@ def test_the_translated_pages_have_no_english_left_in_hebrew(client):
 
 
 @pytest.mark.parametrize("english", [
-    "Yahoo VOO hasn't updated since 3 Dec 2026, so estimates use the last good data.",
+    "Exchange rates are from 3 Dec 2026.",
     "No price found for X. Check its number or ticker.",
-    "X's latest price is from 1 Nov 2026, so its value may be out of date.",
+    "X's price is from 1 Nov 2026.",
     "X has no balance yet.", "X was last updated on 1 Oct 2026.", "November's session isn't approved yet.",
     "X moved ⁦+5.2%⁩ since 14 Dec 2026 (estimate).", "US tech is 80% of your money, above your 70% setting.",
     "The RiseUp connection expires on 9 Jan 2027.", "The RiseUp connection has expired.",

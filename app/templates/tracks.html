@@ -20,11 +20,4 @@
   </tbody>
 </table>
 </section>
-<section class="card">
-  <h2>{{ _('Data sources') }}</h2>
-  {% if not status %}<p class="muted">{{ _("Prices update every morning. The first update hasn't happened yet.") }}</p>{% endif %}
-  <ul class="plain">{% for s in status %}
-    <li><bdi>{{ s.source }}</bdi>: {% if s.last_error %}<span class="status behind">{{ _('failing') }}</span> <span class="muted"><bdi>{{ s.last_error }}</bdi></span>{% else %}<span class="status on_track">{{ _('OK') }}</span>{% endif %} <span class="muted">{{ _('last success {when}', when=(s.last_ok[:16]|replace('T', ' ')) if s.last_ok else _('never')) }}</span></li>
-  {% endfor %}</ul>
-</section>
 {% endblock %}

@@ -113,9 +113,9 @@ Check that every source answers from your server:
 sudo docker compose exec -T app python -m app.jobs check-sources
 ```
 
-The `prices` container does this once a day. The job asks only for public prices, rates and fund returns; nothing about you is sent. If a source fails, the app keeps the last good value and shows an alert after three days.
+The `prices` container does this once a day, and retries hourly whatever failed. The job asks only for public prices, rates and fund returns; nothing about you is sent. If a source fails, the app keeps the last good value, and after three days says which fund's price is old.
 
-**Phone notifications (optional).** Install the ntfy app, subscribe to a long random topic, and set `FD_NTFY_URL` in `.env`. Notifications say only how many new alerts there are.
+**Phone notifications (optional).** Install the ntfy app, subscribe to a long random topic, and set `FD_NTFY_URL` in `.env`. Notifications say how many new alerts there are, or that price updates have stopped or slipped, never amounts or names.
 
 ## Firewall (optional, careful on a shared machine)
 
