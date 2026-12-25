@@ -4,6 +4,14 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### More reliable prices
+
+- TASE-listed stocks and ETFs have a backup when the exchange's site doesn't answer, and a price that is 100 times off (agorot read as shekels) is refused
+- The `prices` service now runs hourly: the first run of the day does everything, later ones retry only what failed. Existing installs should change `sleep 86400` to `sleep 3600` in their docker-compose.yml
+- With phone notifications on, one push when the updater stops finishing runs, and one when fewer than 98% of prices had been fetched by noon UTC over the last 30 days; `check-sources` prints that rate
+- The Data sources box on the Tracks page is gone, and alerts name the fund and the date of its price instead of a provider or an error
+- Still open: trying the new `prices` loop in Docker, and checking the price providers' terms
+
 ### Pension and Hishtalmut by hand
 
 - Pick a track by company and name from Pensia-Net and Gemel-Net, in setup or when adding a fund, with no paid report needed; a number the list doesn't have is looked up in both

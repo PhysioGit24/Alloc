@@ -153,7 +153,7 @@ def test_stale_source_alert(conn):
     add(conn, "ETF", "long_term", price_source="yahoo", symbol="X")
     conn.execute("INSERT INTO source_status (source, last_ok, last_error) VALUES ('yahoo X', '2026-10-01T06:00:00', 'timeout')")
     found = alerts.evaluate(conn, date(2026, 10, 17))
-    assert "source:yahoo X" in found and "source:yahoo OLD" not in found  # no fund uses OLD any more
+    assert [m for _, m in found.values() if "price" in m.lower()] == ["No price found for ETF. Check its number or ticker."]
 
 
 def test_notification_never_contains_amounts(conn, monkeypatch):
@@ -282,7 +282,7 @@ def test_new_pages_render(client):
     client.post("/settings", data={"monthly_expenses": "12000", "years_to_retirement": "30",
                                    "pension_monthly_contribution": "3000", "pension_conversion_factor": "200", "anomaly_pct": "5"})
     client.post("/networth", data={"name": "Apartment", "kind": "asset", "value": "2,000,000"})
-    for path, text in [("/retirement", "Withdrawable tax-free from"), ("/tracks", "Data sources"),
+    for path, text in [("/retirement", "Withdrawable tax-free from"), ("/tracks", "Investment tracks"),
                        ("/networth", "₪2,150,000"), ("/", "Needs attention")]:
         r = client.get(path)
         assert r.status_code == 200 and text in r.text, path

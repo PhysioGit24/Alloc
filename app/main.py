@@ -688,9 +688,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                     cutoff = (datetime.fromisoformat(rows[0]["date"]) - timedelta(days=30)).date().isoformat()
                     month_ago = next((r for r in rows if r["date"] <= cutoff), rows[-1])
                     returns[a["id"]] = {"last": (rows[0]["value"] / month_ago["value"] - 1) * 100, "twelve": None, "months": 0}
-        status = conn.execute("SELECT * FROM source_status ORDER BY source").fetchall()
         return render(request, "tracks.html", user, accounts=accounts, values=values, total=total,
-                      returns=returns, status=status)
+                      returns=returns)
 
     @app.get("/networth", response_class=HTMLResponse)
     def networth_page(request: Request, user=Depends(current_user)):

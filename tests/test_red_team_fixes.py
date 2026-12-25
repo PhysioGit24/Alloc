@@ -184,7 +184,7 @@ def test_a_ticker_without_any_price_gets_no_money_and_an_alert(client):
 
 def test_an_old_price_raises_an_alert(conn):
     acc = fund(conn, day=(date.today() - timedelta(days=90)).isoformat())
-    assert "latest price is from" in alerts.evaluate(conn)[f"price:{acc}"][1]
+    assert "'s price is from" in alerts.evaluate(conn)[f"price:{acc}"][1]
     conn.execute("INSERT INTO market_data VALUES ('maya', '111', ?, 'price', 101, 'ILS', 'x')", (TODAY,))
     assert f"price:{acc}" not in alerts.evaluate(conn)
 

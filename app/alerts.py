@@ -22,34 +22,53 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
     today = today or date.today()
     found: dict[str, tuple[str, str]] = {}
 
-    # A public source has not worked for a few days.
-    in_use = {f"{a['price_source']} {a['symbol']}" for a in conn.execute("SELECT * FROM accounts WHERE active = 1")}
-    for s in conn.execute("SELECT * FROM source_status"):
-        kind, _, symbol = s["source"].partition(" ")
-        if kind in sources.PRICE_SOURCES and symbol != returns.BENCHMARK_SYMBOL and s["source"] not in in_use:
-            continue  # a number no fund uses any more
-        last_ok = (s["last_ok"] or "")[:10]
-        if not last_ok or date.fromisoformat(last_ok) < today - timedelta(days=STALE_SOURCE_DAYS):
-            since = logic.fmt_date_label(last_ok) if last_ok else "it was added"
-            found[f"source:{s['source']}"] = (
-                "stale", f"{s['source']} hasn't updated since {since}, so estimates use the last good data.",
-            )
+    # Public data that has not arrived for a few days, said in terms of what it is, never where it comes from.
+    status = {s["source"]: (s["last_ok"] or "")[:10] for s in conn.execute("SELECT source, last_ok FROM source_status")}
+    old = (today - timedelta(days=STALE_SOURCE_DAYS)).isoformat()
 
-    # The source answers, but with an old price, or never had one for this number.
+    def failing(label: str) -> bool:
+        return label in status and status[label] < old
+
+    def latest(source: str, symbol: str, kind: str) -> str | None:
+        return conn.execute("SELECT MAX(date) FROM market_data WHERE source = ? AND symbol = ? AND kind = ?",
+                            (source, symbol, kind)).fetchone()[0]
+
+    benchmark = f"yahoo {returns.BENCHMARK_SYMBOL}"
+    held = conn.execute("SELECT 1 FROM accounts WHERE active = 1 AND price_source = 'yahoo' AND symbol = ? "
+                        "AND COALESCE(shares, 1) > 0", (returns.BENCHMARK_SYMBOL,)).fetchone()
+    for key, label, day, have, none in (
+        ("fx", "Bank of Israel rates", conn.execute("SELECT MAX(date) FROM fx").fetchone()[0],
+         "Exchange rates are from {}.", "Exchange rates haven't arrived yet."),
+        ("cpi", "CBS consumer price index", latest("cbs", "120010", "cpi"),
+         "The consumer price index is from {}.", "The consumer price index hasn't arrived yet."),
+        ("benchmark", None if held else benchmark, latest("yahoo", returns.BENCHMARK_SYMBOL, "price"),
+         "The S&P 500 comparison is from {}.", "The S&P 500 comparison has no prices yet."),
+        ("funds", "TASE fund list", status.get("TASE fund list"),
+         "The fund search list is from {}.", "The fund search list hasn't arrived yet."),
+    ):
+        if failing(label):
+            found[f"data:{key}"] = ("stale", have.format(logic.fmt_date_label(day)) if day else none)
+
+    # One alert per fund: it can't be fetched, or the source answers with an old price, or never had one.
+    recent_price = (today - timedelta(days=STALE_PRICE_DAYS)).isoformat()
     for acc in conn.execute("SELECT MIN(id) id, name, price_source, symbol FROM accounts WHERE active = 1 AND symbol != '' "
-                            "AND COALESCE(shares, 1) > 0 GROUP BY price_source, symbol"):
-        if acc["price_source"] not in sources.PRICE_FETCHERS or f"source:{acc['price_source']} {acc['symbol']}" in found:
-            continue
-        day = conn.execute("SELECT MAX(date) d FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'",
-                           (acc["price_source"], acc["symbol"])).fetchone()["d"]
-        tried = conn.execute("SELECT 1 FROM source_status WHERE source = ?",
-                             (f"{acc['price_source']} {acc['symbol']}",)).fetchone()
-        if not day and not tried:  # added since the last price run
-            found[f"price:{acc['id']}"] = ("stale", f"Prices arrive overnight for {acc['name']}.")
+                            "AND price_source != '' AND COALESCE(shares, 1) > 0 GROUP BY price_source, symbol"):
+        label = f"{acc['price_source']} {acc['symbol']}"
+        priced = acc["price_source"] in sources.PRICE_FETCHERS
+        day = latest(acc["price_source"], acc["symbol"], "price" if priced else "monthly_return")
+        message = None
+        if not priced:
+            if failing(label):
+                message = (f"{acc['name']}'s returns are from {logic.fmt_date_label(day)}." if day
+                           else f"No returns found for {acc['name']}. Check its number.")
+        elif not day and label not in status:  # added since the last price run
+            message = f"Prices arrive overnight for {acc['name']}."
         elif not day:
-            found[f"price:{acc['id']}"] = ("stale", f"No price found for {acc['name']}. Check its number or ticker.")
-        elif date.fromisoformat(day[:10]) < today - timedelta(days=STALE_PRICE_DAYS):
-            found[f"price:{acc['id']}"] = ("stale", f"{acc['name']}'s latest price is from {logic.fmt_date_label(day)}, so its value may be out of date.")
+            message = f"No price found for {acc['name']}. Check its number or ticker."
+        elif day[:10] < recent_price or (failing(label) and day[:10] < old):
+            message = f"{acc['name']}'s price is from {logic.fmt_date_label(day)}."
+        if message:
+            found[f"price:{acc['id']}"] = ("stale", message)
 
     # A balance nobody has entered for a while. A shares-tracked fund is designed to
     # go untouched for months between buys/sells - its freshness is covered by the
@@ -152,7 +171,7 @@ def _href(key: str) -> str:
         return "/exposure"
     if kind == "riseup":
         return "/settings/riseup"
-    return "/tracks"
+    return ""  # public data that is late: nothing for the reader to fix
 
 
 def display(conn, today: date | None = None) -> list[dict]:

@@ -80,7 +80,7 @@
 {% if alerts %}
 <section class="sec">
   <h2 class="head">{{ _('Needs attention') }}</h2>
-  <ul class="alert-list">{% for a in alerts %}<li class="{{ a.kind }}"><a href="{{ a.href }}">{{ a.message|tr }}</a></li>{% endfor %}</ul>
+  <ul class="alert-list">{% for a in alerts %}<li class="{{ a.kind }}">{% if a.href %}<a href="{{ a.href }}">{{ a.message|tr }}</a>{% else %}{{ a.message|tr }}{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 

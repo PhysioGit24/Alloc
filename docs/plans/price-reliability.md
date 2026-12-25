@@ -44,7 +44,7 @@ where Maya's rows are in ILS, so the backup divides by 100.
       One push when a problem begins, none while it continues, re-armed when it clears;
       no names, amounts or provider names.
       Test: silent when healthy, one push when late, re-arms, retries a failed push.
-- [ ] 6. **Hide provider details.** Remove "Data sources" from the Tracks page. Reword the
+- [x] 6. **Hide provider details.** Remove "Data sources" from the Tracks page. Reword the
       3-day alert to "<fund>'s price is from <date>", in English and Hebrew.
       Errors stay in the logs and `check-sources`. Test: no provider name or error
       text on any page or alert when a source fails.

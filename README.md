@@ -88,7 +88,7 @@ docker compose exec app python -m app.cli invite Alex
 
 The last command prints a one-time link. Open it on the same computer to create your passkey, and setup starts. Run `invite` again with another name for a second person.
 
-That's all: prices update by themselves once a day, and your data stays in a Docker volume on your computer.
+That's all: prices update by themselves once a day (anything that fails is retried hourly), and your data stays in a Docker volume on your computer.
 
 - **Update:** `docker compose pull && docker compose up -d`
 - **Back up:** `docker compose exec app python -m app.cli backup /data/backup.db && docker compose cp app:/data/backup.db .`
