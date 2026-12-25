@@ -328,6 +328,55 @@ f"{len(kept) / 1e6:.1f} MB database, copy {took * 1000:.1f} ms, {conn.execute('S
   console.log(`OK offline: ${dated}, the value stays, no error, and a fund is added by hand`);
   offline = false;
 
+  // A save that is still waiting for its price: tapped twice, then left by locking. Saved once each.
+  const saved = symbol => worker(`conn.execute("SELECT COUNT(*) FROM accounts WHERE symbol = '${symbol}'").fetchone()[0]`);
+  const startSaving = async symbol => {
+    await open('/accounts/add?g=long_term');
+    // Filled without input events, so no lookup runs first and it is the save that waits for the price.
+    return app.locator('form.fund-form').evaluate((form, symbol) => {
+      Object.entries({ name: symbol, symbol, shares: '10' }).forEach(([name, value]) => { form.elements[name].value = value; });
+      const button = form.querySelector('button:not([type="button"])');
+      button.click();
+      button.click();
+      form.requestSubmit();
+      return button.disabled;
+    }, symbol);
+  };
+  await reopen();
+  await settled();
+  slow = 4000;
+  assert.equal(await startSaving('TWICE'), true, 'the button is disabled while saving');
+  await page.waitForFunction(() => !document.getElementById('status').textContent, null, { timeout: 60000 });
+  assert.equal(await saved('TWICE'), 1);
+  console.log('OK tapped twice while waiting for the price: saved once');
+  await startSaving('LOCKME');
+  const reloaded = page.waitForEvent('load', { timeout: 60000 });
+  await app.locator('body').evaluate(body => {
+    body.insertAdjacentHTML('beforeend', '<a id="go" href="/lock">go</a>');
+    body.querySelector('#go').click();
+  });
+  await reloaded;
+  slow = 0;
+  await button('Use Face ID / fingerprint').click();
+  await ready();
+  assert.equal(await saved('LOCKME'), 1);
+  console.log('OK locked while a save waited for its price: it is there, once');
+
+  // No list yet and someone searching without a pause: the lists still arrive.
+  await settled();
+  await worker(`conn.execute("DELETE FROM fund_list")
+conn.execute("DELETE FROM fund_tracks")
+conn.execute("DELETE FROM source_status WHERE source LIKE '%list'")
+conn.commit()`);
+  await page.evaluate(() => window.appWorker.postMessage({ id: 'first', daily: true }));
+  let listed = [], tracks = [];
+  for (const until = Date.now() + 30000; Date.now() < until && !(listed.length && tracks.length); await sleep(300)) {
+    listed = JSON.parse((await inPage('/funds/search?q=fund+number+12')).text);
+    tracks = JSON.parse((await inPage('/funds/search?q=Track&bucket=hishtalmut')).text);
+  }
+  assert.ok(listed.length && tracks.length, `${listed.length} funds, ${tracks.length} tracks`);
+  console.log('OK with no list yet, searching without a pause does not hold the lists back');
+
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

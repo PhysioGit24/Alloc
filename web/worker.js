@@ -4,7 +4,7 @@
 import * as store from './store.js';
 import { RELAY } from './relay.js';  // '' when this build fetches no prices
 
-let request, changes, snapshot, job, jobCount, newTap;
+let request, changes, snapshot, job, jobCount, newTap, missing;
 let savedChanges = 0;
 
 let giveKey;
@@ -29,6 +29,7 @@ async function start() {
   [request, changes, snapshot, job] = ['request', 'changes', 'snapshot', 'job'].map(name => py.globals.get(name));
   if (RELAY) {
     py.globals.get('use_relay')();
+    missing = py.globals.get('missing');
     jobCount = py.runPython('len(JOBS)');
     newTap = py.runPython('attempts.Tap');
   }
@@ -106,6 +107,7 @@ async function attempts(once, { rounds, ms, job: background }) {
   }
 }
 
+const saving = new Set();  // POSTs still under way, maybe waiting for prices: a lock waits for them
 const QUIET = 5000;
 let tapped = 0;
 
@@ -114,8 +116,9 @@ async function daily(answer) {
   await started;
   if (!RELAY) return answer(false);
   for (let i = 0; i < jobCount; i++) {
-    // Reading a list holds up taps for a moment, so not while someone is tapping around.
-    while (i && performance.now() - tapped < QUIET) await new Promise(r => setTimeout(r, tapped + QUIET - performance.now()));
+    // Reading a list holds up taps for a moment, so not while someone is tapping around,
+    // unless there is no list yet: their searches find nothing until it is here.
+    while (i && !missing(i) && performance.now() - tapped < QUIET) await new Promise(r => setTimeout(r, tapped + QUIET - performance.now()));
     const { fetched } = await attempts(tap => job(i, tap), JOB);
     if (i === 0) answer(fetched);
   }
@@ -129,7 +132,7 @@ onmessage = ({ data }) => {
   if (data.keys) return Promise.resolve(data.db && store.stageRestore(data.db))
     .then(() => store.saveKeys(data.keys)).then(() => data.db && store.finishRestore()).then(() => reply(), failed);
   // Answered once earlier taps are saved; a save that failed is tried once more.
-  if (data.lock) return turn(saveIfChanged).then(() => reply(unsaved ? { error: unsaved } : {}), failed);
+  if (data.lock) return Promise.allSettled([...saving]).then(() => turn(saveIfChanged)).then(() => reply(unsaved ? { error: unsaved } : {}), failed);
   // From memory, not the saved file, so it has the changes even when saving fails.
   if (data.backup) return turn(async () => {
     await started;
@@ -137,6 +140,7 @@ onmessage = ({ data }) => {
   }).then(backup => reply({ backup }), failed);
   if (data.daily) return daily(changed => reply({ answer: { changed } })).catch(failed);
   tapped = performance.now();
-  attempts(tap => request(data.method, data.url, new Uint8Array(data.body || 0), data.type, tap), TAP)
+  const work = attempts(tap => request(data.method, data.url, new Uint8Array(data.body || 0), data.type, tap), TAP)
     .then(({ answer }) => reply({ answer }), failed);
+  if (data.method === 'POST') saving.add(work), work.finally(() => saving.delete(work));
 };

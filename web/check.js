@@ -417,7 +417,7 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     await breakSaving('hang');
     await app.locator('body').evaluate(() => { fetch('/accounts', { method: 'POST', body: new URLSearchParams({ name: 'Box', bucket: 'emergency', balance: '1' }) }).catch(() => {}); });
     await new Promise(r => setTimeout(r, 1000));
-    await page.clock.fastForward('00:31');
+    await page.clock.fastForward('01:31');
     await banner.filter({ hasText: 'Alloc stopped.' }).waitFor();
     await banner.getByRole('button', { name: 'Reload' }).click();
     await type(page, NEXT);

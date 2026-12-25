@@ -108,6 +108,14 @@ JOBS = [lambda: jobs.daily(conn), lambda: jobs.update_fund_list(conn),
         *(lambda source=source: jobs.update_tracks(conn, [source]) for source in track_list.SOURCES)]
 
 
+def missing(number: int) -> bool:
+    """Whether the list that JOBS[number] brings has never arrived."""
+    if number == 1:
+        return not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone()
+    return number > 1 and not conn.execute("SELECT 1 FROM fund_tracks WHERE source = ? LIMIT 1",
+                                           (track_list.SOURCES[number - 2],)).fetchone()
+
+
 async def job(number: int, tap) -> dict:
     async def work():
         JOBS[number]()

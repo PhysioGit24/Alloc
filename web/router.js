@@ -46,7 +46,8 @@
   }
 
   // limit 0: no "Alloc stopped" for work nobody is waiting on. The first answer waits for Python to load.
-  const post = (message, limit = ready ? 30000 : 120000) => new Promise(resolve => {
+  // A save can wait 20 s for prices, run again and queue behind a list being read; a lock waits for saves.
+  const post = (message, limit = !ready ? 120000 : message.method === 'POST' || message.lock ? 90000 : 30000) => new Promise(resolve => {
     if (stopped) return resolve({ error: 'Alloc stopped' });
     const id = ++nextId;
     const timer = limit && setTimeout(stop, limit);
@@ -140,14 +141,14 @@
     if (path === '/security') return showUnlock('#settings');  // a screen of the web layer, not of the app
     const tap = ++latest;
     status.textContent = 'Loading...';
-    ask(method, url, body, type).then(({ answer, error }) => {
+    return ask(method, url, body, type).then(({ answer, error }) => {
       if (tap !== latest) return;  // a later tap won
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
-        return;
+        return true;  // the screen is being replaced
       }
       if (answer.status !== 200) return fail(new TextDecoder().decode(answer.content) || `answer ${answer.status}`);
       save(answer, answer.url);
@@ -170,10 +171,24 @@
     const url = inApp(attr('action') || current);
     const data = new FormData(form, submitter);
     if (attr('method').toLowerCase() !== 'post') return go(url.split(/[?#]/)[0] + '?' + new URLSearchParams(data) + new URL(url, 'http://app').hash);
-    // A Response encodes the body and its content type just as the browser would when sending it.
-    status.textContent = 'Loading...';  // before the await, so the old page never looks settled
-    const encoded = new Response(attr('enctype') === 'multipart/form-data' ? data : new URLSearchParams(data));
-    go(url, 'POST', await encoded.arrayBuffer(), encoded.headers.get('content-type'));
+    // A second tap while the first save waits for prices would save twice.
+    if (form.posting) return;
+    form.posting = true;
+    const buttons = [...form.querySelectorAll('button:not([type="button"]), input[type="submit"]')].filter(b => !b.disabled);
+    buttons.forEach(b => b.disabled = true);
+    let replaced;
+    try {
+      // A Response encodes the body and its content type just as the browser would when sending it.
+      status.textContent = 'Loading...';  // before the await, so the old page never looks settled
+      const encoded = new Response(attr('enctype') === 'multipart/form-data' ? data : new URLSearchParams(data));
+      replaced = await go(url, 'POST', await encoded.arrayBuffer(), encoded.headers.get('content-type'));
+    } finally {
+      // Enabled again only when this screen stays: after an error or a download.
+      if (!replaced) {
+        form.posting = false;
+        buttons.forEach(b => b.disabled = false);
+      }
+    }
   }
 
   // The app's own scripts fetch() pages and lookups: those go to the worker too.
