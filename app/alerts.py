@@ -129,7 +129,9 @@ def refresh(conn, today: date | None = None) -> int:
                 conn.execute(
                     "INSERT INTO alerts (id, key, kind, message, created_at) VALUES (new_id(), ?, ?, ?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET message = excluded.message, resolved_at = NULL, "
-                    "created_at = excluded.created_at, notified = 0",
+                    "created_at = excluded.created_at, "
+                    # a move's key is dated, so reopening it is the same day's news: don't push it twice
+                    "notified = CASE WHEN alerts.kind = 'anomaly' THEN alerts.notified ELSE 0 END",
                     (key, kind, message, now()),
                 )
                 new += 1

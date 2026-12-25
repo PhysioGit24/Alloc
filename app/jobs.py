@@ -1,6 +1,8 @@
 """Daily job: fetch public market data, record today's estimates, refresh alerts.
 
-    docker compose exec -T app python -m app.jobs daily
+    docker compose exec -T app python -m app.jobs daily         (first run of a UTC day does everything,
+                                                               later ones only retry what failed)
+    docker compose exec -T app python -m app.jobs daily --full
     docker compose exec -T app python -m app.jobs check-sources
 """
 import argparse
@@ -8,7 +10,7 @@ import sys
 from datetime import date, timedelta
 
 from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list
-from .db import audit, now, transaction
+from .db import audit, get_setting, now, set_setting, transaction
 
 
 def _status(conn, source: str, error: str | None) -> None:
@@ -23,7 +25,14 @@ def _status(conn, source: str, error: str | None) -> None:
             )
 
 
-def update_fx(conn) -> None:
+def _ok_on(conn, day: str) -> set[str]:
+    """The sources that have answered on this UTC day."""
+    return {r["source"] for r in conn.execute("SELECT source FROM source_status WHERE substr(last_ok, 1, 10) = ?", (day,))}
+
+
+def update_fx(conn, done=frozenset()) -> None:
+    if "Bank of Israel rates" in done:
+        return
     try:
         rows = sources.fetch_fx()
     except sources.SourceError as exc:
@@ -38,7 +47,9 @@ def update_purchase_rates(conn) -> None:
         tax.fetch_purchase_rate(conn, row["id"])
 
 
-def update_cpi(conn) -> None:
+def update_cpi(conn, done=frozenset()) -> None:
+    if "CBS consumer price index" in done:
+        return
     try:
         rows = sources.fetch_cbs_cpi()
     except sources.SourceError as exc:
@@ -61,12 +72,14 @@ def _prices(conn, source: str, symbol: str, fetch_name: str):
             raise sources.SourceError(f"{exc}; {backup}")
 
 
-def update_accounts(conn) -> None:
+def update_accounts(conn, done=frozenset()) -> None:
     """Every fund's prices or returns, and the S&P 500's, which app/returns.py compares with."""
     in_use = {tuple(r) for r in conn.execute(
         "SELECT DISTINCT price_source, symbol FROM accounts WHERE active = 1 AND price_source != '' AND symbol != ''")}
     for source, symbol in sorted(in_use | {("yahoo", returns.BENCHMARK_SYMBOL)}):
         label = f"{source} {symbol}"
+        if label in done:
+            continue
         try:
             fetch_name = sources.PRICE_FETCHERS.get(source)
             if fetch_name:
@@ -158,11 +171,9 @@ def update_tracks(conn) -> None:
             _status(conn, label, str(exc))
 
 
-def daily(conn) -> None:
-    update_fx(conn)
-    update_cpi(conn)
-    update_accounts(conn)
-    update_purchase_rates(conn)
+def update_fund_list(conn, done=frozenset()) -> None:
+    if "TASE fund list" in done:
+        return
     try:
         if not funds_list.refresh(conn):
             raise sources.SourceError("TASE fund list: empty")
@@ -170,13 +181,37 @@ def daily(conn) -> None:
     except Exception as exc:  # the dropdown keeps the old list
         print(f"TASE fund list failed: {exc}", file=sys.stderr)
         _status(conn, "TASE fund list", str(exc))
-    try:
-        funds_list.refresh_fees(conn)
-    except Exception as exc:
-        print(f"fund fees failed: {exc}", file=sys.stderr)
+
+
+def daily(conn, full: bool = False) -> None:
+    """The first run of a UTC day does everything. Later ones fetch only what hasn't answered
+    today, and touch alerts and estimates only if something new arrived."""
+    day = now()[:10]
+    full = full or get_setting(conn, "full_run_day") != day
+    done = frozenset() if full else frozenset(_ok_on(conn, day))
+    update_fx(conn, done)
+    update_cpi(conn, done)
+    update_accounts(conn, done)
+    if full:
+        update_purchase_rates(conn)
+    update_fund_list(conn, done)
+    if full:
+        try:
+            funds_list.refresh_fees(conn)
+        except Exception as exc:
+            print(f"fund fees failed: {exc}", file=sys.stderr)
     update_tracks(conn)
+    if full or _ok_on(conn, day) - done:
+        _apply(conn, full)
+    if full:  # only now, so a run that crashed is repeated in full
+        with transaction(conn):
+            set_setting(conn, "full_run_day", day)
+
+
+def _apply(conn, full: bool) -> None:
     fill_start_prices(conn)
-    fill_missing_names(conn)
+    if full:
+        fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
     recorded = record_estimates(conn)
     try:
@@ -216,11 +251,12 @@ def check_sources(conn) -> int:
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m app.jobs")
     p.add_argument("command", choices=["daily", "check-sources"])
+    p.add_argument("--full", action="store_true", help="daily: fetch everything again")
     args = p.parse_args(argv)
     conn = db.connect()
     db.init(conn)
     if args.command == "daily":
-        daily(conn)
+        daily(conn, args.full)
     else:
         sys.exit(1 if check_sources(conn) else 0)
 

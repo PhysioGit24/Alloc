@@ -32,7 +32,7 @@ where Maya's rows are in ILS, so the backup divides by 100.
 - [x] 2. **Refuse unit mix-ups.** Before storing, compare with stored prices on the same
       dates. A ratio near 100 or 1/100 is an error: keep the old prices and retry.
       Test: a 100x series is refused; a 10:1 split is accepted.
-- [ ] 3. **Hourly retry.** The `prices` service runs hourly. The first run of the day does
+- [x] 3. **Hourly retry.** The `prices` service runs hourly. The first run of the day does
       everything; later runs fetch only prices with no success today, then refresh
       alerts and estimates. Test: a second run fetches only what failed, and does
       nothing when all succeeded.
