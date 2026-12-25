@@ -38,19 +38,19 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
 - [x] 2. **Phone side.** `web/net.js` `get(requests)`: HTTPS only, the same host list, a
   20 s limit, certificate checks on. *Test:* `web/check-net.mjs` with a fake source: a wrong
   certificate is refused, a dead relay gives an error and nothing hangs.
-- [ ] 3. **Feeding Python.** Python can't wait for the network on every phone browser, so
-  `web/boot.py` swaps `sources._fetch` for one that reads answers already fetched and
-  notes what is missing. The worker fetches the missing ones together and runs it again.
-  - A GET (looking up a fund) is run again until nothing is missing, at most 6 rounds.
-  - A POST is never run twice, so nothing is saved twice. It uses what the lookup already
-    fetched; anything still missing comes with the next price update.
-  - The daily job is rehearsed on a copy of the database, then run once on the real one.
-  - A missing answer must not set off the backup source.
-  *Test:* pytest for the swap (rounds, no double save, the copy leaves no trace).
-- [ ] 4. **When.** After the first screen is up, once a day; only what failed is retried the
-  next time the app opens. The TASE list and the track lists refresh weekly, and fund fees
-  are skipped. *Test:* `check.js`: a second open on the same day makes no calls; taps wait less
-  than 1 s with the processor slowed four times.
+- [x] 3. **Feeding Python.** Python can't wait for the network on every phone browser, so every
+  tap and every job is an attempt (`app/attempts.py`). `web/boot.py` swaps `sources._fetch` for
+  one that reads answers already fetched and notes what is missing. A tap that needs a missing
+  answer is undone completely (database and cookies) and attempted again once the worker has
+  fetched it, so nothing is saved twice. At most 6 rounds and 20 s of network time for a tap (10
+  and 100 s for a job); after that the missing answer is an ordinary source failure. A missing
+  answer doesn't set off the backup source. Only when a relay is set at build time.
+  *Test:* `tests/test_attempts.py`.
+- [x] 4. **When.** After the first screen is up, once a day; only what failed is retried the
+  next time the app opens. The TASE list and the track lists are separate attempts after it
+  (TASE weekly, tracks every 30 days), and fund fees are skipped. *Test:* `web/check-prices.mjs`.
+  Measured on slimpad: taps during the job wait about 0.1 s (0.4 s slowed four times); while the
+  lists are read about 0.8 s, and about 4 s slowed four times, once a week.
 - [ ] 5. **Screens.** With prices on, the fund form, setup and broker files work as in the
   server version (number or ticker, units). Funds already typed by balance keep their
   balance and follow their price from that day. With no relay set at build time

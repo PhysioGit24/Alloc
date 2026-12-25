@@ -35,7 +35,7 @@ def update_fx(conn, done=frozenset()) -> None:
         return
     try:
         rows = sources.fetch_fx()
-    except sources.SourceError as exc:
+    except (sources.SourceError, ValueError) as exc:
         return _status(conn, "Bank of Israel rates", str(exc))
     with transaction(conn):
         conn.executemany("INSERT OR REPLACE INTO fx (date, currency, rate) VALUES (?, ?, ?)", rows)
@@ -52,7 +52,7 @@ def update_cpi(conn, done=frozenset()) -> None:
         return
     try:
         rows = sources.fetch_cbs_cpi()
-    except sources.SourceError as exc:
+    except (sources.SourceError, ValueError) as exc:
         return _status(conn, "CBS consumer price index", str(exc))
     lookup.cache_rows(conn, "cbs", "120010", "cpi", "", rows)
     _status(conn, "CBS consumer price index", None)
@@ -156,8 +156,8 @@ def record_estimates(conn, today: date | None = None) -> int:
     return n
 
 
-def update_tracks(conn) -> None:
-    for source in track_list.SOURCES:
+def update_tracks(conn, only=track_list.SOURCES) -> None:
+    for source in only:
         if not track_list.due(conn, source):
             continue
         label = f"{source} track list"
@@ -173,6 +173,9 @@ def update_tracks(conn) -> None:
 def update_fund_list(conn, done=frozenset()) -> None:
     if "TASE fund list" in done:
         return
+    week_ago = (datetime.fromisoformat(now()) - timedelta(days=7)).date().isoformat()
+    if db.local_mode() and "TASE fund list" in _ok_since(conn, week_ago):
+        return  # megabytes over a phone's connection, and it changes slowly
     try:
         if not funds_list.refresh(conn):
             raise sources.SourceError("TASE fund list: empty")
@@ -188,7 +191,9 @@ FULL_RUN_HOUR = 5
 def daily(conn, full: bool = False) -> None:
     """The first run from FULL_RUN_HOUR (UTC) does everything, as does a new install's first one.
     The others fetch only what hasn't answered since then, and touch alerts and estimates only if
-    something new arrived. Before that hour nothing is pushed: it is night in Israel."""
+    something new arrived. Before that hour nothing is pushed: it is night in Israel.
+    The phone leaves out the fund fees (hundreds of requests) and brings the lists on their own."""
+    phone = db.local_mode()
     stamp = now()
     day, night = stamp[:10], datetime.fromisoformat(stamp).hour < FULL_RUN_HOUR
     last = get_setting(conn, "full_run_day")
@@ -197,15 +202,18 @@ def daily(conn, full: bool = False) -> None:
     done = frozenset() if full else frozenset(_ok_since(conn, since))
     update_fx(conn, done)
     update_cpi(conn, done)
-    update_fund_list(conn, done)  # first: the TASE backup reads its tickers
+    if not phone:
+        update_fund_list(conn, done)  # first: the TASE backup reads its tickers
     update_accounts(conn, done)
     if full:
         update_purchase_rates(conn)
-        try:
-            funds_list.refresh_fees(conn)
-        except Exception as exc:
-            print(f"fund fees failed: {exc}", file=sys.stderr)
-    update_tracks(conn)
+        if not phone:
+            try:
+                funds_list.refresh_fees(conn)
+            except Exception as exc:
+                print(f"fund fees failed: {exc}", file=sys.stderr)
+    if not phone:
+        update_tracks(conn)
     if full or _ok_since(conn, since) - done:
         _apply(conn, full, push=full or not night)
     if full:  # only now, so a run that crashed is repeated in full

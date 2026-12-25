@@ -11,7 +11,7 @@
   const fail = message => { status.textContent = 'Failed: ' + message; };
   const IDLE = 15 * 60 * 1000;
   let worker, unlockFrame, unlocked = false, lastTap = Date.now();
-  let ready = false, stopped = false, unsaved = '', locking = false;
+  let ready = false, stopped = false, unsaved = '', locking = false, askedDaily = false;
   const banner = document.getElementById('alert');
 
   function alertWith(text, label, action) {
@@ -45,10 +45,11 @@
     };
   }
 
-  const post = message => new Promise(resolve => {
+  // limit 0: no "Alloc stopped" for work nobody is waiting on. The first answer waits for Python to load.
+  const post = (message, limit = ready ? 30000 : 120000) => new Promise(resolve => {
     if (stopped) return resolve({ error: 'Alloc stopped' });
     const id = ++nextId;
-    const timer = setTimeout(stop, ready ? 30000 : 120000);  // the first answer waits for Python to load
+    const timer = limit && setTimeout(stop, limit);
     waiting.set(id, data => { clearTimeout(timer); resolve(data); });
     worker.postMessage({ id, ...message });
   });
@@ -154,6 +155,14 @@
     });
   }
 
+  // Once, after the first screen: today's prices. Failing is silent; the next open tries again.
+  async function daily() {
+    const tap = latest, touched = lastTap;
+    const { answer } = await post({ daily: true }, 0);
+    // New numbers are shown only to someone who hasn't touched anything since.
+    if (answer?.changed && tap === latest && touched === lastTap && !locking) go(current);
+  }
+
   const inApp = href => { const u = new URL(href, 'http://app' + current); return u.host === 'app' ? u.pathname + u.search + u.hash : null; };
 
   async function send(form, submitter) {
@@ -218,6 +227,7 @@
     if (hash) frame.contentDocument.getElementById(hash)?.scrollIntoView();
     frame.dataset.url = current;
     status.textContent = '';
+    if (!askedDaily) { askedDaily = true; daily(); }
   };
 
   watch(window);

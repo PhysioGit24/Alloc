@@ -2,8 +2,9 @@
 // Also takes the data key {key}, saves the key file {id, keys, db}, makes a backup file {id, backup}
 // and finishes saving before a lock {id, lock}. Replies carry `unsaved`: why the last save failed, or ''.
 import * as store from './store.js';
+import { RELAY } from './relay.js';  // '' when this build fetches no prices
 
-let request, changes, snapshot;
+let request, changes, snapshot, job, jobCount, newTap;
 let savedChanges = 0;
 
 let giveKey;
@@ -24,7 +25,12 @@ async function start() {
   py.unpackArchive(await file('app.zip'), 'zip', { extractDir: '/srv' });
   await py.runPythonAsync(new TextDecoder().decode(await file('boot.py')));
   py.globals.get('start')(await store.open(await keyGiven));
-  [request, changes, snapshot] = ['request', 'changes', 'snapshot'].map(name => py.globals.get(name));
+  [request, changes, snapshot, job] = ['request', 'changes', 'snapshot', 'job'].map(name => py.globals.get(name));
+  if (RELAY) {
+    py.globals.get('use_relay')();
+    jobCount = py.runPython('len(JOBS)');
+    newTap = py.runPython('attempts.Tap');
+  }
   postMessage({ ready: true });
 }
 
@@ -44,20 +50,69 @@ async function saveIfChanged() {
   }
 }
 
-async function answerTo(data) {
+// One at a time, so two saves never write the file together.
+let queue = Promise.resolve();
+function turn(work) {
+  const done = queue.then(work);
+  queue = done.catch(() => {});
+  return done;
+}
+
+const plain = result => {
+  const value = result.toJs({ dict_converter: Object.fromEntries });
+  result.destroy();
+  return value;
+};
+
+// How long one piece of work may keep asking for more. The relay closes a connection after 120 s.
+const TAP = { rounds: 6, ms: 20000 }, JOB = { rounds: 10, ms: 100000 };
+let net;  // loaded only once something has to be fetched, so it never delays the first screen
+
+/** Attempts `once(tap)` until it asks for nothing more; the fetching happens between turns, so other taps are answered. */
+async function attempts(once, { rounds, ms }) {
   await started;
-  try {
-    const result = await request(data.method, data.url, new Uint8Array(data.body || 0), data.type);
-    const answer = result.toJs({ dict_converter: Object.fromEntries });
-    result.destroy();
-    return answer;
-  } finally {
-    await saveIfChanged();  // before the reply: what the screen shows is on the device
+  const tap = newTap?.();
+  let round = 0, fetched = false;
+  for (;;) {
+    const answer = await turn(async () => {
+      try {
+        return plain(await once(tap));
+      } finally {
+        await saveIfChanged();  // before the reply: what the screen shows is on the device
+      }
+    });
+    if (!answer.wanted) { tap?.destroy(); return { answer, fetched }; }
+    const wanted = JSON.parse(answer.wanted);
+    try {
+      net ||= await import('./net.js');
+      // In net.js's own eights, so what has arrived is kept when the time runs out.
+      for (let i = 0; i < wanted.length && ms > 0; i += 8) {
+        const some = wanted.slice(i, i + 8), at = performance.now();
+        let timer;
+        const got = await Promise.race([net.get(some, RELAY), new Promise(late => { timer = setTimeout(late, ms); })]);
+        clearTimeout(timer);
+        ms -= performance.now() - at;
+        if (!got) break;
+        tap.fill(JSON.stringify(some), JSON.stringify(got));
+        fetched ||= got.some(a => a.status >= 200 && a.status < 300);
+      }
+    } catch {
+      ms = 0;  // net.js didn't load
+    }
+    if (++round >= rounds || ms <= 0) tap.close();
   }
 }
 
-// One at a time, so two saves never write the file together.
-let queue = Promise.resolve();
+/** The daily job, then the lists. Answers after the job itself: that is what can change a screen. */
+async function daily(answer) {
+  await started;
+  if (!RELAY) return answer(false);
+  for (let i = 0; i < jobCount; i++) {
+    const { fetched } = await attempts(tap => job(i, tap), JOB);
+    if (i === 0) answer(fetched);
+  }
+}
+
 onmessage = ({ data }) => {
   const reply = extra => postMessage({ id: data.id, unsaved, ...extra });
   const failed = e => reply({ error: String(e) });
@@ -66,11 +121,13 @@ onmessage = ({ data }) => {
   if (data.keys) return Promise.resolve(data.db && store.stageRestore(data.db))
     .then(() => store.saveKeys(data.keys)).then(() => data.db && store.finishRestore()).then(() => reply(), failed);
   // Answered once earlier taps are saved; a save that failed is tried once more.
-  if (data.lock) return queue = queue.then(saveIfChanged).then(() => reply(unsaved ? { error: unsaved } : {}), failed);
+  if (data.lock) return turn(saveIfChanged).then(() => reply(unsaved ? { error: unsaved } : {}), failed);
   // From memory, not the saved file, so it has the changes even when saving fails.
-  if (data.backup) return queue = queue.then(async () => {
+  if (data.backup) return turn(async () => {
     await started;
     return store.backup(data.backup, snapshot());
   }).then(backup => reply({ backup }), failed);
-  queue = queue.then(() => answerTo(data)).then(answer => reply({ answer }), failed);
+  if (data.daily) return daily(changed => reply({ answer: { changed } })).catch(failed);
+  attempts(tap => request(data.method, data.url, new Uint8Array(data.body || 0), data.type, tap), TAP)
+    .then(({ answer }) => reply({ answer }), failed);
 };

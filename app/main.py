@@ -1240,7 +1240,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         if bucket in ("pension", "hishtalmut"):
             empty = [s for s in track_list.SOURCES if not conn.execute(
                 "SELECT 1 FROM fund_tracks WHERE source = ? LIMIT 1", (s,)).fetchone()]
-            if empty and not track_list_fetching[0] and time.monotonic() - track_list_failed[0] >= 900:
+            # the phone's daily job brings both lists; a tap never waits for them there
+            if empty and not db.local_mode() and not track_list_fetching[0] and time.monotonic() - track_list_failed[0] >= 900:
                 await fetch_first_tracks(empty)
             found = track_list.search(conn, q, bucket)
             lang = i18n.lang_of(user)
@@ -1250,7 +1251,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                     a=logic.fmt_pct(f["r12"]), b=logic.fmt_pct(f["r36"]), c=logic.fmt_pct(f["r60"]),
                     month=i18n.tr(logic.fmt_month_label(f["period"]), lang))
             return JSONResponse(found)
-        if not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
+        if not db.local_mode() and not conn.execute("SELECT 1 FROM fund_list LIMIT 1").fetchone():
             if time.monotonic() - fund_list_failed[0] < 900:  # TASE was down a moment ago
                 return JSONResponse([])
             try:

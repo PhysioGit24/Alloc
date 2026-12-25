@@ -265,7 +265,7 @@ def estimate_units(trades: list[Trade], price=None) -> None:
         if (t.symbol, t.date) not in days:
             try:
                 days[t.symbol, t.date] = price("maya" if t.symbol.isdigit() else "yahoo", t.symbol, t.date)
-            except sources.SourceError:
+            except (sources.SourceError, ValueError):
                 days[t.symbol, t.date] = None
         found = days[t.symbol, t.date]
         if not found or found[0] != t.currency or found[1] <= 0:

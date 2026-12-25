@@ -22,7 +22,7 @@ anyio.to_thread.run_sync = run_inline
 
 from pyodide.ffi import to_js  # noqa: E402
 
-from app import db, main  # noqa: E402
+from app import attempts, db, jobs, main, sources, track_list  # noqa: E402
 
 
 cookies = {}  # the one browser's cookie jar: request.session lives here between taps
@@ -44,8 +44,13 @@ def start(saved) -> None:
     app = main.create_app()
 
 
+def use_relay() -> None:
+    """Prices can be fetched: every piece of work below is then an attempt (app/attempts.py)."""
+    sources._fetch = attempts.fetch
+
+
 def changes() -> int:
-    return conn.total_changes
+    return conn.total_changes - attempts.discarded
 
 
 def snapshot():
@@ -75,15 +80,34 @@ async def call(method: str, path: str, query: str, body: bytes, content_type: st
     return sent[0]["status"], dict(sent[0]["headers"]), b"".join(m.get("body", b"") for m in sent[1:])
 
 
-async def request(method: str, url: str, body, content_type: str) -> dict:
-    """One tap: follows redirects and returns the final answer."""
+async def request(method: str, url: str, body, content_type: str, tap=None) -> dict:
+    """One tap: follows redirects and returns the final answer, or {"wanted"} to fetch first."""
     data = body.to_bytes()
-    for _ in range(5):
-        parts = urlsplit(url)
-        status, headers, content = await call(method, parts.path, parts.query, data, content_type)
-        if status not in (301, 302, 303, 307, 308):
-            break
-        url, method, data = headers[b"location"].decode(), "GET", b""
-    return {"status": status, "url": url, "content": content,
-            "type": headers.get(b"content-type", b"").decode(),
-            "disposition": headers.get(b"content-disposition", b"").decode("latin-1")}
+
+    async def work(method=method, url=url, sent=data):
+        for _ in range(5):
+            parts = urlsplit(url)
+            status, headers, content = await call(method, parts.path, parts.query, sent, content_type)
+            if status not in (301, 302, 303, 307, 308):
+                break
+            url, method, sent = headers[b"location"].decode(), "GET", b""
+        return {"status": status, "url": url, "content": content,
+                "type": headers.get(b"content-type", b"").decode(),
+                "disposition": headers.get(b"content-disposition", b"").decode("latin-1")}
+
+    if tap is None:
+        return await work()
+    result, wanted = await attempts.attempt(tap, conn, cookies, work)
+    return {"wanted": wanted} if wanted else result
+
+
+# The daily job and then each list, apart, so a long one doesn't hold up taps.
+JOBS = [lambda: jobs.daily(conn), lambda: jobs.update_fund_list(conn),
+        *(lambda source=source: jobs.update_tracks(conn, [source]) for source in track_list.SOURCES)]
+
+
+async def job(number: int, tap) -> dict:
+    async def work():
+        JOBS[number]()
+
+    return {"wanted": (await attempts.attempt(tap, conn, cookies, work))[1]}
