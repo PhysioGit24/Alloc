@@ -189,7 +189,7 @@ def read_fund(conn, form, draft: dict) -> dict:
         raise ValueError(f"{symbol} is already on the list.")
     if any((a["symbol"].upper(), held_in(a)) == (symbol, place) for a in imported(conn)):
         raise ValueError(f"{symbol} was already added from your broker file.")
-    if not found["found"] and not re.fullmatch(r"[0-9]{3,10}|[A-Z][A-Z0-9.\-]{0,11}", symbol):
+    if not found["found"] and not lookup.LOOKUP_LIKE.fullmatch(symbol):
         raise ValueError("Pick a fund from the suggestions, or type its number or ticker.")
     if not found["found"] and draft.get("unsure") != symbol:
         draft["unsure"] = symbol

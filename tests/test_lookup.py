@@ -403,3 +403,14 @@ def test_a_failed_lookup_keeps_the_detail_on_the_server(client, monkeypatch, cap
     page = client.get("/funds/lookup?q=abc")
     assert page.json() == {"found": False, "message": "Couldn't find abc right now. You can still fill it in by hand."}
     assert "internal detail" in capsys.readouterr().err
+
+
+def test_words_are_never_sent_to_a_price_source(conn, monkeypatch):
+    sent = []
+    monkeypatch.setattr(sources, "fetch_price_info", lambda s: sent.append(s) or {"name": "", "currency": "USD", "rows": [("2026-10-17", 1.0)]})
+    for words in ("my savings account", "Harel Hishtalmut", "חיסכון", "Dana, joint", "St. John fund"):
+        assert not lookup.lookup(conn, words)["found"] and lookup.infer_source(words, "long_term") == ""
+    assert sent == []
+    for ticker in ("VOO", "BRK-B", "^GSPC", "ILS=X", "GC=F", "M&M.NS", "0700.HK", "AAPL250117C00150000"):
+        assert lookup.lookup(conn, ticker)["found"], ticker
+    assert len(sent) == 8

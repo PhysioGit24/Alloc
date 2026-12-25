@@ -38,6 +38,14 @@ jobs:
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: web
       - run: node web/check.js
+      # The price relay, and the phone's side of it.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci && node --test
+        working-directory: relay
+      - run: node web/check-net.mjs
+      - run: node web/check-prices.mjs
 
   # The ready-made image, for ordinary computers and for ARM ones such as a Raspberry Pi.
   image:

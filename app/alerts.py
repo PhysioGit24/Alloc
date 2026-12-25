@@ -8,7 +8,7 @@ import urllib.request
 from datetime import date, timedelta
 
 from . import estimates, exposure, logic, returns, riseup, sources
-from .db import app_name, get_setting, now, transaction
+from .db import app_name, get_setting, local_mode, now, transaction
 
 STALE_SOURCE_DAYS = 3
 STALE_BALANCE_DAYS = 45
@@ -62,7 +62,8 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
                 message = (f"{acc['name']}'s returns are from {logic.fmt_date_label(day)}." if day
                            else f"No returns found for {acc['name']}. Check its number.")
         elif not day and label not in status:  # added since the last price run
-            message = f"Prices arrive overnight for {acc['name']}."
+            message = (f"{acc['name']}'s price arrives the next time you open the app online." if local_mode()
+                       else f"Prices arrive overnight for {acc['name']}.")
         elif not day:
             message = f"No price found for {acc['name']}. Check its number or ticker."
         elif day[:10] < recent_price or (failing(label) and day[:10] < old):

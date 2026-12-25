@@ -388,8 +388,13 @@ def app_name() -> str:
 
 
 def local_mode() -> bool:
-    """The phone version (web/): one person, no sign-in, and no network."""
+    """The phone version (web/): one person and no sign-in."""
     return os.environ.get("FD_LOCAL") == "1"
+
+
+def prices_on() -> bool:
+    """A server always looks prices up; the phone only when built with a relay (web/boot.py)."""
+    return not local_mode() or os.environ.get("FD_PRICES") == "1"
 
 
 def now() -> str:
@@ -460,6 +465,16 @@ def init(conn: sqlite3.Connection) -> None:
                     (market, currency, row["id"]),
                 )
                 break
+    # Once: mutual fund prices were cached in agorot as if shekels, and the right ones would be refused as a
+    # unit mix-up. The one listed stock numbered like a fund was always right. Same commit as the key.
+    # shortcut: balances and costs already saved at the wrong price stay, snapshots can't be edited.
+    if not get_setting(conn, "maya_funds_rescaled"):
+        conn.execute(
+            "UPDATE market_data SET value = value / 100 WHERE source = 'maya' AND kind = 'price' "
+            "AND symbol GLOB '5[0-9][0-9][0-9][0-9][0-9][0-9]' "
+            "AND symbol NOT IN (SELECT number FROM fund_list WHERE kind != 'fund')"
+        )
+        set_setting(conn, "maya_funds_rescaled", "1")
     conn.commit()
     # New IDs stay above the stored ones even if the clock was set back since they were made.
     newest = max(conn.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] for table in ID_TABLES)

@@ -7,11 +7,12 @@ Keren Hishtalmut or pension fund; anything else is a ticker on Yahoo. The prices
 fetched along the way are cached in market_data exactly as the daily job stores
 them, so a fund saved with its units gets a balance right away.
 """
+import re
 import sys
 from datetime import date
 
 from . import estimates, portfolio, sources
-from .db import local_mode, now, transaction
+from .db import prices_on, now, transaction
 
 # Words in a fund's name that tell its market, checked in order. Hebrew names on
 # TASE often mix Hebrew and the index's English name, so both are listed.
@@ -28,6 +29,16 @@ MARKET_WORDS = [
     ("europe", ("europe", "stoxx", "אירופה")),
 ]
 USD_MARKETS = {"us_large", "us_tech"}
+# What reads as a fund number or a ticker; anything else is a name or a note. static/fund-lookup.js has the same.
+LOOKUP_LIKE = re.compile(r"[0-9]{3,10}|[A-Za-z][A-Za-z0-9.\-]{0,11}")
+
+
+def looks_like_symbol(text: str) -> bool:
+    """Whether typed text may be sent to a price source: a number or a ticker, never words."""
+    # ^GSPC, ILS=X, M&M.NS and 0700.HK are tickers too.
+    return bool(LOOKUP_LIKE.fullmatch(text)) or (text.isascii() and " " not in text and any(c in "^=&." or c.isdigit() for c in text))
+
+
 SOURCE_LABELS = {
     "": "Nothing (I type the balance)", "maya": "TASE (Maya), daily price", "yahoo": "Ticker, daily price",
     "gemelnet": "Gemel-Net, monthly return", "pensianet": "Pensia-Net, monthly return",
@@ -86,7 +97,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
     q = (query or "").strip()
     if not q:
         return {"found": False, "message": "Type a TASE fund number or a ticker."}
-    if local_mode():
+    if not prices_on():
         return {"found": False, "message": "Prices aren't looked up on the phone. Type the name and today's balance."}
     try:
         if q.isdigit():
@@ -114,6 +125,8 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
                     cache_rows(conn, "maya", q, "price", currency, rows)
                     out = {"price_source": "maya", "symbol": q, "name": sources.fetch_maya_name(q) or "", "currency": "ILS",
                            "price": rows[-1][1], "last_date": rows[-1][0]}
+        elif not looks_like_symbol(q):
+            return {"found": False, "message": "Type a TASE fund number or a ticker."}
         else:
             symbol = q.upper()
             info = sources.fetch_price_info(symbol)
@@ -141,7 +154,7 @@ def lookup(conn, query: str, bucket: str = "") -> dict:
 def infer_source(symbol: str, bucket: str) -> str:
     """The price source a symbol implies when nothing could be looked up."""
     s = (symbol or "").strip()
-    if not s or local_mode():
+    if not prices_on() or not looks_like_symbol(s):
         return ""
     if s.isdigit():
         return {"hishtalmut": "gemelnet", "pension": "pensianet"}.get(bucket, "maya")

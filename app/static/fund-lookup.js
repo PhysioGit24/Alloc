@@ -248,7 +248,7 @@
       }
     }
 
-    // The phone version has no names or prices to look up.
+    // A phone built without a relay has no names or prices to look up.
     if (form.hasAttribute('data-local')) {
       if (bucket) { bucket.addEventListener('change', toggle); toggle(); }
       return;

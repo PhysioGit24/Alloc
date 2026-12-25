@@ -9,7 +9,8 @@ import argparse
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from . import alerts, db, estimates, funds_list, logic, lookup, returns, sources, tax, track_list, watch
+from . import (alerts, db, estimates, funds_list, gains, logic, lookup, portfolio, returns, sources, tax, track_list,
+               watch)
 from .db import audit, get_setting, now, set_setting, transaction
 
 
@@ -35,7 +36,7 @@ def update_fx(conn, done=frozenset()) -> None:
         return
     try:
         rows = sources.fetch_fx()
-    except sources.SourceError as exc:
+    except (sources.SourceError, ValueError) as exc:
         return _status(conn, "Bank of Israel rates", str(exc))
     with transaction(conn):
         conn.executemany("INSERT OR REPLACE INTO fx (date, currency, rate) VALUES (?, ?, ?)", rows)
@@ -52,7 +53,7 @@ def update_cpi(conn, done=frozenset()) -> None:
         return
     try:
         rows = sources.fetch_cbs_cpi()
-    except sources.SourceError as exc:
+    except (sources.SourceError, ValueError) as exc:
         return _status(conn, "CBS consumer price index", str(exc))
     lookup.cache_rows(conn, "cbs", "120010", "cpi", "", rows)
     _status(conn, "CBS consumer price index", None)
@@ -119,6 +120,44 @@ def fill_start_prices(conn) -> None:
             continue
 
 
+def adopt_sources(conn) -> None:
+    """Once, on a phone that just got prices: funds typed by number or ticker before then get
+    the source it implies. They keep their balance and follow the price from its day."""
+    if get_setting(conn, "sources_adopted"):
+        return
+    with transaction(conn):
+        for acc in conn.execute("SELECT id, symbol, bucket FROM accounts WHERE price_source = '' AND symbol != ''").fetchall():
+            tracked = acc["bucket"] in ("pension", "hishtalmut")  # no tickers there, so a word is a name
+            if not lookup.LOOKUP_LIKE.fullmatch(acc["symbol"]) or (tracked and not acc["symbol"].isdigit()):
+                continue
+            source = lookup.infer_source(acc["symbol"], acc["bucket"])
+            conn.execute("UPDATE accounts SET price_source = ? WHERE id = ?", (source, acc["id"]))
+            audit(conn, "daily job", "price_source_filled", {"symbol": acc["symbol"], "source": source})
+        set_setting(conn, "sources_adopted", "1")
+
+
+def set_quoted_currencies(conn) -> None:
+    """A ticker saved before its first price (adopted, or added offline) says ILS, which would link its tax to the CPI."""
+    with transaction(conn):
+        for acc in conn.execute("SELECT id, symbol FROM accounts WHERE price_source = 'yahoo' AND currency = 'ILS'").fetchall():
+            row = estimates._price(conn, "yahoo", acc["symbol"])
+            currency = row and estimates.in_major_units(row["currency"] or "ILS", 0)[0]
+            if currency and currency != "ILS":
+                conn.execute("UPDATE accounts SET currency = ? WHERE id = ?", (currency, acc["id"]))
+                audit(conn, "daily job", "currency_filled", {"symbol": acc["symbol"], "currency": currency})
+
+
+def value_new_units(conn) -> None:
+    """A fund added by units while offline has no balance yet; its first price gives it one."""
+    with transaction(conn):
+        for acc in conn.execute("SELECT * FROM accounts WHERE active = 1 AND shares > 0 AND NOT EXISTS "
+                                "(SELECT 1 FROM snapshots WHERE account_id = accounts.id)").fetchall():
+            price = portfolio.market_price(conn, acc)
+            if price:
+                logic.record_balance(conn, acc["id"], round(acc["shares"] * price))
+                gains.follow_units(conn, acc["id"])
+
+
 def fill_missing_names(conn) -> int:
     """A fund added while its lookup failed is named after its number or ticker ("1183441",
     "TASE 1183441"). Look those up again; a name someone typed is never touched."""
@@ -156,8 +195,8 @@ def record_estimates(conn, today: date | None = None) -> int:
     return n
 
 
-def update_tracks(conn) -> None:
-    for source in track_list.SOURCES:
+def update_tracks(conn, only=track_list.SOURCES) -> None:
+    for source in only:
         if not track_list.due(conn, source):
             continue
         label = f"{source} track list"
@@ -173,6 +212,9 @@ def update_tracks(conn) -> None:
 def update_fund_list(conn, done=frozenset()) -> None:
     if "TASE fund list" in done:
         return
+    week_ago = (datetime.fromisoformat(now()) - timedelta(days=7)).date().isoformat()
+    if db.local_mode() and "TASE fund list" in _ok_since(conn, week_ago):
+        return  # megabytes over a phone's connection, and it changes slowly
     try:
         if not funds_list.refresh(conn):
             raise sources.SourceError("TASE fund list: empty")
@@ -188,24 +230,31 @@ FULL_RUN_HOUR = 5
 def daily(conn, full: bool = False) -> None:
     """The first run from FULL_RUN_HOUR (UTC) does everything, as does a new install's first one.
     The others fetch only what hasn't answered since then, and touch alerts and estimates only if
-    something new arrived. Before that hour nothing is pushed: it is night in Israel."""
+    something new arrived. Before that hour nothing is pushed: it is night in Israel.
+    The phone leaves out the fund fees (hundreds of requests) and brings the lists on their own."""
+    phone = db.local_mode()
     stamp = now()
     day, night = stamp[:10], datetime.fromisoformat(stamp).hour < FULL_RUN_HOUR
     last = get_setting(conn, "full_run_day")
     full = full or not last or (last != day and not night)
     since = day if full else last
     done = frozenset() if full else frozenset(_ok_since(conn, since))
+    if phone and db.prices_on():
+        adopt_sources(conn)
     update_fx(conn, done)
     update_cpi(conn, done)
-    update_fund_list(conn, done)  # first: the TASE backup reads its tickers
+    if not phone:
+        update_fund_list(conn, done)  # first: the TASE backup reads its tickers
     update_accounts(conn, done)
     if full:
         update_purchase_rates(conn)
-        try:
-            funds_list.refresh_fees(conn)
-        except Exception as exc:
-            print(f"fund fees failed: {exc}", file=sys.stderr)
-    update_tracks(conn)
+        if not phone:
+            try:
+                funds_list.refresh_fees(conn)
+            except Exception as exc:
+                print(f"fund fees failed: {exc}", file=sys.stderr)
+    if not phone:
+        update_tracks(conn)
     if full or _ok_since(conn, since) - done:
         _apply(conn, full, push=full or not night)
     if full:  # only now, so a run that crashed is repeated in full
@@ -215,6 +264,9 @@ def daily(conn, full: bool = False) -> None:
 
 
 def _apply(conn, full: bool, push: bool) -> None:
+    if db.local_mode():
+        set_quoted_currencies(conn)  # first: following units needs it
+        value_new_units(conn)
     fill_start_prices(conn)
     if full:
         fill_missing_names(conn)

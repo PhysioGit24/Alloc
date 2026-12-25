@@ -3,7 +3,7 @@
    as it's typed; the server does the same on save when the script didn't run. Changing a
    fund afterwards is accounts_edit.html. #}
 {% set acc = none %}{% set adding = true %}{% set effective_bucket = locked_group or default_bucket or '' %}
-<form method="post" action="/accounts" class="fund-form" data-lookup="add"{% if LOCAL_MODE %} data-local{% endif %}>
+<form method="post" action="/accounts" class="fund-form" data-lookup="add"{% if not prices_on() %} data-local{% endif %}>
   {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
   {% if locked_group %}
     <input type="hidden" name="bucket" value="{{ locked_group }}">
@@ -15,27 +15,27 @@
     </select></label>
   {% endif %}
 
-  <label>{{ _('Fund number or ticker (optional)') if LOCAL_MODE else _('Fund name, number or ticker') }}
+  <label>{{ _('Fund number or ticker (optional)') if not prices_on() else _('Fund name, number or ticker') }}
     <span class="symbol-box">
-      <input name="symbol" value="{{ acc.symbol if acc else '' }}" {% if not LOCAL_MODE %}placeholder="{{ _('e.g. S&P 500, 1183441 or VOO') }}"
+      <input name="symbol" value="{{ acc.symbol if acc else '' }}" {% if prices_on() %}placeholder="{{ _('e.g. S&P 500, 1183441 or VOO') }}"
              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fund-matches"{% endif %}
              autocomplete="off" spellcheck="false">
       <ul id="fund-matches" class="fund-matches" role="listbox" hidden></ul>
       <span class="symbol-check" data-lookup-check aria-hidden="true" hidden>✓</span>
     </span>
   </label>
-  <p class="lookup-result" data-lookup-result aria-live="polite">{% if acc and acc.symbol %}{{ SOURCE_LABELS.get(acc.price_source, '')|tr }}{% elif LOCAL_MODE %}{{ _("Prices aren't looked up on the phone. Type the name and today's balance.") }}{% elif adding %}{{ _('Leave it empty for a deposit or cash.') }}{% endif %}</p>
+  <p class="lookup-result" data-lookup-result aria-live="polite">{% if acc and acc.symbol %}{{ SOURCE_LABELS.get(acc.price_source, '')|tr }}{% elif not prices_on() %}{{ _("Prices aren't looked up on the phone. Type the name and today's balance.") }}{% elif adding %}{{ _('Leave it empty for a deposit or cash.') }}{% endif %}</p>
   {% include "_disclaimer.html" %}
   {% if adding %}<p class="lookup-manual" data-manual hidden><button type="button" class="link">{{ _('No number? Add a deposit or cash instead') }}</button></p>{% endif %}
 
   <label data-name class="name-field">{{ _('Name') }} <input name="name" placeholder="{{ _('e.g. Bank deposit') }}"></label>
   <div class="field-pair">
-    <label data-units{% if LOCAL_MODE %} hidden{% endif %}>{{ _('Units') }} <input name="shares" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="{{ _('e.g. 40') }}"></label>
+    <label data-units{% if not prices_on() %} hidden{% endif %}>{{ _('Units') }} <input name="shares" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="{{ _('e.g. 40') }}"></label>
     <label data-balance>{{ _('Balance today ₪') }} <input name="balance" inputmode="decimal" {{ MONEY_RULE }} autocomplete="off" placeholder="{{ _('e.g. 50,000') }}"></label>
     <label data-only-bucket="emergency long_term short_term ira">{{ _('Target %') }} <input name="target_pct" inputmode="decimal" {{ NUMBER_RULE }} autocomplete="off" placeholder="{{ _('optional') }}"></label>
   </div>
   <p class="hint" data-units-value></p>
-  <div data-bought{% if LOCAL_MODE %} hidden{% endif %}>
+  <div data-bought{% if not prices_on() %} hidden{% endif %}>
   <label>{{ _('Bought on') }} <input type="date" name="invested_date" max="{{ today }}"></label>
   <p class="hint">{{ _("Profit or loss counts from this day's price. Leave it empty to count from today.") }}</p>
   </div>

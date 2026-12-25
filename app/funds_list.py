@@ -20,6 +20,9 @@ def _old_names(r: dict) -> str:
     return " ".join(old for words, old in ALIASES if any(w in text for w in words))
 
 
+_DROP, _BETWEEN = re.compile(r"[^\w\s.()/\-]|_"), re.compile(r"[\s.()/\-]+")
+
+
 def normalise(text: str) -> str:
     return "".join(c for c in text.lower() if c.isalnum())
 
@@ -27,7 +30,7 @@ def normalise(text: str) -> str:
 def _key(r: dict) -> str:
     """Normalised words with single spaces, then ' | ' and the lowercased raw names (see search)."""
     text = " ".join([r["name_he"], r["name_en"], r["number"], r["symbol"], _old_names(r)])
-    spaced = " ".join(w for w in (normalise(w) for w in re.split(r"[\s.()/\-]+", text)) if w)
+    spaced = _BETWEEN.sub(" ", _DROP.sub("", text).lower()).strip()  # the whole text at once: thousands of rows, on phones too
     return f"{spaced} | {(r['name_he'] + ' ' + r['name_en'] + ' ' + r['symbol']).lower()}"
 
 

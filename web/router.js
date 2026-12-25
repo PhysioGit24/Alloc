@@ -11,7 +11,7 @@
   const fail = message => { status.textContent = 'Failed: ' + message; };
   const IDLE = 15 * 60 * 1000;
   let worker, unlockFrame, unlocked = false, lastTap = Date.now();
-  let ready = false, stopped = false, unsaved = '', locking = false;
+  let ready = false, stopped = false, unsaved = '', locking = false, askedDaily = false;
   const banner = document.getElementById('alert');
 
   function alertWith(text, label, action) {
@@ -45,10 +45,12 @@
     };
   }
 
-  const post = message => new Promise(resolve => {
+  // limit 0: no "Alloc stopped" for work nobody is waiting on. The first answer waits for Python to load.
+  // A save can wait 20 s for prices, run again and queue behind a list being read; a lock waits for saves.
+  const post = (message, limit = !ready ? 120000 : message.method === 'POST' || message.lock ? 90000 : 30000) => new Promise(resolve => {
     if (stopped) return resolve({ error: 'Alloc stopped' });
     const id = ++nextId;
-    const timer = setTimeout(stop, ready ? 30000 : 120000);  // the first answer waits for Python to load
+    const timer = limit && setTimeout(stop, limit);
     waiting.set(id, data => { clearTimeout(timer); resolve(data); });
     worker.postMessage({ id, ...message });
   });
@@ -139,19 +141,27 @@
     if (path === '/security') return showUnlock('#settings');  // a screen of the web layer, not of the app
     const tap = ++latest;
     status.textContent = 'Loading...';
-    ask(method, url, body, type).then(({ answer, error }) => {
+    return ask(method, url, body, type).then(({ answer, error }) => {
       if (tap !== latest) return;  // a later tap won
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
-        return;
+        return true;  // the screen is being replaced
       }
       if (answer.status !== 200) return fail(new TextDecoder().decode(answer.content) || `answer ${answer.status}`);
       save(answer, answer.url);
       status.textContent = '';
     });
+  }
+
+  // Once, after the first screen: today's prices. Failing is silent; the next open tries again.
+  async function daily() {
+    const tap = latest, touched = lastTap;
+    const { answer } = await post({ daily: true }, 0);
+    // New numbers are shown only to someone who hasn't touched anything since.
+    if (answer?.changed && tap === latest && touched === lastTap && !locking) go(current);
   }
 
   const inApp = href => { const u = new URL(href, 'http://app' + current); return u.host === 'app' ? u.pathname + u.search + u.hash : null; };
@@ -161,10 +171,24 @@
     const url = inApp(attr('action') || current);
     const data = new FormData(form, submitter);
     if (attr('method').toLowerCase() !== 'post') return go(url.split(/[?#]/)[0] + '?' + new URLSearchParams(data) + new URL(url, 'http://app').hash);
-    // A Response encodes the body and its content type just as the browser would when sending it.
-    status.textContent = 'Loading...';  // before the await, so the old page never looks settled
-    const encoded = new Response(attr('enctype') === 'multipart/form-data' ? data : new URLSearchParams(data));
-    go(url, 'POST', await encoded.arrayBuffer(), encoded.headers.get('content-type'));
+    // A second tap while the first save waits for prices would save twice.
+    if (form.posting) return;
+    form.posting = true;
+    const buttons = [...form.querySelectorAll('button:not([type="button"]), input[type="submit"]')].filter(b => !b.disabled);
+    buttons.forEach(b => b.disabled = true);
+    let replaced;
+    try {
+      // A Response encodes the body and its content type just as the browser would when sending it.
+      status.textContent = 'Loading...';  // before the await, so the old page never looks settled
+      const encoded = new Response(attr('enctype') === 'multipart/form-data' ? data : new URLSearchParams(data));
+      replaced = await go(url, 'POST', await encoded.arrayBuffer(), encoded.headers.get('content-type'));
+    } finally {
+      // Enabled again only when this screen stays: after an error or a download.
+      if (!replaced) {
+        form.posting = false;
+        buttons.forEach(b => b.disabled = false);
+      }
+    }
   }
 
   // The app's own scripts fetch() pages and lookups: those go to the worker too.
@@ -222,6 +246,7 @@
     if (hash) frame.contentDocument.getElementById(hash)?.scrollIntoView();
     frame.dataset.url = current;
     status.textContent = '';
+    if (!askedDaily) { askedDaily = true; daily(); }
   };
 
   watch(window);

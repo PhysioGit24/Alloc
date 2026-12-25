@@ -60,8 +60,8 @@ def test_parse_maya_security():
 
 def test_parse_maya_fund():
     data = [
-        {"fundId": "05117700", "tradeDate": "2026-10-15T00:00:00", "purchasePrice": 120.86, "sellPrice": 120.86},
-        {"fundId": "05117700", "tradeDate": "2026-10-14T00:00:00", "purchasePrice": 120.85, "sellPrice": 120.85},
+        {"fundId": "05117700", "tradeDate": "2026-10-15T00:00:00", "purchasePrice": 12086, "sellPrice": 12086},
+        {"fundId": "05117700", "tradeDate": "2026-10-14T00:00:00", "purchasePrice": 12085, "sellPrice": 12085},
     ]
     rows = sources.parse_maya_fund(data)
     assert rows == [("2026-10-14", 120.85), ("2026-10-15", 120.86)]

@@ -41,12 +41,12 @@
       </select></label>
     <p class="muted">{{ _('Units') }}: {{ f.units|units }} · {{ _('Invested') }}: {{ amount(f.cost, f.currency) }}{% if f.currency != 'ILS' and f.cost_ils is not none %} ({{ f.cost_ils|money }}){% endif %}{% if f.value is not none %} · {{ _('Value') }}: {{ f.value|money }}{% endif %}</p>
     {% endif %}
-    {% for flag in f.flags if not (LOCAL_MODE and 'try again later' in flag) %}<p class="error" role="alert">{{ flag|tr }}</p>{% endfor %}
+    {% for flag in f.flags if prices_on() or 'try again later' not in flag %}<p class="error" role="alert">{{ flag|tr }}</p>{% endfor %}
     {% if no_units and f.typeable %}
     <label>{{ _('Units') }} <input name="units_{{ f.symbol }}" value="{{ f.typed or '' }}" inputmode="decimal" {{ NUMBER_RULE }}></label>
     <p class="muted">{{ _("Type the units shown in the Psagot app. Left empty, this fund is not saved.") if f.unpriced else _("Estimated from the day's price range. Check against the Psagot app.") }}</p>
     {% elif no_units %}
-    <p class="error">{{ (_("Exchange rates aren't looked up on the phone, so this fund can't be saved. Add it by hand.") if LOCAL_MODE else _("No exchange rate was found, so this fund can't be saved now. Try again later.")) if f.no_rate else _("This fund can't be saved from the file. Add it by hand.") }}</p>
+    <p class="error">{{ (_("Exchange rates aren't looked up on the phone, so this fund can't be saved. Add it by hand.") if not prices_on() else _("No exchange rate was found, so this fund can't be saved now. Try again later.")) if f.no_rate else _("This fund can't be saved from the file. Add it by hand.") }}</p>
     {% endif %}
     <table>
       <thead><tr><th>{{ _('Bought on') }}</th><th>{{ _('Units') }}</th><th>{{ _('Cost') }}</th><th></th></tr></thead>
@@ -59,7 +59,7 @@
     </table>
   </section>
   {% endfor %}
-  {% if LOCAL_MODE %}<p class="muted">{{ _("Prices aren't looked up on the phone. After saving, type any missing balance on the fund's page.") }}</p>{% elif no_units %}<p class="muted">{{ _("Each balance is worked out from the units and the latest price.") }}</p>{% endif %}
+  {% if not prices_on() %}<p class="muted">{{ _("Prices aren't looked up on the phone. After saving, type any missing balance on the fund's page.") }}</p>{% elif no_units %}<p class="muted">{{ _("Each balance is worked out from the units and the latest price.") }}</p>{% endif %}
   <button class="primary block">{{ _('Save these funds') }}</button>
 </form>
 <form method="post" action="/accounts/import/cancel"><button class="link">{{ _('Cancel') }}</button></form>
