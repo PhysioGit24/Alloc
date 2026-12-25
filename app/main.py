@@ -429,7 +429,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
         return render(
             request, "overview.html", user,
-            liquidity=list(zip(parts, bar, percents(values_by_part))) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
+            liquidity=list(zip(parts, percents(values_by_part))) if bar else None, bar=bar, unlocks=liquid["unlocks"], undated=liquid["undated"],
             has_items=bool(conn.execute("SELECT 1 FROM net_items WHERE active = 1").fetchone()), **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,

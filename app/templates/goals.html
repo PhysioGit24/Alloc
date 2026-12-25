@@ -74,7 +74,7 @@
   <p class="eyebrow">{{ _('You need') }}</p>
   <p class="fund-total">{{ fire.needed|money }}</p>
   <p class="fund-sub fire-sub">{{ _('{amount} a month × 300', amount=fire.income|money) }}</p>
-  <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8"></rect><rect class="fill" width="{{ '%.1f'|format(fire.percent) }}" height="8"></rect></svg>
+  <svg class="meter" aria-hidden="true"><rect class="track" width="100%" height="100%" rx="6"></rect><rect class="fill" width="{{ '%.1f'|format(fire.percent) }}%" height="100%" rx="6"></rect></svg>
   <ul class="facts">
     <li><span>{{ _('You have now, with the IRA') }}</span><strong>{{ fire.saved|money }} ({{ '%.0f'|format(fire.percent) }}%)</strong></li>
     <li><span>{{ _('That would pay today') }}</span><strong>{{ _('{amount} a month', amount=fire.income_now|money) }}</strong></li>

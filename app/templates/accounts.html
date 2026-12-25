@@ -45,9 +45,9 @@
       <p class="label">{{ _(GROUPS[group]) }}</p>
       <p class="big">{{ goal_tiles[group].total|money }}</p>
       {% if meter is not none %}
-      <svg class="meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="track" width="100" height="8" rx="4"></rect>
-        <rect class="fill" width="{{ [meter, 1]|max }}" height="8" rx="4"></rect>
+      <svg class="meter" aria-hidden="true">
+        <rect class="track" width="100%" height="100%" rx="6"></rect>
+        <rect class="fill" width="{{ [meter, 1]|max }}%" height="100%" rx="6"></rect>
       </svg>
       {% endif %}
       <p class="note">{{ hero_note|tr }}{% if goal_tiles[group].gl %} {{ goal_tiles[group].gl.pct|pct }} {{ goal_tiles[group].gl.text|tr }}{% if goal_tiles[group].gl.partial %}{{ _(', counting the funds held in units') }}{% endif %}.{% endif %}</p>

@@ -174,17 +174,19 @@ def year_bars(year: int, by_month: dict[str, int], width: int = 640, height: int
                      else bars[best]["center"]}}
 
 
-def stacked_bar(values: list[int]) -> list[tuple[float, float]] | None:
-    """(x, width) out of 100 for each part of one bar, None when there is nothing to show."""
+def stacked_bar(values: list[int]) -> list[tuple[int, float]] | None:
+    """(part number, width out of 100) for one bar, None when there is nothing to show.
+    Each piece runs from the start of the bar to where its part ends, longest first, so
+    every shorter piece is drawn on top and its rounded end covers the start of the next."""
     total = sum(max(v, 0) for v in values)
     if not total:
         return None
-    out, x = [], 0.0
-    for v in values:
-        w = max(v, 0) * 100 / total
-        out.append((round(x, 2), round(w, 2)))
-        x += w
-    return out
+    out, end = [], 0
+    for i, v in enumerate(values):
+        if v > 0:
+            end += v
+            out.append((i, round(end * 100 / total, 2)))
+    return out[::-1]
 
 
 def percents(values: list[int]) -> list[int]:

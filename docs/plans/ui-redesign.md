@@ -51,7 +51,7 @@ hand-moved chart axis.
       Test: screenshots of Funds, Goals, Settings en/he, phone and desktop.
 - [x] 4. Overview: rate tiles, hero card with chart, liquidity explanations and percentages.
       Test: route test for the percentages (they add to 100).
-- [ ] 5. Bars without inline styles (CSP): liquidity bar drawn as SVG pieces in percent units,
+- [x] 5. Bars without inline styles (CSP): liquidity bar drawn as SVG pieces in percent units,
       longest first so each tucks under the one before; meters with rounded fill; mirrored in
       Hebrew. Test: unit test of the piece widths; screenshot en/he.
 - [ ] 6. Charts: amount axis on the left in `charts.py` and `_line_chart.html`, green fill shown,
