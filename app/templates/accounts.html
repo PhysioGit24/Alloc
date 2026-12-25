@@ -74,7 +74,7 @@
       {% endfor %}
     </ul>
     {% if prices.oldest or prices.by_hand %}
-    <p class="price-note">{% if prices.oldest %}{{ _('Updated daily. Latest prices: {date}', date=prices.oldest|date_label) }}{% if prices.by_hand %}. {% endif %}{% endif %}
+    <p class="price-note">{% if prices.oldest %}{{ _('Latest prices: {date}' if LOCAL_MODE else 'Updated daily. Latest prices: {date}', date=prices.oldest|date_label) }}{% if prices.by_hand %}. {% endif %}{% endif %}
       {%- if prices.by_hand %}{{ _('No daily price:') }} {% for n in prices.by_hand %}<bdi>{{ n }}</bdi>{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
     {% endif %}
     {% else %}

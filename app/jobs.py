@@ -136,6 +136,17 @@ def adopt_sources(conn) -> None:
         set_setting(conn, "sources_adopted", "1")
 
 
+def set_quoted_currencies(conn) -> None:
+    """A ticker saved before its first price (adopted, or added offline) says ILS, which would link its tax to the CPI."""
+    with transaction(conn):
+        for acc in conn.execute("SELECT id, symbol FROM accounts WHERE price_source = 'yahoo' AND currency = 'ILS'").fetchall():
+            row = estimates._price(conn, "yahoo", acc["symbol"])
+            currency = row and estimates.in_major_units(row["currency"] or "ILS", 0)[0]
+            if currency and currency != "ILS":
+                conn.execute("UPDATE accounts SET currency = ? WHERE id = ?", (currency, acc["id"]))
+                audit(conn, "daily job", "currency_filled", {"symbol": acc["symbol"], "currency": currency})
+
+
 def value_new_units(conn) -> None:
     """A fund added by units while offline has no balance yet; its first price gives it one."""
     with transaction(conn):
@@ -254,6 +265,7 @@ def daily(conn, full: bool = False) -> None:
 
 def _apply(conn, full: bool, push: bool) -> None:
     if db.local_mode():
+        set_quoted_currencies(conn)  # first: following units needs it
         value_new_units(conn)
     fill_start_prices(conn)
     if full:

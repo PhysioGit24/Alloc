@@ -17,7 +17,7 @@ The app's own fetchers and parsers (`app/sources.py`, `app/jobs.py`) are reused 
 list, a Maya fund, Bank of Israel, CBS and data.gov.il all answered through the relay,
 0.43 s for all six at once.
 
-**Not in this plan:** where the relay and the app are hosted, sync between phones, RiseUp,
+**Not in this plan:** where the relay and the app are hosted, sync between phones,
 Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of requests).
 
 ## Files

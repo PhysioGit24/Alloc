@@ -213,3 +213,19 @@ def test_reimport_after_prices_turn_on(client, tmp_path, monkeypatch, fake_sourc
     for _ in range(2):  # a second import changes nothing
         import_files(phone_client, files())
         assert facts(conn) == fresh
+
+
+def test_an_adopted_us_ticker_follows_price_and_rate_and_is_taxed_in_dollars(tmp_path, monkeypatch):
+    _, conn = phone(tmp_path, monkeypatch)
+    from app import db, estimates, jobs, lookup, logic, tax
+    with db.transaction(conn):
+        conn.execute("INSERT INTO accounts (id, name, bucket, symbol, currency) VALUES (1, 'x', 'long_term', 'VOO', 'ILS')")
+        conn.execute("INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (1, 1, '2026-12-01', 100000, 'entered', ?)", (db.now(),))
+        conn.executemany("INSERT INTO fx (date, currency, rate) VALUES (?, 'USD', ?)", [("2026-12-01", 3.0), ("2026-12-20", 3.3)])
+    jobs.adopt_sources(conn)
+    lookup.cache_rows(conn, "yahoo", "VOO", "price", "USD", [("2026-12-01", 100.0), ("2026-12-20", 110.0)])
+    account = lambda: conn.execute("SELECT * FROM accounts WHERE id = 1").fetchone()
+    # 1,000 shekels x (110 / 100) x (3.3 / 3.0)
+    assert estimates.estimate(conn, account(), logic.latest_balances(conn)[1]).value == 121000
+    jobs.set_quoted_currencies(conn)
+    assert account()["currency"] == "USD" and tax.index_used(account()) == "USD"
