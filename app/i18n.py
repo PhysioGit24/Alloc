@@ -32,7 +32,7 @@ HE = {
     "Home": "בית", "Session": "פגישה", "More": "עוד",
     "Color theme": "ערכת צבעים", "Auto": "אוטומטי", "Light": "בהיר", "Dark": "כהה",
     # Footer
-    "Signed in as {name}": "החשבון של {name}", "Activity log": "יומן פעילות", "Sign out": "יציאה",
+    "Signed in as {name}": "החשבון של {name}", "Activity log": "יומן פעילות", "Sign out": "יציאה", "Lock": "נעילה",
     # Disclaimer
     "This app follows the rules and targets you set. It is not investment, tax or pension advice.":
         "האפליקציה פועלת לפי הכללים והיעדים שאתם קובעים. אין בה ייעוץ השקעות, מס או פנסיה.",
@@ -606,6 +606,7 @@ HE = {
     "After signing in, come back to Your passkeys from Settings.": "אחרי הכניסה, חוזרים אל מפתחות הגישה שלכם דרך ההגדרות.",
     "Sign out and sign in again": "יציאה וכניסה מחדש",
     "Your passkeys": "מפתחות הגישה שלכם",
+    "Passphrase and Face ID": "ביטוי סיסמה ו-Face ID",
     "Passkey": "מפתח גישה",
     "Dismiss": "סגירה",
     "A recovery link was made for you on {date}.": "ב־{date} נוצר עבורכם קישור שחזור.",

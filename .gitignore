@@ -18,3 +18,7 @@ skills-lock.json
 *.xlsx
 *.csv
 import/
+
+# Phone version build output
+web/dist/
+node_modules/

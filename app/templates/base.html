@@ -34,7 +34,7 @@
       <a href="/more">{{ _("More") }}</a> ·
       {{ _("Signed in as {name}", name=user.name) }} ·
       <a href="/audit">{{ _("Activity log") }}</a> ·
-      <button type="button" class="link" id="logout">{{ _("Sign out") }}</button>
+      {% if LOCAL_MODE %}<a href="/lock">{{ _("Lock") }}</a>{% else %}<button type="button" class="link" id="logout">{{ _("Sign out") }}</button>{% endif %}
     </footer>
     {% endif %}
   </div>
@@ -50,7 +50,7 @@
   <a href="/more" aria-current="{{ is_here(path, '/more') }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>{{ _("More") }}</a>
 </nav>
 {% endif %}
-<script src="/static/logout.js"></script>
+{% if not LOCAL_MODE %}<script src="/static/logout.js"></script>{% endif %}
 <script src="/static/fund-lookup.js"></script>
 <script src="/static/chart.js"></script>
 {% endif %}

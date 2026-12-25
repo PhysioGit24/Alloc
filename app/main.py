@@ -184,6 +184,21 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     conn = db.connect()
     db.init(conn)
     gains.set_up(conn)
+    # The phone version (web/): the database is on the person's own device, so there is one user and no sign-in.
+    local = os.environ.get("FD_LOCAL") == "1"
+    templates.env.globals["LOCAL_MODE"] = local
+    if local and sys.platform != "emscripten" and urlsplit(auth.origin()).hostname not in ("testserver", "localhost"):
+        raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
+    if local and not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+        with transaction(conn):
+            conn.execute("INSERT INTO users (id, name, created_at) VALUES (new_id(), 'Me', ?)", (db.now(),))
+            audit(conn, "Me", "local_user_created")
+
+    def user_of(request: Request) -> dict | None:
+        if local:
+            return dict(conn.execute("SELECT id, name, language FROM users ORDER BY id LIMIT 1").fetchone())
+        return auth.session_user(request)
+
     # Two users, tiny load: handling one request at a time keeps every transaction simple and safe.
     one_at_a_time = asyncio.Lock()
     app.state.lock = one_at_a_time  # the broker upload lets go of it while it waits on the network
@@ -199,6 +214,9 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             sent = request.headers.get("origin")
             if sent != auth.origin():
                 return PlainTextResponse("Cross-origin request blocked.", status_code=403)
+        if local and (request.url.path.split("/")[1] in ("login", "register", "auth", "passkeys")
+                      or request.url.path.startswith("/settings/riseup")):
+            return PlainTextResponse("Not Found", status_code=404)
         request.state.db = conn
         # Static assets never touch `conn`, so they don't need to queue behind
         # whatever dynamic request is currently holding the lock.
@@ -250,7 +268,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     def signed_in(request: Request) -> dict | None:
         """Whoever is signed in, for an error page in their language; nobody if it can't be told."""
         try:
-            return auth.session_user(request)
+            return user_of(request)
         except Exception:  # the error may have come before the database or the session was ready
             return None
 
@@ -271,7 +289,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         return error_page(request, 400, "That number is too large.")
 
     def current_user(request: Request) -> dict:
-        user = auth.session_user(request)
+        user = user_of(request)
         if not user:
             request.session.clear()
             raise NotSignedIn()

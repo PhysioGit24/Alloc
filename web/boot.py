@@ -1,0 +1,89 @@
+"""Runs inside Pyodide: starts the app and answers requests without a server."""
+import json
+import os
+import secrets
+import sys
+import types
+from http.cookies import SimpleCookie
+from urllib.parse import unquote, urlsplit
+
+import anyio.to_thread
+
+os.environ.update(FD_NO_AUTOAPP="1", FD_DB_PATH=":memory:", FD_SECRET_KEY=secrets.token_hex(32),
+                  FD_ORIGIN="http://localhost", FD_RP_ID="localhost", FD_LOCAL="1")
+sys.path.insert(0, "/srv")
+
+
+async def run_inline(func, *args, **kwargs):  # Pyodide has no threads
+    return func(*args)
+
+
+anyio.to_thread.run_sync = run_inline
+
+from pyodide.ffi import to_js  # noqa: E402
+
+from app import db, main  # noqa: E402
+
+
+cookies = {}  # the one browser's cookie jar: request.session lives here between taps
+
+
+def start(saved) -> None:
+    """Starts the app on the saved database (a JS byte array), or on an empty one."""
+    global app, conn
+    real_connect = db.connect
+
+    def connect():
+        global conn
+        conn = real_connect()
+        if saved is not None:
+            conn.deserialize(saved.to_bytes())  # before db.init(), so an older copy is upgraded
+        return conn
+
+    db.connect = connect
+    app = main.create_app()
+
+
+def changes() -> int:
+    return conn.total_changes
+
+
+def snapshot():
+    return to_js(conn.serialize())
+
+
+async def call(method: str, path: str, query: str, body: bytes, content_type: str):
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    headers = [(b"host", b"localhost"), (b"origin", b"http://localhost"),
+               (b"content-type", content_type.encode()), (b"content-length", str(len(body)).encode())]
+    if cookies:
+        headers.append((b"cookie", "; ".join(f"{k}={v}" for k, v in cookies.items()).encode("latin-1")))
+    await app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http",
+               "path": unquote(path), "raw_path": path.encode(), "query_string": query.encode(), "root_path": "",
+               "headers": headers, "client": ("127.0.0.1", 0), "server": ("localhost", 80)}, receive, send)
+    for name, value in sent[0]["headers"]:
+        if name == b"set-cookie":
+            for key, morsel in SimpleCookie(value.decode("latin-1")).items():
+                cookies[key] = morsel.coded_value  # a cleared session is sent as "null", which reads as empty
+    return sent[0]["status"], dict(sent[0]["headers"]), b"".join(m.get("body", b"") for m in sent[1:])
+
+
+async def request(method: str, url: str, body, content_type: str) -> dict:
+    """One tap: follows redirects and returns the final answer."""
+    data = body.to_bytes()
+    for _ in range(5):
+        parts = urlsplit(url)
+        status, headers, content = await call(method, parts.path, parts.query, data, content_type)
+        if status not in (301, 302, 303, 307, 308):
+            break
+        url, method, data = headers[b"location"].decode(), "GET", b""
+    return {"status": status, "url": url, "content": content,
+            "type": headers.get(b"content-type", b"").decode(),
+            "disposition": headers.get(b"content-disposition", b"").decode("latin-1")}

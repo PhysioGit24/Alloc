@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'">
+<title>Unlock Alloc</title>
+<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="unlock.css">
+<script src="static/theme.js"></script>
+<script type="module" src="unlock.js"></script>
+<main class="narrow">
+  <section id="open" class="card" hidden>
+    <h1 id="open-title">Unlock Alloc</h1>
+    <button type="button" id="open-passkey" class="primary block">Use Face ID / fingerprint</button>
+    <form id="open-passphrase">
+      <label>Passphrase <input type="password" name="passphrase" autocomplete="current-password" required></label>
+      <button class="primary block">Unlock</button>
+    </form>
+    <button type="button" class="secondary block close" hidden>Back</button>
+  </section>
+
+  <section id="add-home" class="card" hidden>
+    <h1>Add Alloc to your Home Screen</h1>
+    <p>iPhone deletes a website's data after 7 days without a visit unless it's on the Home Screen.</p>
+    <ol>
+      <li>Tap the Share button.</li>
+      <li>Tap Add to Home Screen.</li>
+      <li>Open Alloc from its new icon and set it up there.</li>
+    </ol>
+    <p id="home-warning" class="banner" hidden>Data you save here can be deleted by your iPhone, and it does not move to the Home Screen app.</p>
+    <button type="button" id="skip-home" class="link">Continue anyway</button>
+  </section>
+
+  <form id="new-passphrase" class="card" hidden>
+    <h1>Choose a passphrase</h1>
+    <p class="muted">It locks your data on this phone. At least 10 characters.</p>
+    <p class="muted">If you forget the passphrase and lose this phone's Face ID / fingerprint key, your data can't be opened. Keep a backup file.</p>
+    <label>Passphrase <input type="password" name="passphrase" autocomplete="new-password" required></label>
+    <label>Same passphrase again <input type="password" name="again" autocomplete="new-password" required></label>
+    <button class="primary block">Continue</button>
+    <button type="button" id="from-backup" class="secondary block">Start from a backup file</button>
+  </form>
+
+  <section id="orphan" class="card" hidden>
+    <h1>Your data can't be opened</h1>
+    <p>There is saved data on this phone, but its keys are missing.</p>
+    <button type="button" id="orphan-backup" class="primary block">Start from a backup file</button>
+    <button type="button" id="orphan-fresh" class="secondary block">Start fresh (deletes the unreadable data)</button>
+  </section>
+
+  <section id="restore" class="card" hidden>
+    <h1>Start from a backup file</h1>
+    <p class="muted">Pick your .alloc file, then unlock it with its passphrase.</p>
+    <label>Backup file <input type="file" id="backup-file"></label>
+  </section>
+
+  <section id="new-passkey" class="card" hidden>
+    <h1>Unlock faster</h1>
+    <p class="muted">Open Alloc with Face ID or your fingerprint. Your passphrase keeps working.</p>
+    <button type="button" id="add-passkey" class="primary block">Use Face ID / fingerprint</button>
+    <button type="button" id="skip-passkey" class="secondary block">Not now</button>
+  </section>
+
+  <section id="settings" class="card" hidden>
+    <h1>Passphrase and Face ID</h1>
+    <p id="done" class="banner ok" role="status" hidden></p>
+    <form id="change-passphrase">
+      <label>New passphrase <input type="password" name="passphrase" autocomplete="new-password" required></label>
+      <label>Same passphrase again <input type="password" name="again" autocomplete="new-password" required></label>
+      <button class="primary block">Change passphrase</button>
+    </form>
+    <button type="button" id="replace-passkey" class="secondary block">Set up a new passkey</button>
+    <button type="button" id="download-backup" class="secondary block">Download backup</button>
+    <button type="button" class="secondary block close">Back</button>
+  </section>
+
+  <p id="error" class="error" role="alert"></p>
+</main>

@@ -8,7 +8,7 @@
   const end = () => {
     if (y0 === null) return;
     y0 = null; sheet.style.transition = "";
-    if (dy > sheet.offsetHeight / 4) { sheet.style.transform = "translateY(100%)"; location.href = cancel.href; }
+    if (dy > sheet.offsetHeight / 4) { sheet.style.transform = "translateY(100%)"; cancel.click(); }
     else sheet.style.transform = "";
   };
   sheet.addEventListener("touchstart", (e) => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
@@ -20,5 +20,5 @@
   }, { passive: true });
   sheet.addEventListener("touchend", end);
   sheet.addEventListener("touchcancel", end);
-  addEventListener("keydown", (e) => { if (e.key === "Escape") location.href = cancel.href; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") cancel.click(); });
 })();
