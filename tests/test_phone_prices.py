@@ -23,7 +23,10 @@ def fake_sources(monkeypatch):
     def maya(symbol):
         if symbol not in PRICES:
             raise sources.SourceError("unknown")
-        return rows(symbol)
+        currency, out = rows(symbol)
+        if symbol.startswith("5"):  # a mutual fund: the source says agorot, and the real parser reads it
+            out = sources.parse_maya_fund([{"tradeDate": d, "sellPrice": v * 100} for d, v in out])
+        return currency, out
 
     def price_info(symbol):
         if symbol not in PRICES:

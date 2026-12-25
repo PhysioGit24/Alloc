@@ -218,7 +218,7 @@ def fetch_price(symbol: str) -> tuple[str, list[tuple[str, float]]]:
 # No key. Two different, undocumented endpoints depending on what the number is:
 # a tradable security (stock/ETF - most TASE-listed funds) or a mutual fund ("קרן
 # נאמנות"). Tried in that order since securities are the common case here. Always
-# ILS; a security's CloseRate is agorot, a mutual fund's price is ILS directly.
+# ILS; a security's CloseRate and a mutual fund's sellPrice are both agorot.
 
 MAYA_SECURITY_URL = "https://api.tase.co.il/api/security/historyeod"
 MAYA_FUND_URL = "https://maya.tase.co.il/api/v1/funds/mutual/{symbol}/history"
@@ -308,7 +308,7 @@ def parse_maya_fund(data: list) -> list[tuple[str, float]]:
         price, trade_date = r.get("sellPrice"), r.get("tradeDate")
         if price is None or not trade_date:
             continue
-        rows.append((trade_date[:10], float(price)))
+        rows.append((trade_date[:10], float(price) / 100))  # sellPrice is agorot
     if not rows:
         raise SourceError("Maya: no fund prices in response")
     return sorted(set(rows))

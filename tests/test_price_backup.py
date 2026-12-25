@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app import funds_list, jobs, lookup, sources
+from app import db, funds_list, jobs, lookup, sources
 
 TODAY = date.today()
 DAY = TODAY.isoformat()
@@ -134,3 +134,17 @@ def test_start_price_refusal_does_not_stop_the_job(conn, monkeypatch):
     monkeypatch.setattr(sources, "fetch_price_on", lambda *a: ("ILS", 1200.0))
     jobs.fill_start_prices(conn)
     assert prices(conn) == [(DAY, 12.0, "ILS")]
+
+
+def test_fund_prices_stored_in_agorot_are_divided_once(conn):
+    conn.execute("DELETE FROM settings WHERE key = 'maya_funds_rescaled'")  # as on an install from before
+    conn.executemany("INSERT INTO fund_list VALUES (?, '', '', '', ?, '', '', '')",
+                     [("5100001", "fund"), ("5200002", "stock")])
+    old = {"5100001": 226.0, "5300003": 150.0, "5200002": 40.0, "1183441": 2.5}
+    for symbol, value in old.items():
+        lookup.cache_rows(conn, "maya", symbol, "price", "ILS", [(ago(1), value)])
+    db.init(conn)
+    db.init(conn)
+    stored = dict(conn.execute("SELECT symbol, value FROM market_data").fetchall())
+    assert stored == {"5100001": 2.26, "5300003": 1.5, "5200002": 40.0, "1183441": 2.5}
+    lookup.cache_rows(conn, "maya", "5100001", "price", "ILS", [(DAY, 2.28)])

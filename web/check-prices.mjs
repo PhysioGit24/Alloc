@@ -51,7 +51,7 @@ function answer(host, url, body) {
     return JSON.parse(body).oId.startsWith('5') ? { Items: [] } : { Items: [{ CloseRate: 12345, TradeDate: `${d}/${m}/${y}` }] };
   }
   if (/^\/api\/v1\/funds\/mutual\/51122\d\d$/.test(u.pathname)) return { Name: 'Example TASE fund' };
-  if (host === 'maya.tase.co.il') return [{ sellPrice: 12.5, tradeDate: `${today}T00:00:00` }];
+  if (host === 'maya.tase.co.il') return [{ sellPrice: 1250, tradeDate: `${today}T00:00:00` }];
   if (u.pathname.endsWith('package_show')) return { result: { resources: [{ id: 'r1', datastore_active: true, name: 'data' }] } };
   const filters = u.searchParams.get('filters');
   return filters ? { result: { records: months.map(m => record(JSON.parse(filters).FUND_ID, m)) } } : allTracks;
