@@ -64,7 +64,11 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
 
 ## Open before customers use it
 
-- The relay needs a small always-on server, chosen together with the app's public address.
+- Hosting (checked 2026-12-25). Vercel fits the app's own files (a commercial app needs its Pro
+  plan). It doesn't fit the relay: Vercel Functions accept WebSockets, but Vercel's acceptable
+  use policy bans proxies, and the relay is one. The relay needs another small host. Fly.io's
+  policy doesn't list proxies among its banned uses, and its smallest always-on machine is
+  $2.19 a month in the US. Not tried on either host yet.
 - All phones reach a source from the relay's one address. Yahoo or TASE may slow or block
   it when there are many users, or refuse a hosting company's address. Check from the
   chosen host before launch.
