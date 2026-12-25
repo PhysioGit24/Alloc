@@ -57,7 +57,7 @@ hand-moved chart axis.
 - [x] 6. Charts: amount axis on the left in `charts.py` and `_line_chart.html`, green fill shown,
       `chart.js` read-out still lines up. Other charts (bands, year bars, pies) take the new colors.
       Test: chart tests updated; drag the chart in Playwright and check the read-out date.
-- [ ] 7. Page-by-page pass over all 38 templates in English and Hebrew, phone and desktop,
+- [x] 7. Page-by-page pass over all 38 templates in English and Hebrew, phone and desktop,
       fixing whatever breaks (long fund names, wide tables, forms). Test: screenshot sheet.
 - [ ] 8. Checks: UI/UX Pro Max pre-delivery checklist (contrast, focus, 44px targets, reduced
       motion), break-ui worst-case names and numbers, full test suite, code review.
