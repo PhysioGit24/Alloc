@@ -93,8 +93,8 @@ a { color: var(--accent); }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 8px; }
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 32px 40px 32px; }
-main.narrow-page > * { max-width: 700px; }
-footer { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 40px 32px; color: var(--muted); font-size: 13px; }
+main.narrow-page { max-width: 780px; }  /* 700px of content plus the padding, centred under the banner */
+footer { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 40px 32px; color: var(--muted); font-size: 13px; text-align: center; }
 .tabbar { display: none; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; }
 .tabbar a[aria-current="page"] { color: var(--accent); font-weight: 800; }
@@ -631,7 +631,11 @@ main.trade { max-width: 720px; }
 .app-bar .status { font-size: 13px; margin-inline-start: auto; }
 @media (min-width: 900px) {
   .app-bar { padding: 0 40px; }
-  .content:has(> main.trade) > .app-bar { max-width: 720px; }
+  .content:has(> main.trade) > :is(.app-bar, footer) { max-width: 720px; }
+  .content:has(> main.narrow-page) > :is(.app-bar, footer) { max-width: 780px; }
+  /* The sidebar is only one screen tall (it stays put while scrolling), so paint its column down the whole page. */
+  body:not(:has(main.setup)) .shell:has(> .side) { background: linear-gradient(to right, var(--card) 247px, var(--line) 247px) left / 248px 100% no-repeat; }
+  [dir="rtl"] body:not(:has(main.setup)) .shell:has(> .side) { background: linear-gradient(to left, var(--card) 247px, var(--line) 247px) right / 248px 100% no-repeat; }
   /* The sidebar already shows the name (setup hides the sidebar, so it stays there). */
   body:not(:has(main.setup)) .side ~ .content .mark { visibility: hidden; }
 }
@@ -730,7 +734,7 @@ table.t th a { display: block; padding: 12px 0; }
 .t th, .t td { text-align: end; padding: 10px 0 2px; border: 0; white-space: nowrap; vertical-align: baseline; }
 .t thead th { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .t :is(th, td):first-child { text-align: start; }
-.t tbody th a { color: var(--text); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 9em; overflow: hidden; white-space: normal; }  /* fund names run long: two lines, then … */
+.t tbody th a { color: var(--text); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 9em; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }  /* fund names run long: two lines, then … */
 .t tbody.fund { position: relative; }
 .t tbody th a::after { content: ""; position: absolute; inset: 0; }  /* the whole fund opens its page */
 .t tbody.fund:active { background: var(--surface-2); }
@@ -852,3 +856,19 @@ main.narrow-page > .sheet { position: fixed; inset: auto 0 0; z-index: 21; max-w
   main.swipe-back, main.narrow-page > .sheet { transition: none; }
 }
 .link-text { overflow-wrap: anywhere; user-select: all; }
+
+/* Names people type can be one very long word: wrap it rather than push the page sideways. */
+bdi { overflow-wrap: anywhere; }
+.goal .r:not(.cap) > span { flex: none; }
+.pie-legend .name { min-width: 0; }
+.delta .nowrap { display: inline-block; white-space: normal; }  /* stays in one piece unless wider than the screen */
+table.tracks td:first-child > bdi:first-child { display: inline-block; min-width: 7em; }  /* keep the name column readable on phones */
+table.audit td:nth-child(2) bdi { display: inline-block; min-width: 4.5em; }  /* or a short name splits letter by letter */
+table.audit .day { white-space: nowrap; }
+@media (max-width: 520px) {
+  table.tracks { font-size: 13px; }
+  table.audit, table.audit code { font-size: 11.5px; }
+  table.tracks th { white-space: normal; }
+  .several-fields { flex-wrap: wrap; }
+  .several-fields label:not(.wide) { flex-basis: 130px; }  /* a date needs this much to show its year */
+}
