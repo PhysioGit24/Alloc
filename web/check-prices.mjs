@@ -27,7 +27,7 @@ openssl('req', '-x509', ...newKey, '-keyout', 'leaf.key', '-out', 'leaf.pem', '-
 
 // The sources, with answers about as big as the real ones. `down` answers 500; `slow` delays every answer.
 const down = new Set();
-let slow = 0, asked = [], lastAsked = 0;
+let slow = 0, asked = [], lastAsked = 0, offline = false;
 const today = new Date().toISOString().slice(0, 10);
 const securities = lang => JSON.stringify(Array.from({ length: 6000 }, (_, i) => ({ Id: 1000000 + i, Type: 4, Smb: `S${i}`,
   ISIN: `IL000${1000000 + i}`, SubTypeDesc: '', Name: `${lang} fund number ${i} ${'x'.repeat(170)}` })));
@@ -81,7 +81,7 @@ const origin = `http://localhost:${port}`;
 // The real relay with its real limits; only where it connects to is swapped.
 const connect = NodeTCPSocket.prototype.connect;
 NodeTCPSocket.prototype.connect = function () {
-  this.port = sources.address().port;
+  this.port = offline ? 1 : sources.address().port;  // port 1: nothing listens, as with no internet
   return connect.call(this, '127.0.0.1');
 };
 const relay = createRelay({ origins: [origin], lookup: async () => '93.184.216.34' });
@@ -111,7 +111,7 @@ fs.writeFileSync(workerJs, fs.readFileSync(workerJs, 'utf8').replace('if (data.k
 const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', site], { stdio: 'ignore' });
 
 /** Until the sources haven't been asked anything for `quiet` ms. */
-async function settled(quiet = 6000) {
+async function settled(quiet = 8000) {
   const began = Date.now();
   while (Date.now() - Math.max(began, lastAsked) < quiet) await sleep(200);
 }
@@ -153,13 +153,28 @@ try {
   const timesOpened = () => app.locator('html').evaluate(e => e.dataset.mark ? 0 : (e.dataset.mark = 1));
   const count = part => asked.filter(a => a.includes(part)).length;
 
-  down.add('api.cbs.gov.il').add('api.tase.co.il').add('data.gov.il');
+  offline = true;
   await gate.locator('#new-passphrase [name="passphrase"]').fill(PASSPHRASE);
   await gate.locator('#new-passphrase [name="again"]').fill(PASSPHRASE);
   await button('Continue').click();
   await button('Use Face ID / fingerprint').click();
   await ready();
+  const worker = code => page.evaluate(code => new Promise(resolve => {
+    const done = ({ data }) => { if (data.id === 'check') { window.appWorker.removeEventListener('message', done); resolve(data.answer); } };
+    window.appWorker.addEventListener('message', done);
+    window.appWorker.postMessage({ id: 'check', check: code });
+  }), code);
   await settled();
+  const left = `f"{conn.execute('SELECT COUNT(*) FROM source_status').fetchone()[0]} {db.get_setting(conn, 'full_run_day')!r}"`;
+  assert.equal(await worker(left), "0 ''", 'a job that reached nothing leaves nothing');
+  assert.equal(await page.locator('#alert').isVisible(), false);
+  console.log('OK opened offline: no error, nothing saved about it');
+
+  offline = false;
+  down.add('api.cbs.gov.il').add('api.tase.co.il').add('data.gov.il');
+  await reopen();
+  await settled();
+  assert.match(await worker(left), /^[1-9]\d* '\d{4}-/);
   assert.ok(count('boi.org.il') === 1 && count('api.cbs') === 1 && count('searchentities') >= 1, asked.join('\n'));
   console.log('OK the first open fetches rates and lists, with no error on screen');
 
@@ -234,15 +249,12 @@ try {
   assert.ok(longest < 1000);
 
   // The lists again, as after a week: a second app in this browser would not do, so age them in place.
-  const worker = code => page.evaluate(code => new Promise(resolve => {
-    const done = ({ data }) => { if (data.id === 'check') { window.appWorker.removeEventListener('message', done); resolve(data.answer); } };
-    window.appWorker.addEventListener('message', done);
-    window.appWorker.postMessage({ id: 'check', check: code });
-  }), code);
   await worker(`conn.execute("UPDATE source_status SET last_ok = '2000-01-01' WHERE source LIKE '%list'")
 conn.execute("UPDATE fund_tracks SET updated = '2000-01-01'")
 conn.commit()`);
+  asked = [];
   await page.evaluate(() => window.appWorker.postMessage({ id: 'again', daily: true }));
+  while (!count('searchentities')) await sleep(100);  // they start once nobody has tapped for 5 s
   longest = 0;
   let taps = 0;
   for (const until = Date.now() + 1000; Date.now() < until || Date.now() - lastAsked < 3000; taps++) {

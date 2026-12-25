@@ -715,6 +715,7 @@ PATTERNS = [
     ("At this rate, reached in {months}", "בקצב הזה, יושג בעוד {months}"),
     ("since {date}", "מאז {date}"),
     ("Prices arrive overnight for {name}.", "המחירים של {name} יגיעו במהלך הלילה."),
+    ("{name}'s price arrives the next time you open the app online.", "המחיר של {name} יגיע בפעם הבאה שהאפליקציה תיפתח עם אינטרנט."),
     ("No price found for {name}.", "לא נמצא מחיר עבור {name}."),
     ("Check its number or ticker.", "כדאי לבדוק את המספר או הטיקר."),
     ("{name}'s price is from {date}.", "המחיר של {name} הוא מ־{date}."),

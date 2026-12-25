@@ -65,11 +65,11 @@ const plain = result => {
 };
 
 // How long one piece of work may keep asking for more. The relay closes a connection after 120 s.
-const TAP = { rounds: 6, ms: 20000 }, JOB = { rounds: 10, ms: 100000 };
+const TAP = { rounds: 6, ms: 20000 }, JOB = { rounds: 10, ms: 100000, job: true };
 let net;  // loaded only once something has to be fetched, so it never delays the first screen
 
 /** Attempts `once(tap)` until it asks for nothing more; the fetching happens between turns, so other taps are answered. */
-async function attempts(once, { rounds, ms }) {
+async function attempts(once, { rounds, ms, job: background }) {
   await started;
   const tap = newTap?.();
   let round = 0, fetched = false;
@@ -99,15 +99,22 @@ async function attempts(once, { rounds, ms }) {
     } catch {
       ms = 0;  // net.js didn't load
     }
+    // Offline or the relay down: a job that got nothing at all leaves no trace, and the next open tries again.
+    if (background && !fetched && !round) { tap.destroy(); return { fetched }; }
     if (++round >= rounds || ms <= 0) tap.close();
   }
 }
+
+const QUIET = 5000;
+let tapped = 0;
 
 /** The daily job, then the lists. Answers after the job itself: that is what can change a screen. */
 async function daily(answer) {
   await started;
   if (!RELAY) return answer(false);
   for (let i = 0; i < jobCount; i++) {
+    // Reading a list holds up taps for a moment, so not while someone is tapping around.
+    while (i && performance.now() - tapped < QUIET) await new Promise(r => setTimeout(r, tapped + QUIET - performance.now()));
     const { fetched } = await attempts(tap => job(i, tap), JOB);
     if (i === 0) answer(fetched);
   }
@@ -128,6 +135,7 @@ onmessage = ({ data }) => {
     return store.backup(data.backup, snapshot());
   }).then(backup => reply({ backup }), failed);
   if (data.daily) return daily(changed => reply({ answer: { changed } })).catch(failed);
+  tapped = performance.now();
   attempts(tap => request(data.method, data.url, new Uint8Array(data.body || 0), data.type, tap), TAP)
     .then(({ answer }) => reply({ answer }), failed);
 };
