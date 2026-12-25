@@ -1,5 +1,5 @@
 // Loads Python and the app, then answers each tap: {id, method, url, body, type} in, the app's answer out.
-// Also takes the data key {key}, saves the key file {id, keys, db}, makes a backup file {id, backup}
+// Also takes the data key and picked language {key, lang}, saves the key file {id, keys, db}, makes a backup file {id, backup}
 // and finishes saving before a lock {id, lock}. Replies carry `unsaved`: why the last save failed, or ''.
 import * as store from './store.js';
 
@@ -23,7 +23,8 @@ async function start() {
   py.FS.mkdirTree('/srv');
   py.unpackArchive(await file('app.zip'), 'zip', { extractDir: '/srv' });
   await py.runPythonAsync(new TextDecoder().decode(await file('boot.py')));
-  py.globals.get('start')(await store.open(await keyGiven));
+  const { key, lang } = await keyGiven;
+  py.globals.get('start')(await store.open(key), lang);
   [request, changes, snapshot] = ['request', 'changes', 'snapshot'].map(name => py.globals.get(name));
   postMessage({ ready: true });
 }
@@ -61,7 +62,7 @@ let queue = Promise.resolve();
 onmessage = ({ data }) => {
   const reply = extra => postMessage({ id: data.id, unsaved, ...extra });
   const failed = e => reply({ error: String(e) });
-  if (data.key) return giveKey(data.key);
+  if (data.key) return giveKey(data);
   // From a backup, the database is staged first, so being cut off at any point leaves nothing half-there.
   if (data.keys) return Promise.resolve(data.db && store.stageRestore(data.db))
     .then(() => store.saveKeys(data.keys)).then(() => data.db && store.finishRestore()).then(() => reply(), failed);

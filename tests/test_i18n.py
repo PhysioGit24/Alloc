@@ -1,4 +1,5 @@
 """Hebrew: each person's language, right to left, and a list of what still needs translating."""
+import json
 import pathlib
 import re
 
@@ -167,3 +168,22 @@ def test_typed_goal_names_and_lists_in_setup():
     assert i18n.tr("Car (by 2030)", "he") == "רכב (עד 2030)"
     assert i18n.tr("Buy a car: the year should be 2026 or later.", "he") == "Buy a car: השנה צריכה להיות 2026 או מאוחר יותר."
     assert i18n.tr("Stocks 60%", "he") == "מניות 60%" and i18n.tr("Cash 10%", "he") == "מזומן 10%"
+
+
+def test_every_text_on_the_phone_screens_has_hebrew():
+    web = TEMPLATES.parent.parent / "web"
+    words = json.loads(re.search(r"var HE = (\{.*?\n  \});", (web / "words.js").read_text(), re.S)[1])
+    shown = set()
+    for name in ("index.html", "unlock.html", "update.html"):
+        html = re.sub(r"<(script|style)\b.*?</\1>|<!.*?>|<p lang=\"he\".*?</p>", "", (web / name).read_text(), flags=re.S)
+        shown |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html))
+        shown |= {text.strip() for text in re.split(r"<[^>]+>", html)}
+    for name in ("router.js", "unlock.js", "store.js", "keys.js"):
+        code = re.sub(r"^\s*//.*$| // .*$", "", (web / name).read_text(), flags=re.M)
+        # Messages: a literal that starts with a capital and has a space, or is given to Error, a label or fail().
+        for pattern in (r"""(['"`])([A-Z](?:(?!\1).)* (?:(?!\1).)*)\1""",
+                        r"""(?:Error\(|textContent: |textContent = |fail\(|alertWith\([^,]*, )(['"`])((?:(?!\1).)+)\1"""):
+            shown |= {re.sub(r"\$\{[^}]*\}", "{x}", m[1]).strip() for m in re.findall(pattern, code)}
+    shown -= {"", "Alloc", "English", "עברית", "Failed:"}  # "Failed:" gets its reason added
+    missing = sorted(shown - set(words))
+    assert not missing, "No Hebrew yet for:\n" + "\n".join(missing)

@@ -50,6 +50,15 @@ def test_the_phones_first_user_starts_in_hebrew(tmp_path, monkeypatch):
     assert db.connect().execute("SELECT language FROM users").fetchone()[0] == "he"
 
 
+def test_the_phones_first_user_takes_the_language_picked(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "picked.db"))
+    monkeypatch.setenv("FD_LOCAL", "1")
+    monkeypatch.setenv("FD_LANGUAGE", "en")
+    from app import db, main
+    main.create_app()
+    assert db.connect().execute("SELECT language FROM users").fetchone()[0] == "en"
+
+
 def test_second_start_reuses_the_user(tmp_path, monkeypatch):
     make(tmp_path, monkeypatch)
     first = users()

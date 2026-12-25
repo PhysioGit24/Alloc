@@ -33,7 +33,7 @@ Decisions (Eshed may change):
    current one marked `aria-pressed="true"`.
 3. [x] New account gets the picked language (register and the phone's first user).
    Test: register with cookie `en` gives a user with `language='en'`; with no cookie, `he`.
-4. [ ] Phone screens in Hebrew: text table in `unlock.js`, switch on the first visible card,
+4. [x] Phone screens in Hebrew: text table in `unlock.js`, switch on the first visible card,
    `lang`/`dir` set on `<html>`, default `he`. Test: `web/check.js` or a unit test that every
    English text has a Hebrew one.
 5. [ ] Playwright check of login (server) and unlock (phone) in both languages, phone width.

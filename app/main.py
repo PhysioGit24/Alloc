@@ -191,8 +191,9 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
     if local and not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         with transaction(conn):
-            # No request yet, so nothing was picked: Hebrew, like every other first screen.
-            conn.execute("INSERT INTO users (id, name, created_at, language) VALUES (new_id(), 'Me', ?, 'he')", (db.now(),))
+            picked = os.environ.get("FD_LANGUAGE")  # web/boot.py: the choice made on the first screen
+            conn.execute("INSERT INTO users (id, name, created_at, language) VALUES (new_id(), 'Me', ?, ?)",
+                         (db.now(), picked if picked in i18n.LANGUAGES else "he"))
             audit(conn, "Me", "local_user_created")
 
     def user_of(request: Request) -> dict | None:

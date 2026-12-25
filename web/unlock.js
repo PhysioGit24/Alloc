@@ -180,7 +180,7 @@ async function firstStart() {
     show('orphan');
     $('orphan-backup').addEventListener('click', startFromBackup);
     on($('orphan-fresh'), async () => {
-      if (!confirm('Delete the unreadable data on this phone and start fresh? This cannot be undone.')) return;
+      if (!confirm(words.t('Delete the unreadable data on this phone and start fresh? This cannot be undone.'))) return;
       await store.discard();
       location.reload();
     });
