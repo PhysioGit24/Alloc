@@ -238,6 +238,59 @@ test('a failed DNS lookup is not cached', { timeout: 5000 }, async (t) => {
   assert.equal(looked, 2);
 });
 
+test('many streams opened and closed at once cause one lookup', { timeout: 5000 }, async (t) => {
+  await upstream(t);
+  let looked = 0;
+  const port = await start(t, { lookup: async () => { looked++; await sleep(100); return '93.184.216.34'; } });
+  const s = await stream(port, HOST, 443);
+  for (let id = 2; id <= 500; id++) {
+    s.open(id);
+    s.ws.send(new WispPacket({ type: ClosePayload.type, stream_id: id, payload: new ClosePayload({ reason: 2 }) }).serialize().bytes);
+  }
+  await sleep(300);
+  assert.equal(looked, 1);
+  s.ws.close();
+});
+
+test('an IPv6 /64 is one visitor, an IPv4-mapped address its own', async (t) => {
+  const port = await start(t, { ipHeader: 'x-ip', perIp: 1 });
+  const from = async (ip) => (await upgrade(port, { extra: { 'x-ip': ip } })).status;
+  assert.equal(await from('2001:db8:1:2::1'), 101);
+  assert.equal(await from('2001:0db8:0001:0002:ffff:ffff:ffff:ffff'), 429);
+  assert.equal(await from('2001:db8:1:3::1'), 101);
+  assert.equal(await from('2001:db8::1'), 101);
+  assert.equal(await from('2001:db8:0:0:9::'), 429);
+  assert.equal(await from('::ffff:203.0.113.1'), 101);
+  assert.equal(await from('::ffff:203.0.113.2'), 101);
+  assert.equal(await from('::ffff:203.0.113.2'), 429);
+});
+
+test('what the client sends has a low cap of its own', { timeout: 5000 }, async (t) => {
+  await upstream(t, (s) => s.resume());
+  const s = await stream(await start(t, { maxSent: 10_000 }), HOST, 443);
+  const gone = once(s.ws, 'close');
+  s.duplex.write(Buffer.alloc(50_000));
+  await gone;
+});
+
+test('a client that stops reading cannot make the relay hold more than the byte cap', { timeout: 10_000 }, async (t) => {
+  let done;
+  const ended = new Promise((resolve) => { done = resolve; });
+  await upstream(t, (s) => {
+    const chunk = Buffer.alloc(65_536);
+    const more = () => { while (!s.destroyed && s.writable && s.write(chunk)); };
+    s.on('drain', more).on('end', done).on('close', done);
+    more();
+  });
+  const { socket } = await upgrade(await start(t, { maxBytes: 40_000_000 }));
+  socket.pause();
+  const connect = new WispPacket({ type: ConnectPayload.type, stream_id: 1,
+    payload: new ConnectPayload({ stream_type: stream_types.TCP, port: 443, hostname: HOST }) }).serialize().bytes;
+  socket.write(Buffer.from([0x82, 0x80 | connect.length, 0, 0, 0, 0, ...connect])); // one masked frame, zero mask
+  await ended;
+  socket.destroy();
+});
+
 test('the time cap closes the connection', { timeout: 5000 }, async (t) => {
   const { socket } = await upgrade(await start(t, { maxMs: 100 }));
   await once(socket, 'close');

@@ -1,5 +1,6 @@
 // Price relay: forwards encrypted bytes to the price sources and nothing else. It logs nothing.
 import http from 'node:http';
+import net from 'node:net';
 import dns from 'node:dns/promises';
 import { pathToFileURL } from 'node:url';
 import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
@@ -20,13 +21,31 @@ Object.assign(wisp.options, {
   dns_ttl: -1, // wisp-js also caches a failed lookup, by default for 120 s
 });
 
+// One home has a whole IPv6 /64, so that is one visitor. ::ffff:a.b.c.d is an IPv4 visitor.
+const visitor = (ip) => {
+  if (!net.isIPv6(ip) || /^::ffff:[\d.]+$/i.test(ip)) return ip;
+  const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':');
+};
+
 export function createRelay({
-  origins = [], maxMs = 120_000, maxBytes = 30_000_000, perIp = 5, total = 200,
+  origins = [], maxMs = 120_000, maxBytes = 30_000_000, maxSent = 1_000_000, perIp = 5, total = 200,
   perMinute = 30, maxUpstream = 60, ipHeader = '',
   lookup = async (host) => (await dns.lookup(host)).address,
 } = {}) {
   // wisp-js resolves a name before checking it, so never look up any other name.
-  wisp.options.dns_method = async (host) => (HOSTS.includes(host) ? lookup(host) : '0.0.0.0');
+  // The answer is shared for a minute: one connection can open and close streams endlessly, each asking.
+  const answers = new Map();
+  wisp.options.dns_method = async (host) => {
+    if (!HOSTS.includes(host)) return '0.0.0.0';
+    if (!answers.has(host)) {
+      const answer = lookup(host);
+      answers.set(host, answer);
+      answer.then(() => setTimeout(() => answers.delete(host), 60_000).unref(), () => answers.delete(host));
+    }
+    return answers.get(host);
+  };
 
   const open = new Map(); // client IP -> open connections
   let count = 0;
@@ -41,8 +60,9 @@ export function createRelay({
     // A path not ending in "/" would switch wisp-js to its plain WebSocket proxy mode.
     if (!req.url.endsWith('/')) return refuse('404 Not Found');
     // Behind a proxy, only the last value is the proxy's own; anything before it came from the client.
-    const ip = ipHeader ? req.headers[ipHeader.toLowerCase()]?.split(',').at(-1).trim() : socket.remoteAddress;
-    if (!ip) return refuse('403 Forbidden');
+    const address = ipHeader ? req.headers[ipHeader.toLowerCase()]?.split(',').at(-1).trim() : socket.remoteAddress;
+    if (!address) return refuse('403 Forbidden');
+    const ip = visitor(address);
     if (count >= total || (open.get(ip) ?? 0) >= perIp || (recent.get(ip) ?? 0) >= perMinute) {
       return refuse('429 Too Many Requests');
     }
@@ -59,7 +79,8 @@ export function createRelay({
     });
 
     const check = () => {
-      if (socket.bytesRead + socket.bytesWritten > maxBytes) socket.destroy();
+      // The phone sends little (handshakes and short requests), so its direction has a low cap of its own.
+      if (socket.bytesRead > maxSent || socket.bytesRead + socket.bytesWritten > maxBytes) socket.destroy();
     };
     const write = socket.write;
     socket.write = function (...args) {
@@ -68,10 +89,16 @@ export function createRelay({
       return result;
     };
     // stream_limit_total only counts open streams; this also stops open/close churn.
-    let upstream = 0;
+    let upstream = 0, received = 0;
     class Limited extends NodeTCPSocket {
       connect(ip) {
-        if (++upstream <= maxUpstream) return super.connect(ip);
+        if (++upstream <= maxUpstream) {
+          // Counted as it arrives too: what a slow reader hasn't taken yet isn't written, but is held here.
+          // shortcut: so each connection can still hold maxBytes; lower it or pause the source if memory runs short.
+          return super.connect(ip).then(() => this.socket?.on('data', (data) => {
+            if ((received += data.length) > maxBytes) socket.destroy();
+          }));
+        }
         socket.destroy();
         return Promise.reject(new Error('too many connections'));
       }
