@@ -1,40 +1,42 @@
-/* Trading-desk palette: dark by default, light only when picked (see /static/theme.js).
+/* Forest Editorial palette: dark by default, light only when picked (see /static/theme.js).
    Every color on every page comes from these tokens; nothing is hard-coded below. */
 :root {
-  --bg: #0b0e11; --card: #12161b; --surface-2: #171c22; --line: #1f262e; --ctl: #5c656e;
-  --text: #c9ced3; --muted: #8b949e; --tile: #e6e9ec;
-  --accent: #17b384; --accent-2: #6fae98; --accent-text: #0b0e11; --accent-soft: #12302a;
+  --bg: #111714; --card: #161e1a; --surface-2: #1b2520; --line: #25302a; --ctl: #68776e;
+  --text: #e6eae8; --muted: #95a29b; --tile: #e6e9ec;
+  --accent: #3b9e70; --accent-2: #3b9e70; --accent-text: #0f1a14; --accent-soft: #1f3a2d;
   /* Two signal colors only: up and down. "Warn" is a quiet grey, not a third hue. */
-  --good: #3ecf8e; --bad: #ff6b6b; --warn: #b9c0c7; --good-soft: #19322c; --warn-soft: #171c22; --bad-soft: #362327;
-  --banner: #171c22;
+  --good: #4fb383; --bad: #ff6b6b; --warn: #b9c4be; --good-soft: #1b3327; --warn-soft: #1b2520; --bad-soft: #362327;
+  --banner: #1b2520;
   /* Today's map: three steps of up and down, by size of the move. */
   --up-1: #1d3a30; --up-2: #1f4e3e; --up-3: #26694f; --down-1: #3a2224; --down-2: #593033; --down-3: #7d3c3f;
-  --bar: rgba(11, 14, 17, .78); --bar-edge: rgba(255, 255, 255, .06);
+  --bar: rgba(17, 23, 20, .92); --bar-edge: #25302a;
   /* Categorical palette for charts with several series (pie charts): fixed hue order,
      adjacent pairs differ in lightness as well as hue. Never cycle or reassign. */
-  --series-1: #8dbf7f; --series-2: #d9a955; --series-3: #8fb2cc; --series-4: #e0896a;
+  --series-1: #3b9e70; --series-2: #c6984c; --series-3: #5f7383; --series-4: #e0896a;
   --series-5: #a9a58f; --series-6: #b19ad6; --series-7: #5fb5b0; --series-8: #e3c46a;
+  --serif: "Frank Ruhl Libre", Georgia, serif;
+  --r-lg: 16px; --r-md: 12px; --r-pill: 999px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --focus-ring: #17b384;
+  --focus-ring: #4fb383;
   --card-shadow: none; --card-shadow-hover: none;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #f4f5f6; --card: #ffffff; --surface-2: #eceef0; --line: #d9dde1; --ctl: #7a838c;
-  --text: #1b2026; --muted: #5a636c; --tile: #0b0e11;
-  --accent: #0a7558; --accent-2: #27765f; --accent-text: #ffffff; --accent-soft: #e3f3ed;
-  --good: #11804f; --bad: #c4302b; --warn: #39424b; --good-soft: #dff1e7; --warn-soft: #eceef0; --bad-soft: #f8e1df;
-  --banner: #eceef0;
+  --bg: #f2f5f3; --card: #ffffff; --surface-2: #e8edea; --line: #d5ddd8; --ctl: #76847c;
+  --text: #17201b; --muted: #55625b; --tile: #111714;
+  --accent: #1f7450; --accent-2: #2c6e52; --accent-text: #ffffff; --accent-soft: #dcede4;
+  --good: #1a744a; --bad: #ba2d28; --warn: #39443e; --good-soft: #dcefe4; --warn-soft: #e8edea; --bad-soft: #f8e1df;
+  --banner: #e8edea;
   --up-1: #dcf3e7; --up-2: #a6dbbf; --up-3: #6fc39a; --down-1: #f0cfcc; --down-2: #eeb6b2; --down-3: #e08a84;
-  --bar: rgba(244, 245, 246, .82); --bar-edge: rgba(0, 0, 0, .08);
-  --series-1: #3f6b3a; --series-2: #a9772b; --series-3: #4f7ea3; --series-4: #b4552f;
+  --bar: rgba(242, 245, 243, .9); --bar-edge: rgba(0, 0, 0, .08);
+  --series-1: #2f7d58; --series-2: #9c7530; --series-3: #4c6272; --series-4: #b4552f;
   --series-5: #8a8670; --series-6: #7a5fa0; --series-7: #2f8c86; --series-8: #c79a2e;
-  --focus-ring: #0a7558;
+  --focus-ring: #1f7450;
   color-scheme: light;
 }
-@media (prefers-contrast: more) { :root:not([data-theme="light"]) { --muted: #b0b8c0; --line: #3a444f; } }
-/* Heebo, SIL OFL 1.1 - see fonts/Heebo-OFL.txt. One family for Hebrew and English. */
+@media (prefers-contrast: more) { :root:not([data-theme="light"]) { --muted: #b4c0ba; --line: #3f4e45; } }
+/* Heebo, SIL OFL 1.1 - see fonts/Heebo-OFL.txt. English text; Hebrew uses Rubik. */
 @font-face {
   font-family: "Heebo"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("/static/fonts/heebo-hebrew.woff2") format("woff2");
@@ -44,6 +46,28 @@
   font-family: "Heebo"; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url("/static/fonts/heebo-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Rubik (Hebrew pages) and Frank Ruhl Libre (big English amounts), SIL OFL 1.1 - see fonts/*-OFL.txt. */
+@font-face {
+  font-family: "Rubik"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("fonts/rubik-hebrew.woff2") format("woff2");
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: "Rubik"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("fonts/rubik-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Frank Ruhl Libre"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("fonts/frank-ruhl-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* The shekel sign is in the Hebrew file. */
+@font-face {
+  font-family: "Frank Ruhl Libre"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("fonts/frank-ruhl-hebrew.woff2") format("woff2");
+  unicode-range: U+20AA;
 }
 * { box-sizing: border-box; }
 body {
@@ -69,8 +93,8 @@ a { color: var(--accent); }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 8px; }
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 32px 40px 32px; }
-main.narrow-page > * { max-width: 700px; }
-footer { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 40px 32px; color: var(--muted); font-size: 13px; }
+main.narrow-page { max-width: 780px; }  /* 700px of content plus the padding, centred under the banner */
+footer { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 40px 32px; color: var(--muted); font-size: 13px; text-align: center; }
 .tabbar { display: none; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; }
 .tabbar a[aria-current="page"] { color: var(--accent); font-weight: 800; }
@@ -122,16 +146,6 @@ a.card:active { transform: scale(0.97); background-color: var(--accent-soft); tr
 .tag { font-size: 12px; font-weight: 600; background: var(--surface-2); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
 
 /* ---- Segmented controls, tabs, chips --------------------------------------- */
-.seg { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 3px; margin-bottom: 20px; }
-.seg a, .seg button {
-  padding: 7px 16px; border-radius: 9px; text-decoration: none; color: var(--muted);
-  font: inherit; font-size: 13px; font-weight: 700; background: none; border: 0; cursor: pointer; text-align: center;
-}
-.seg a[aria-current="true"], .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
-.seg.full { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
-.seg.full a { min-height: 40px; display: flex; align-items: center; justify-content: center; }
-.theme-toggle { display: flex; margin: 0; }
-.theme-toggle button { flex: 1 1 0; padding: 6px 8px; font-size: 12px; }
 .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 0 0 16px; overflow-x: auto; }
 .tabs a { min-height: 44px; display: flex; align-items: center; text-decoration: none; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .tabs a[aria-current="true"] { color: var(--text); font-weight: 800; box-shadow: inset 0 -3px 0 var(--accent); }
@@ -163,6 +177,8 @@ input, select, textarea {
 }
 input[type="checkbox"]:not(.sr-only) { width: 20px; height: 20px; padding: 0; flex-shrink: 0; accent-color: var(--accent); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); }
+/* Chromium focuses the day/month/year parts of a date field, not the field itself. */
+input[type="date"]:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 textarea { resize: vertical; }
 button {
@@ -222,7 +238,8 @@ details.card > summary h2 { display: inline; }
 .status.on_track, .status.reached, .status.ok { color: var(--good); background: var(--good-soft); }
 ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { margin: 6px 0; }
 
-svg.liquidity { display: block; width: 100%; height: 12px; margin: 8px 0; border-radius: 4px; overflow: hidden; }
+svg.liquidity { display: block; width: 100%; height: 14px; margin: 8px 0; }
+svg.liquidity rect { stroke: var(--bg); stroke-width: 2; }  /* the dark seam between pieces */
 svg.liquidity rect.s0 { fill: var(--series-1); } svg.liquidity rect.s1 { fill: var(--series-2); } svg.liquidity rect.s2 { fill: var(--series-3); }
 
 /* Rows: label + value on one line, a thin meter and a note below. */
@@ -232,9 +249,6 @@ svg.liquidity rect.s0 { fill: var(--series-1); } svg.liquidity rect.s1 { fill: v
 .row-head .name { font-weight: 600; }
 .row-head .value { font-weight: 800; white-space: nowrap; }
 .row-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
-svg.meter { display: block; width: 100%; height: 8px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
-svg.meter .track { fill: var(--surface-2); }
-svg.meter .fill { fill: var(--accent); }
 svg.meter .fill.s0 { fill: var(--series-1); } svg.meter .fill.s1 { fill: var(--series-2); }
 svg.meter .fill.s2 { fill: var(--series-3); } svg.meter .fill.s3 { fill: var(--series-4); }
 svg.meter .fill.s4 { fill: var(--series-5); } svg.meter .fill.s5 { fill: var(--series-6); }
@@ -266,7 +280,6 @@ input + .card { margin-top: 12px; }
 .hero-sub span { font-size: 12px; color: var(--muted); }
 .hero-sub strong { font-size: 17px; }
 @media (max-width: 899px) { .hero-amount { font-size: 34px; } }
-.seg.full { margin-bottom: 0; }
 .alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .alert-list li { display: flex; gap: 10px; font-size: 14px; }
 .alert-list li::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--warn); }
@@ -332,14 +345,15 @@ svg.pie path.s6 { fill: var(--series-7); } svg.pie path.s7 { fill: var(--series-
 .pie-legend .num { white-space: nowrap; }
 /* Line and bar charts: amounts sit on the gridlines, dates under them. The drawing
    scales with the card, so phones get larger units to keep the text readable. */
-.chart-box { margin: 14px 0 16px; max-width: 700px; }
-svg.chart { width: 100%; height: auto; display: block; max-width: 700px; overflow: visible; }
+.chart-box, .chart-wrap { margin: 14px 0 16px; container-type: inline-size; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .chart-box svg.chart { touch-action: pan-y; }
 svg.chart .gridline, svg.chart .axis { stroke: var(--line); stroke-width: 1; }
 svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 svg.chart .line.gap { stroke-width: 2; stroke-dasharray: 2 8; }
 svg.chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
-svg.chart .area { fill: var(--accent-soft); stroke: none; }
+svg.chart .area { stroke: none; }  /* filled by the gradient in _line_chart.html */
+svg.chart stop { stop-color: var(--accent); }
 svg.chart .band { fill: var(--accent); opacity: .16; stroke: none; }
 svg.chart .edge .line { stroke-width: 1; opacity: .55; }
 svg.chart .c1 .line { stroke: var(--series-2); } svg.chart .c1 .dot { fill: var(--series-2); }
@@ -406,7 +420,7 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 /* The year-end summary (/year/{year}) is meant to be printed and read together,
    not clicked through on a screen. */
 @media print {
-  .side, .tabbar, footer, .seg, button, a.card .muted:last-child { display: none; }
+  .app-bar, .side, .tabbar, footer, .seg, button, a.card .muted:last-child { display: none; }
   body { background: #fff; color: #000; }
   main { max-width: none; padding: 0; }
   .card, details.card { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
@@ -449,6 +463,7 @@ details.more[open] > summary { margin-bottom: 12px; }
 .fund-row-head .name a { font-weight: 700; color: var(--text); text-decoration: none; }
 .fund-row-head .name a:hover { text-decoration: underline; }
 .fund-row-head .name span { font-size: 13px; color: var(--muted); }
+.fund-row-head .name .tag { align-self: flex-start; }
 .fund-row-head .side-val { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
 .fund-row-fields { display: flex; gap: 10px; }
 .fund-row-fields label { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
@@ -474,7 +489,7 @@ a.plain { color: inherit; text-decoration: none; } a.plain:hover { text-decorati
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none;
 }
-.toggle[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.toggle[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 .toggle[aria-current="true"]::before { content: "✓"; margin-inline-end: 6px; }
 .breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 16px; align-items: start; }
 .breakdowns .pie-legend { min-width: min(100%, 270px); }
@@ -554,9 +569,7 @@ body:has(main.setup) :is(.side, .tabbar) { display: none; }
 [dir="rtl"] svg.meter, [dir="rtl"] svg.drift, [dir="rtl"] svg.liquidity { transform: scaleX(-1); }  /* bars fill from the right */
 [dir="rtl"] svg.chart { direction: ltr; }                                 /* time still runs left to right */
 
-/* ---- Trading look ------------------------------------------------------------ */
-/* Square corners everywhere: one rule instead of one per component. */
-*, *::before, *::after { border-radius: 0 !important; }
+/* ---- Overview, funds and filters --------------------------------------------- */
 input, select, textarea { font-size: 16px; border-color: var(--ctl); }  /* 16px keeps phones from zooming in */
 h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; margin: 2px 0 16px; }
 h2 { line-height: 1.3; }
@@ -601,16 +614,25 @@ main.trade { max-width: 720px; }
 .trade > .sec > .card { background: none; border: 0; padding: 0; margin: 24px 0 0; }  /* no boxes inside the page */
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .topbar h1 { margin: 0; }
-.mark { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
-@media (min-width: 900px) { .mark img { display: none; } }
+/* Banner on every page: logo tile, spaced capitals, a dot and the date of the latest prices. */
+.app-bar { width: 100%; max-width: 1080px; margin: 0 auto; min-height: 64px; padding: 0 20px; }
+.mark { display: inline-flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; }
+.mark img { display: block; border-radius: 7px; }
+.app-bar .status { font-size: 13px; margin-inline-start: auto; }
+@media (min-width: 900px) {
+  .app-bar { padding: 0 40px; }
+  .content:has(> main.trade) > :is(.app-bar, footer) { max-width: 720px; }
+  .content:has(> main.narrow-page) > :is(.app-bar, footer) { max-width: 780px; }
+  /* The sidebar is only one screen tall (it stays put while scrolling), so paint its column down the whole page. */
+  body:not(:has(main.setup)) .shell:has(> .side) { background: linear-gradient(to right, var(--card) 247px, var(--line) 247px) left / 248px 100% no-repeat; }
+  [dir="rtl"] body:not(:has(main.setup)) .shell:has(> .side) { background: linear-gradient(to left, var(--card) 247px, var(--line) 247px) right / 248px 100% no-repeat; }
+  /* The sidebar already shows the name (setup hides the sidebar, so it stays there). */
+  body:not(:has(main.setup)) .side ~ .content .mark { visibility: hidden; }
+}
 .logo { display: block; margin-bottom: 16px; }
 .status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--muted); background: none; padding: 0; }
-.sq { width: 6px; height: 6px; background: var(--good); display: inline-block; }
+.sq { width: 7px; height: 7px; border-radius: 50%; background: var(--good); display: inline-block; }
 .stale .sq { background: var(--ctl); }
-.ticker { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--card); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-.ticker > div { display: flex; flex-direction: column; padding: 8px 10px; }
-.ticker > div + div { border-inline-start: 1px solid var(--line); }
-.ticker .v { font-size: 13px; color: var(--text); white-space: nowrap; }
 .hero { padding-top: 16px; }
 .hero h1 { margin: 0; }
 .hero .hero-amount { margin: 6px 0 0; }
@@ -624,16 +646,20 @@ main.trade { max-width: 720px; }
 .trade .chart-box { margin: 14px 0 0; }
 
 /* Segmented filters: a row, or a 3 × 2 grid of links. */
-.seg, .seg.full { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0; background: none; border: 1px solid var(--line); width: 100%; margin: 0 0 8px; }
-.seg a, .seg button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; color: var(--muted);
-  font-size: 12px; font-weight: 600; text-align: center; line-height: 1.2; }
-.seg :is(a, button) + :is(a, button) { border-inline-start: 1px solid var(--line); }
-.seg a[aria-current="true"], .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); box-shadow: none; }
-.seg.grid3 { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.seg.grid3 a:nth-child(n+4) { border-top: 1px solid var(--line); }
-.seg.grid3 a:nth-child(3n+1) { border-inline-start: 0; }
-.theme-toggle { display: grid; }
-:lang(he) :is(.seg a, .seg button, .tabbar a, .lbl, h2, .link, .ghost, .mark, .status) { letter-spacing: 0; }
+.seg, .seg.full { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--r-pill); width: 100%; margin: 0 0 8px; }
+.seg a, .seg button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 400; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.seg a[aria-current="true"], .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
+.seg.grid3 { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 26px; }
+.theme-toggle button { font-size: 12px; }
+:lang(he) :is(.seg a, .seg button, .tabbar a, .lbl, h2, .link, .ghost, .status) { letter-spacing: 0; }
+
+/* Big amounts in a serif; Hebrew pages use Rubik for everything, amounts included. */
+.hero-amount, .fund-total, :not(text).amount, .wallet-hero .big, .stats .n { font-family: var(--serif); font-weight: 500; letter-spacing: -.01em; }
+:root:lang(he) { --serif: "Rubik", system-ui, sans-serif; }
+:lang(he) body { font-family: "Rubik", system-ui, sans-serif; }
+:lang(he) :is(.hero-amount, .fund-total, .amount, .wallet-hero .big, .stats .n) { letter-spacing: 0; }
 
 /* What if?: a wide slider with a big thumb, and − amount + under each money one. */
 input[type="range"] { appearance: none; -webkit-appearance: none; height: 44px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
@@ -673,7 +699,7 @@ svg.treemap { display: block; width: 100%; height: auto; aspect-ratio: 358 / 240
 .goal .r { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .goal .r strong { font-weight: 600; }
 .goal .cap { font-size: 12px; margin: 6px 0 0; }
-svg.meter { height: 8px; margin-top: 8px; }
+svg.meter { display: block; width: 100%; height: 12px; margin-top: 8px; border-radius: var(--r-pill); overflow: hidden; }
 svg.meter .track { fill: var(--line); }
 svg.meter .fill { fill: var(--accent); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); margin: 16px 0 8px; }
@@ -687,12 +713,12 @@ svg.meter .fill { fill: var(--accent); }
 
 /* The Funds table: a figures row, then the fund's name and its week. */
 table.t { font-size: 13px; }
-table.t th a { display: block; padding: 12px 0; }
+table.t th a { margin: 12px 0; }  /* margin, not padding: padding would show a clamped third line */
 .session-bar a.link { min-width: 44px; justify-content: center; }
 .t th, .t td { text-align: end; padding: 10px 0 2px; border: 0; white-space: nowrap; vertical-align: baseline; }
 .t thead th { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .t :is(th, td):first-child { text-align: start; }
-.t tbody th a { color: var(--text); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 9em; overflow: hidden; white-space: normal; }  /* fund names run long: two lines, then … */
+.t tbody th a { color: var(--text); font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 9em; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }  /* fund names run long: two lines, then … */
 .t tbody.fund { position: relative; }
 .t tbody th a::after { content: ""; position: absolute; inset: 0; }  /* the whole fund opens its page */
 .t tbody.fund:active { background: var(--surface-2); }
@@ -700,14 +726,13 @@ table.t th a { display: block; padding: 12px 0; }
 svg.spark { width: 56px; height: 14px; } svg.spark polyline { fill: none; stroke: var(--muted); stroke-width: 1; }
 .total-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; font-size: 13px; }
 
-/* Charts in the trading look: thin accent line, ₪ scale on the right. */
-svg.chart .line { stroke: var(--accent); stroke-width: 1.5; }
-svg.chart .area { fill: none; }
+/* Charts: accent line, ₪ scale on the left (time runs left to right in Hebrew too). */
+svg.chart .line { stroke: var(--accent); stroke-width: 2.5; }
 svg.chart .dot { fill: var(--accent); stroke: var(--bg); }
 svg.chart .ring { fill: var(--bg); stroke: var(--good); stroke-width: 1.5; }
 svg.chart .label { font-size: 12px; }
 @media (max-width: 640px) {
-  svg.chart .label { font-size: 20px; } svg.chart .line { stroke-width: 3; } svg.chart .ring { stroke-width: 3; r: 11px; }
+  svg.chart .label { font-size: 24px; } svg.chart .line { stroke-width: 4; } svg.chart .ring { stroke-width: 3; r: 11px; }
 }
 
 /* The monthly session: one task, with an exit and a dock instead of tabs. */
@@ -736,6 +761,58 @@ details.goal > summary { list-style: none; cursor: pointer; }
 details.goal > summary::-webkit-details-marker { display: none; }
 details.goal[open] { padding-bottom: 16px; }
 
+/* ---- Shared shapes: soft cards, pill controls ------------------------------ */
+.card, .stats, .goal { border-radius: var(--r-lg); background: var(--card); }
+.stats { overflow: hidden; }
+.goal { border: 1px solid var(--line); padding: 16px; margin-bottom: 12px; }
+.chip, .ghost, button.primary, button.secondary, a.button { border-radius: var(--r-pill); }
+input, select, textarea { border-radius: var(--r-md); background: var(--card); }
+.tabs a[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+
+.trade > .seg { padding: 4px; }
+@media (min-width: 900px) { .trade > .seg { margin-inline: 0; } .trade > .topbar { padding-inline: 0; } }
+
+/* Tab bar: green tint on the current tab. */
+.tabbar a { font-size: 14px; font-weight: 400; }
+.tabbar a[aria-current="page"] { background: linear-gradient(var(--accent-soft), transparent); font-weight: 500; }
+
+/* Sidebar. */
+@media (min-width: 900px) {
+  .nav-group a { border-radius: var(--r-md); }
+  .nav-group a[aria-current="page"] { background: var(--accent-soft); color: var(--text); box-shadow: none; }
+  .brand img { border-radius: 7px; }
+  .brand span { letter-spacing: .24em; text-transform: uppercase; font-weight: 600; }
+}
+
+/* ---- Overview: rate tiles, hero card, liquidity rows ----------------------- */
+div.ticker { display: flex; gap: 10px; overflow-x: auto; padding: 14px 20px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); scrollbar-width: none; }
+div.ticker > div { display: flex; flex-direction: column; flex: 0 0 auto; min-width: 104px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+div.ticker .v { font-size: 17px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.trade > .year-card { margin: 20px 20px 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); font-size: 15px; }
+.year-card a { color: var(--text); text-underline-offset: 3px; }
+.hero-card { margin: 20px 20px 0; padding: 22px 18px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.trade .hero-card > .hero, .trade .hero-card > .sec { padding: 0; }
+.hero .lbl { font-size: 15px; font-weight: 400; }
+.hero-amount { font-size: 46px; }
+.hero .cur { font-size: 1em; font-weight: 500; vertical-align: 0; margin: 0; color: var(--text); }
+.hero .delta, .hero .delta .muted { font-size: 15px; }
+.hero .tag { background: none; padding: 0; font-size: 15px; font-weight: 400; }
+.hero .tag::before { content: "• "; }
+.hero-card svg.chart .dot, .hero-card svg.chart .ring { stroke: var(--card); }
+.hero-card .seg { margin-bottom: 0; grid-auto-columns: minmax(max-content, 1fr); }
+.hero-card .seg a { padding: 0 8px; }
+.head, h2.head, .head h2 { font-size: 19px; font-weight: 600; }
+.head, h2.head { padding: 28px 0 14px; }
+#liquidity .row-head { padding: 4px 0; align-items: flex-start; font-size: 17px; }
+#liquidity :is(.sub, .pc) { display: block; font-size: 14px; color: var(--muted); font-weight: 400; }
+#liquidity .sub { padding-inline-start: 22px; }
+#liquidity .swatch { width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 6px; }
+#liquidity .value { text-align: end; font-weight: 700; }
+@media (min-width: 900px) {
+  .hero-card, .trade > .year-card { margin-inline: 0; }
+  .trade > .sec, div.ticker { padding-inline: 0; }
+}
+
 /* ---- Motion: fund page slide-in, monthly-session confirm sheet --------------- */
 @keyframes slide-in { from { transform: translateX(var(--slide-from, 32px)); opacity: 0; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
@@ -754,3 +831,40 @@ main.narrow-page > .sheet { position: fixed; inset: auto 0 0; z-index: 21; max-w
   main.swipe-back, main.narrow-page > .sheet { transition: none; }
 }
 .link-text { overflow-wrap: anywhere; user-select: all; }
+
+/* Names people type can be one very long word: wrap it rather than push the page sideways. */
+bdi { overflow-wrap: anywhere; }
+.goal .r:not(.cap) > span { flex: none; }
+.pie-legend .name { min-width: 0; }
+.delta .nowrap { display: inline-block; white-space: normal; }  /* stays in one piece unless wider than the screen */
+table.tracks td:first-child > bdi:first-child { display: inline-block; min-width: 7em; }  /* keep the name column readable on phones */
+table.audit td:nth-child(2) bdi { display: inline-block; min-width: 4.5em; }  /* or a short name splits letter by letter */
+table.audit .day { white-space: nowrap; }
+@media (max-width: 520px) {
+  table.tracks { font-size: 13px; }
+  table.audit, table.audit code { font-size: 11.5px; }
+  table.tracks th { white-space: normal; }
+  .several-fields { flex-wrap: wrap; }
+  .several-fields label:not(.wide) { flex-basis: 130px; }  /* a date needs this much to show its year */
+}
+
+/* In a wide card the whole drawing scales up, so its text and strokes are set smaller to match. */
+@container (min-width: 760px) {
+  svg.chart .label { font-size: 9px; } svg.chart .line { stroke-width: 1.8; } svg.chart .edge .line { stroke-width: .8; }
+}
+@media (max-width: 640px) { svg.chart .label.line-end { stroke-width: 7px; } }
+
+/* 44px tap targets on phones. Inline links grow by padding, which moves nothing. */
+@media (max-width: 899px) {
+  .chip, .toggle, .nav-group a, input, select, label.inline { min-height: 44px; }
+  input[type="checkbox"] { min-height: 0; }
+  button.check { width: 44px; height: 44px; }
+  footer a, footer button.link { min-width: 44px; justify-content: center; }
+  main :is(p, h2) a:not([class]), .back-link, .steps a, .fund-row-head .name a { padding-block: 15px; }
+  p.eyebrow a { padding-inline: 7px; margin-inline: -7px; }
+  main button.link { padding-block: 12px; margin-block: -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  :active { transform: none !important; }
+}

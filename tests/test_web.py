@@ -604,6 +604,32 @@ def test_activity_log_shows_the_last_fifty_and_the_week_range_is_gone(client):
     assert "range=1w" not in client.get("/").text
 
 
+def test_banner_shows_the_latest_price_date_on_every_page(client):
+    client.db.execute("INSERT INTO market_data (kind, symbol, date, value, source, fetched_at) VALUES ('price', 'X', '2026-01-02', 1, 't', 'x')")
+    client.db.commit()
+    for path in ("/", "/goals"):
+        page = client.get(path).text
+        assert 'class="topbar app-bar"' in page and "Prices from 2026-01-02" in page, path
+
+
+def test_banner_says_when_prices_are_old(client):
+    client.db.execute("INSERT INTO market_data (kind, symbol, date, value, source, fetched_at) VALUES ('price', 'X', '2026-01-02', 1, 't', 'x')")
+    client.db.commit()
+    assert "Prices from 2026-01-02" in client.get("/").text
+    client.db.execute("UPDATE market_data SET date = date('now')")
+    client.db.commit()
+    assert "Updated: " in client.get("/").text and "Prices from" not in client.get("/").text
+
+
+def test_liquidity_percentages_add_to_100(client):
+    from app.charts import percents
+    assert percents([1, 1, 1]) == [34, 33, 33] and percents([0, 0]) == [0, 0]
+    _liquidity_funds(client)
+    bar = client.get("/").text.split('id="liquidity"')[1].split("</section>")[0]
+    shown = [int(n) for n in re.findall(r'class="pc">(\d+)%', bar)]
+    assert len(shown) == 3 and sum(shown) == 100
+
+
 def _signed_out(client):
     client.app.dependency_overrides.clear()
     client.cookies.clear()

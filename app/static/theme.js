@@ -24,11 +24,21 @@ function syncButtons() {
   });
 }
 
+// A change in another frame (the phone version's app) reaches this one.
+addEventListener('storage', (e) => {
+  if (e.key !== THEME_KEY) return;
+  current = e.newValue || 'dark';
+  applyTheme(current);
+  syncButtons();
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.theme-toggle button').forEach((b) => {
     b.addEventListener('click', () => setTheme(b.dataset.theme));
   });
   syncButtons();
   // The chosen tab of a row that scrolls sideways starts in view.
-  document.querySelector('.chips [aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  // No "?.": the update-your-browser page runs this file on old browsers.
+  const tab = document.querySelector('.chips [aria-current="true"]');
+  if (tab) tab.scrollIntoView({ block: 'nearest', inline: 'center' });
 });

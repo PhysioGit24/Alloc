@@ -76,7 +76,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         lo = 0
     step = _nice_step(lo, hi)
     lo, hi = math.floor(lo / step) * step, math.ceil(hi / step) * step
-    pad_l, pad_r, pad_t, pad_b = 10, 100, 18, 40  # room for the ₪ scale on the right, dates below
+    pad_l, pad_r, pad_t, pad_b = 100, 10, 18, 40  # room for the ₪ scale on the left, dates below
 
     def x_at(pos):
         return round(pad_l + (pos - xs[0]) / (xs[-1] - xs[0]) * (width - pad_l - pad_r), 1)
@@ -109,7 +109,7 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         for i in (2, 1, 0):
             (_, y), value = coords[names[i]][-1], scenarios[names[i]][-1][1]
             y += 20 if i == 0 else -8
-            ends.append({"name": names[i], "mid": i == 1, "y": max(y, ends[-1]["y"] + 22) if ends else y,
+            ends.append({"name": names[i], "mid": i == 1, "y": max(y, ends[-1]["y"] + 30) if ends else y,
                          "amount": logic.LTR + short_money(value, 10 ** (math.floor(math.log10(max(abs(value), 1))) - 2)) + logic.END})
     ticks = [lo + step * i for i in range(round((hi - lo) / step) + 1)]
     x_ticks = []
@@ -134,9 +134,9 @@ def band_chart(scenarios: dict[str, list[tuple[str, int]]], width: int = 640, he
         "width": width, "height": height, "left": pad_l, "right": width - pad_r, "top": pad_t, "baseline": height - pad_b,
         "series": drawn, "lines": {n: join(c) for n, c in coords.items()},
         "band": band, "ends": ends, "mid": names[len(names) // 2],
-        # Filling down to the axis is only honest when the axis starts at zero.
+        # A soft fill under a single line; not across a gap, where there is no data to fill.
         "area": f"{pad_l},{height - pad_b} {join(coords[names[0]])} {width - pad_r},{height - pad_b}"
-                if len(names) == 1 and lo == 0 and not breaks else None,
+                if len(names) == 1 and not breaks else None,
         "y_ticks": [{"y": y_at(t), "label": short_money(t, step)} for t in ticks],
         "x_ticks": [{"x": x, "label": t, "anchor": a} for x, t, a in x_ticks],
         "has_gap": bool(breaks),
@@ -174,16 +174,30 @@ def year_bars(year: int, by_month: dict[str, int], width: int = 640, height: int
                      else bars[best]["center"]}}
 
 
-def stacked_bar(values: list[int]) -> list[tuple[float, float]] | None:
-    """(x, width) out of 100 for each part of one bar, None when there is nothing to show."""
+def stacked_bar(values: list[int]) -> list[tuple[int, float]] | None:
+    """(part number, width out of 100) for one bar, None when there is nothing to show.
+    Each piece runs from the start of the bar to where its part ends, longest first, so
+    every shorter piece is drawn on top and its rounded end covers the start of the next."""
     total = sum(max(v, 0) for v in values)
     if not total:
         return None
-    out, x = [], 0.0
-    for v in values:
-        w = max(v, 0) * 100 / total
-        out.append((round(x, 2), round(w, 2)))
-        x += w
+    out, end = [], 0
+    for i, v in enumerate(values):
+        if v > 0:
+            end += v
+            out.append((i, round(end * 100 / total, 2)))
+    return out[::-1]
+
+
+def percents(values: list[int]) -> list[int]:
+    """Whole percentages that add to exactly 100: the biggest remainders get the spare points."""
+    parts = [max(v, 0) for v in values]
+    total = sum(parts)
+    if not total:
+        return [0] * len(parts)
+    out = [v * 100 // total for v in parts]
+    for i in sorted(range(len(parts)), key=lambda i: -(parts[i] * 100 % total))[:100 - sum(out)]:
+        out[i] += 1
     return out
 
 

@@ -1,0 +1,125 @@
+/* Mock layer over the real style.css: the "soft slate" look from Eshed's photo. */
+@font-face { font-family: "Frank Ruhl Libre"; font-weight: 300 900; font-display: swap; src: url("fonts/frank-latin.woff2") format("woff2"); }
+@font-face { font-family: "Frank Ruhl Libre"; font-weight: 300 900; font-display: swap; src: url("fonts/frank-hebrew.woff2") format("woff2"); unicode-range: U+0590-05FF, U+20AA, U+FB1D-FB4F; }
+
+:root {
+  --bg: #15191c; --card: #1c2125; --surface-2: #232a2f; --line: #2c3439; --ctl: #4a545b;
+  --text: #e6eaec; --muted: #9aa4aa;
+  --accent: #5fb386; --accent-2: #5fb386; --accent-text: #e6eaec; --accent-soft: #2b4a3b;
+  --good: #6cc191; --series-1: #5fb386; --series-2: #c9a25c; --series-3: #6e8496;
+  --bar: rgba(21, 25, 28, .9); --bar-edge: #2c3439; --focus-ring: #6cc191;
+  --serif: "Frank Ruhl Libre", Georgia, serif;
+  --r-lg: 16px; --r-md: 12px; --r-pill: 999px;
+}
+body { background: var(--bg); }
+
+/* Banner: logo tile, spaced ALLOC, a dot and the update date. */
+.topbar { min-height: 64px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.mark { gap: 12px; font-size: 17px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--text); }
+.mark img { width: 30px; height: 30px; border-radius: 7px; display: block !important; }
+.status { font-size: 13px; color: var(--muted); }
+.sq { width: 7px; height: 7px; border-radius: 2px; background: var(--good); }
+
+/* Rates: a scrolling row of small rounded tiles. */
+.ticker { display: flex; gap: 10px; overflow-x: auto; padding: 14px 20px; background: none; border-bottom: 1px solid var(--line); font-size: 13px; scrollbar-width: none; }
+.ticker > div { flex: 0 0 auto; min-width: 104px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+.ticker > div + div { border-inline-start: 1px solid var(--line); }
+.ticker .v { font-size: 17px; font-weight: 600; }
+
+/* Year in review: a quiet banner card. */
+.trade > .year-card { margin: 20px 20px 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); font-size: 15px; }
+.year-card a { color: var(--text); text-underline-offset: 3px; }
+
+/* Hero card: label, serif amount, change, chart. */
+.hero-card { margin: 20px 20px 0; padding: 22px 18px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); }
+.trade .hero-card > .hero, .trade .hero-card > .sec { padding: 0; }
+.hero .lbl { font-size: 15px; font-weight: 400; }
+.hero-amount, .fund-total, :not(text).amount, .stats .n, h1:not(.lbl) { font-family: var(--serif); font-weight: 500; letter-spacing: -.01em; }
+.hero-amount { font-size: 46px; }
+.hero .cur { font-size: 1em; vertical-align: 0; color: var(--text); font-weight: 500; margin: 0; }
+.hero .delta { font-size: 15px; }
+.hero .delta .muted { color: var(--muted); font-size: 15px; }
+.hero .delta .up { color: var(--good); } .tri { display: none; }
+.tag { background: none; padding: 0; font-size: 15px; font-weight: 400; } .tag::before { content: "• "; }
+.chart-box .area { fill: url(#area); stroke: none; }
+.chart-box .line { stroke: var(--accent); stroke-width: 2.5; }
+.chart-box .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; r: 6; }
+
+.trade > .cap, .trade .after-hero > .cap { text-align: center; margin: 14px 0; }
+
+/* Range picker: a pill track with a soft green thumb. */
+.seg, .seg.full { border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px; background: var(--card); gap: 4px; }
+.seg :is(a, button) + :is(a, button) { border-inline-start: 0; }
+.seg a, .seg button { border-radius: var(--r-pill); font-size: 15px; font-weight: 400; min-height: 44px; }
+.seg a[aria-current="true"], .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
+
+/* Sections. */
+.head, h2.head, .head h2 { font-size: 19px; font-weight: 600; padding: 28px 0 14px; }
+svg.liquidity { height: 12px; border-radius: var(--r-pill); overflow: hidden; }
+svg.liquidity rect { stroke: var(--bg); stroke-width: .6; }
+.plain .row-head { padding: 10px 0; align-items: flex-start; font-size: 17px; }
+.row-head .sub, .row-head .pc { display: block; font-size: 14px; color: var(--muted); font-weight: 400; }
+.row-head .sub { padding-inline-start: 22px; }
+.row-head .pc { text-align: end; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 6px; vertical-align: -1px; }
+.row-head .value { font-weight: 700; text-align: end; }
+.alert-list li { border-radius: var(--r-md); }
+.goal { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); padding: 16px; margin-bottom: 12px; }
+svg.meter { border-radius: var(--r-pill); }
+svg.meter .fill { fill: var(--accent); }
+
+/* Other pages: soft cards, rounded tables, pill buttons. */
+.card { border-radius: var(--r-lg); background: var(--card); }
+.stats { border-radius: var(--r-lg); background: var(--card); overflow: hidden; }
+.chip, .ghost, button.primary, button.secondary, a.button { border-radius: var(--r-pill); }
+input, select, textarea { border-radius: var(--r-md); background: var(--card); }
+.tabs a[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Tab bar: green tint on the current tab. */
+.tabbar a { font-size: 14px; font-weight: 400; }
+.tabbar a[aria-current="page"] { color: var(--accent); background: linear-gradient(var(--accent-soft), transparent); border-top: 2px solid var(--accent); font-weight: 500; }
+@media (min-width: 900px) {
+  .hero-card, .trade > .year-card { margin-inline: 0; }
+  .ticker, .topbar { padding-inline: 0; }
+  .side { background: var(--card); }
+  .nav-group a { border-radius: var(--r-md); }
+  .nav-group a[aria-current="page"] { background: var(--accent-soft); color: var(--text); box-shadow: none; }
+  .brand span { letter-spacing: .24em; text-transform: uppercase; font-weight: 600; }
+}
+@media (max-width: 899px) { svg.chart .label { font-size: 26px; } svg.chart .line { stroke-width: 4; } }
+.seg.grid3 { border-radius: 22px; } .seg.grid3 a:nth-child(n+4) { border-top: 0; }
+@media (min-width: 900px) { .trade > .sec { padding-inline: 0; } .topbar .mark { visibility: hidden; } .brand img { border-radius: 7px; } }
+button.primary, a.button { color: #0f1a14; }
+/* Hebrew: Rubik for everything, amounts included. */
+@font-face { font-family: "Rubik"; font-weight: 300 900; font-display: swap; src: url("fonts/rubik-hebrew.woff2") format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Rubik"; font-weight: 300 900; font-display: swap; src: url("fonts/rubik-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+:root:lang(he) { --serif: "Rubik", sans-serif; }
+:lang(he) body { font-family: "Rubik", system-ui, sans-serif; }
+:lang(he) .hero-amount { font-weight: 500; letter-spacing: 0; }
+:lang(he) .topbar .mark, :lang(he) .side .brand span { letter-spacing: .24em; }
+[dir="rtl"] .tabbar a[aria-current="page"] { background: linear-gradient(var(--accent-soft), transparent); }
+/* Eshed's style card: forest-charcoal, emerald growth, ochre-gold liquidity. */
+:root {
+  --bg: #111714; --card: #161e1a; --surface-2: #1b2520; --line: #25302a; --ctl: #44514a;
+  --text: #e6eae8; --muted: #95a29b;
+  --accent: #3b9e70; --accent-2: #3b9e70; --accent-soft: #1f3a2d; --good: #4fb383; --focus-ring: #4fb383;
+  --series-1: #3b9e70; --series-2: #c6984c; --series-3: #5f7383;
+  --bar: rgba(17, 23, 20, .92); --bar-edge: #25302a;
+}
+.chart-box stop { stop-color: #3b9e70; }
+.lbar { display: flex; gap: 3px; height: 12px; }
+.lbar i { border-radius: 999px; min-width: 12px; }
+.lbar .s0 { background: var(--series-1); } .lbar .s1 { background: var(--series-2); } .lbar .s2 { background: var(--series-3); }
+.mbar { height: 10px; margin-top: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.mbar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.ticker > div, .hero-card, .goal, .card, .stats, .seg { background: var(--card); }
+.trade > .year-card { background: var(--surface-2); }
+svg.chart .area { fill: url(#area); }
+/* Bars as in Eshed's picture: rounded pieces, each tucked under the one before, a thin dark seam between. */
+.lbar { gap: 0; height: 14px; background: var(--surface-2); border-radius: 999px; }
+.lbar i { position: relative; box-shadow: 0 0 0 2px var(--bg); }
+.lbar i + i { margin-inline-start: -14px; padding-inline-start: 14px; }
+.lbar .s0 { z-index: 3; } .lbar .s1 { z-index: 2; } .lbar .s2 { z-index: 1; }
+.mbar { height: 12px; }
+svg.chart .label.amount { text-anchor: start; }
+[dir="rtl"] svg.chart { direction: ltr; }
