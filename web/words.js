@@ -26,7 +26,7 @@
     "Your data can't be opened": "אי אפשר לפתוח את הנתונים",
     "There is saved data on this phone, but its keys are missing.": "יש בטלפון הזה נתונים שמורים, אבל המפתחות שלהם חסרים.",
     "Start fresh (deletes the unreadable data)": "התחלה מחדש (מוחקת את הנתונים שאי אפשר לקרוא)",
-    "Pick your .alloc file, then unlock it with its passphrase.": "בחרו את קובץ ה־alloc. ופתחו אותו עם ביטוי הסיסמה שלו.",
+    "Pick your .alloc file, then unlock it with its passphrase.": "בחרו את קובץ ה־\u200e.alloc ופתחו אותו עם ביטוי הסיסמה שלו.",
     "Backup file": "קובץ גיבוי",
     "Unlock faster": "פתיחה מהירה יותר",
     "Open Alloc with Face ID or your fingerprint. Your passphrase keeps working.": "פתחו את Alloc עם Face ID או טביעת אצבע. ביטוי הסיסמה ימשיך לעבוד.",

@@ -36,5 +36,5 @@ Decisions (Eshed may change):
 4. [x] Phone screens in Hebrew: text table in `unlock.js`, switch on the first visible card,
    `lang`/`dir` set on `<html>`, default `he`. Test: `web/check.js` or a unit test that every
    English text has a Hebrew one.
-5. [ ] Playwright check of login (server) and unlock (phone) in both languages, phone width.
-6. [ ] Update STATUS/CHANGELOG, test count; review; PR; preview.
+5. [x] Playwright check of login (server) and unlock (phone) in both languages, phone width.
+6. [x] Update STATUS/CHANGELOG, test count; review; PR; preview. (preview still to do)

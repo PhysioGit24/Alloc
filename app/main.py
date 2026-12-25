@@ -299,6 +299,12 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     app.state.current_user = current_user
 
+    def remember_language(response: RedirectResponse, language: str) -> RedirectResponse:
+        """The cookie the screens before sign-in read, so signing out keeps the language."""
+        response.set_cookie("lang", language, max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
+                            secure=auth.origin().startswith("https://"))
+        return response
+
     def save_language(user: dict, language: str) -> None:
         with transaction(conn):
             conn.execute("UPDATE users SET language = ? WHERE id = ?", (language, user["id"]))
@@ -342,10 +348,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         safe = next_path.startswith("/") and not next_path.startswith("//") and "\\" not in next_path and next_path.isprintable()
         if user := user_of(request):  # during setup someone is already signed in
             save_language(user, language)
-        response = RedirectResponse(next_path if safe else "/login", status_code=303)
-        response.set_cookie("lang", language, max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
-                            secure=auth.origin().startswith("https://"))
-        return response
+        return remember_language(RedirectResponse(next_path if safe else "/login", status_code=303), language)
 
     # ---- overview ------------------------------------------------------------
 
@@ -1835,7 +1838,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         if language not in i18n.LANGUAGES:
             raise HTTPException(400, "Unknown language.")
         save_language(user, language)
-        return RedirectResponse("/settings", status_code=303)
+        return remember_language(RedirectResponse("/settings", status_code=303), language)
 
     @app.post("/settings")
     def settings_save(

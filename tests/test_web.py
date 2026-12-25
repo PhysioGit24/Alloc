@@ -644,3 +644,9 @@ def test_language_switch_during_setup_saves_the_persons_language(client, monkeyp
     client.post("/language", data={"language": "he", "next": "/setup"}, follow_redirects=False)
     assert client.db.execute("SELECT language FROM users WHERE name = 'Alex'").fetchone()[0] == "he"
     assert client.db.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'language_changed'").fetchone()[0] == 1
+
+
+def test_the_language_saved_in_settings_stays_after_signing_out(client):
+    client.post("/settings/language", data={"language": "he"}, follow_redirects=False)
+    client.app.dependency_overrides.clear()
+    assert '<html lang="he" dir="rtl">' in client.get("/login").text

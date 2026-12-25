@@ -12,6 +12,8 @@ let restoring;  // the database from a backup file, while that file is being unl
 
 function show(id) {
   for (const el of document.querySelectorAll('main > [id]:not(#error)')) el.hidden = el.id !== id;
+  // Only before there is an account: after that, the language saved in its Settings wins.
+  $('language').hidden = !['add-home', 'new-passphrase', 'orphan', 'restore'].includes(id);
   $('error').textContent = '';
 }
 

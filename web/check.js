@@ -51,6 +51,17 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     };
     const gate = page => page.frameLocator('#unlock');
 
+    const button = (page, name) => gate(page).getByRole('button', { name, exact: true });
+    const refused = (page, text) => gate(page).locator('#error').filter({ hasText: text }).waitFor({ timeout: 30000 });
+    const type = async (page, passphrase) => {
+      await gate(page).locator('#open-passphrase input').fill(passphrase);
+      await button(page, 'Unlock').click();
+    };
+    const choose = async (page, form, passphrase, again, name) => {
+      await gate(page).locator(`${form} [name="passphrase"]`).fill(passphrase);
+      await gate(page).locator(`${form} [name="again"]`).fill(again);
+      await button(page, name).click();
+    };
     // A first visit is in Hebrew, right to left; the switch changes it without a reload.
     const first = await (await browser.newContext()).newPage();
     first.on('pageerror', e => errors.push(e.message));
@@ -66,19 +77,14 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     await first.waitForFunction(() => document.documentElement.lang === 'en');
     await gate(first).locator('[data-lang="he"]').click();
     await shows('he', 'rtl', 'בחרו ביטוי סיסמה');
+    await choose(first, '#new-passphrase', PASSPHRASE, PASSPHRASE, 'המשך');
+    await first.locator('#unlock').waitFor({ state: 'detached', timeout: 90000 });
+    await first.reload();
+    await gate(first).locator('#open-passphrase').waitFor();
+    assert(!await gate(first).locator('[data-lang="en"]').isVisible());
     await first.context().close();
-    console.log('OK Hebrew on a first visit, and the switch changes it');
-    const button = (page, name) => gate(page).getByRole('button', { name, exact: true });
-    const refused = (page, text) => gate(page).locator('#error').filter({ hasText: text }).waitFor({ timeout: 30000 });
-    const type = async (page, passphrase) => {
-      await gate(page).locator('#open-passphrase input').fill(passphrase);
-      await button(page, 'Unlock').click();
-    };
-    const choose = async (page, form, passphrase, again, name) => {
-      await gate(page).locator(`${form} [name="passphrase"]`).fill(passphrase);
-      await gate(page).locator(`${form} [name="again"]`).fill(again);
-      await button(page, name).click();
-    };
+    console.log('OK Hebrew on a first visit, and the switch changes it, only before there is an account');
+
     /** First start up to the unlocked app; with or without a passkey that works. */
     const setUp = async (page, hasPrf) => {
       await choose(page, '#new-passphrase', 'short', 'short', 'Continue');
