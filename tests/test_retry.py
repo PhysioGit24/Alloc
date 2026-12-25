@@ -72,7 +72,7 @@ def test_crashed_full_run_is_repeated_in_full(conn, net, monkeypatch):
 
 def test_next_day_and_forced_runs_are_full(conn, net):
     jobs.daily(conn)
-    for full, time in ((True, net.time), (False, "2026-10-21T00:00:00+00:00")):
+    for full, time in ((True, net.time), (False, "2026-10-21T05:00:00+00:00")):
         net.calls.clear()
         net.time = time
         jobs.daily(conn, full)

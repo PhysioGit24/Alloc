@@ -25,19 +25,23 @@ where Maya's rows are in ILS, so the backup divides by 100.
 ## Steps
 
 - [x] 1. **Yahoo as Maya's backup.** When `fetch_maya` fails in `jobs.update_accounts`,
-      find the ticker in `fund_list.symbol`, swap `.` for `-`, add `.TA`, fetch from Yahoo
+      find the English ticker in `fund_list.symbol_en`
+      (`symbol` is the Hebrew one; the list is refreshed before the accounts), swap `.` for `-`, add `.TA`, fetch from Yahoo
       and store the rows under the same `maya` number in ILS. No ticker: fail as now.
       Test: Maya down gives the Yahoo price / 100; a mutual fund keeps its last price;
       a currency other than ILA or ILS is refused.
 - [x] 2. **Refuse unit mix-ups.** Before storing, compare with stored prices on the same
-      dates. A ratio near 100 or 1/100 is an error: keep the old prices and retry.
+      dates (or the nearest within 10 days; a newer price with none that near is compared
+      with the latest). A ratio near 100 or 1/100 is an error: keep the old prices and retry.
       Test: a 100x series is refused; a 10:1 split is accepted.
-- [x] 3. **Hourly retry.** The `prices` service runs hourly. The first run of the day does
-      everything; later runs fetch only prices with no success today, then refresh
-      alerts and estimates. Test: a second run fetches only what failed, and does
+- [x] 3. **Hourly retry.** The `prices` service runs hourly. The first run from 05:00 UTC
+      does everything (a new install, or `--full`, at once); other runs fetch only prices with
+      no success since the last full run, then refresh alerts and estimates, pushing nothing
+      before 05:00. A changed estimate is appended; the newest of a day counts. Test: a second run fetches only what failed, and does
       nothing when all succeeded.
 - [x] 4. **Measure.** New additive table `price_runs(day, fetched, total)`, updated by each
-      run until noon UTC. `check-sources` prints the 30-day rate.
+      run until noon UTC; a day whose first run is later records that run's count.
+      `check-sources` prints the 30-day rate.
       Test: 15 of 16 is stored; a day with no run counts as 0.
 - [x] 5. **Watch the updater.** The app process checks hourly, for two problems tracked
       separately: no run finished in 26 hours, or the rate is under 98% over at least 7 days.

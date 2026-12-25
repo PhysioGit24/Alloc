@@ -47,13 +47,15 @@ UNIT_WINDOW_DAYS = 10
 
 def _refuse_unit_mixup(conn, source: str, symbol: str, currency: str, rows) -> None:
     """A price about 100 times the stored one of that day (or the nearest day) is agorot read
-    as shekels, or the reverse. A 10:1 split stays well outside that."""
+    as shekels, or the reverse. A 10:1 split stays well outside that. A newer price with no
+    stored one near it is compared with the latest; an old start price may really be far lower."""
+    # shortcut: a real split of 50:1 or more is refused; add a manual override if a fund ever does one
     stored = {date.fromisoformat(r["date"]): estimates.in_major_units(r["currency"], r["value"])[1] for r in conn.execute(
         "SELECT date, value, currency FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'", (source, symbol))}
     for d, v in rows:
         day = date.fromisoformat(d)
         near = day if day in stored else min(stored, key=lambda s: abs(s - day), default=None)
-        if near is None or abs((near - day).days) > UNIT_WINDOW_DAYS or not stored[near]:
+        if near is None or (abs((near - day).days) > UNIT_WINDOW_DAYS and day < max(stored)) or not stored[near]:
             continue
         ratio = estimates.in_major_units(currency, v)[1] / stored[near]
         if 50 < ratio < 200 or 1 / 200 < ratio < 1 / 50:

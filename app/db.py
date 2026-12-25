@@ -191,7 +191,8 @@ CREATE TABLE IF NOT EXISTS fund_list (
     symbol TEXT NOT NULL,
     kind TEXT NOT NULL,
     search TEXT NOT NULL,
-    isin TEXT NOT NULL DEFAULT ''
+    isin TEXT NOT NULL DEFAULT '',
+    symbol_en TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS fund_fees (
     number TEXT PRIMARY KEY,
@@ -331,6 +332,7 @@ DEFAULT_SETTINGS = {
 MIGRATIONS = [
     ("accounts", "monthly_deposit", "INTEGER"),                # pension/Hishtalmut; NULL = not set
     ("fund_list", "isin", "TEXT NOT NULL DEFAULT ''"),
+    ("fund_list", "symbol_en", "TEXT NOT NULL DEFAULT ''"),
     ("accounts", "price_source", "TEXT NOT NULL DEFAULT ''"),  # '' | yahoo | gemelnet | pensianet
     ("accounts", "symbol", "TEXT NOT NULL DEFAULT ''"),        # ticker or fund id at that source
     ("accounts", "currency", "TEXT NOT NULL DEFAULT 'ILS'"),   # currency the source quotes in

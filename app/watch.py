@@ -20,18 +20,20 @@ MESSAGES = {
 
 
 def record_run(conn, when: datetime) -> None:
-    """Note a finished run. `when` is UTC. Today's row follows the runs until noon, then stands."""
+    """Note a finished run. `when` is UTC. Today's row follows the runs until noon, then stands;
+    a day whose first run is later keeps what that run had."""
     day = when.date().isoformat()
     used = [f"{r['price_source']} {r['symbol']}" for r in conn.execute(
         "SELECT DISTINCT price_source, symbol FROM accounts WHERE active = 1 AND symbol != ''")
         if r["price_source"] in sources.PRICE_FETCHERS]
     ok = {r["source"] for r in conn.execute("SELECT source FROM source_status WHERE substr(last_ok, 1, 10) = ?", (day,))}
+    row = (day, sum(u in ok for u in used), len(used))
     with transaction(conn):
         set_setting(conn, "last_run_at", when.isoformat())
         if when.hour < 12:
-            conn.execute("INSERT OR REPLACE INTO price_runs VALUES (?, ?, ?)", (day, sum(u in ok for u in used), len(used)))
-        elif conn.execute("SELECT 1 FROM price_runs").fetchone():  # nothing by noon; the very first day doesn't count
-            conn.execute("INSERT OR IGNORE INTO price_runs VALUES (?, 0, ?)", (day, len(used)))
+            conn.execute("INSERT OR REPLACE INTO price_runs VALUES (?, ?, ?)", row)
+        elif conn.execute("SELECT 1 FROM price_runs").fetchone():  # the very first day doesn't count
+            conn.execute("INSERT OR IGNORE INTO price_runs VALUES (?, ?, ?)", row)
 
 
 def rate(conn, when: datetime) -> tuple[float, int] | None:

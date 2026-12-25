@@ -25,9 +25,9 @@ def _status(conn, source: str, error: str | None) -> None:
             )
 
 
-def _ok_on(conn, day: str) -> set[str]:
-    """The sources that have answered on this UTC day."""
-    return {r["source"] for r in conn.execute("SELECT source FROM source_status WHERE substr(last_ok, 1, 10) = ?", (day,))}
+def _ok_since(conn, day: str) -> set[str]:
+    """The sources that have answered on this UTC day or later."""
+    return {r["source"] for r in conn.execute("SELECT source FROM source_status WHERE substr(last_ok, 1, 10) >= ?", (day,))}
 
 
 def update_fx(conn, done=frozenset()) -> None:
@@ -63,11 +63,11 @@ def _prices(conn, source: str, symbol: str, fetch_name: str):
         return getattr(sources, fetch_name)(symbol)
     except sources.SourceError as exc:
         listed = source == "maya" and conn.execute(
-            "SELECT symbol FROM fund_list WHERE number = ? AND symbol != ''", (symbol,)).fetchone()
+            "SELECT symbol_en FROM fund_list WHERE number = ? AND symbol_en != ''", (symbol,)).fetchone()
         if not listed:
             raise
         try:
-            return sources.fetch_yahoo_tase(listed["symbol"])
+            return sources.fetch_yahoo_tase(listed["symbol_en"])
         except sources.SourceError as backup:
             raise sources.SourceError(f"{exc}; {backup}")
 
@@ -142,13 +142,12 @@ def record_estimates(conn, today: date | None = None) -> int:
     n = 0
     with transaction(conn):
         for e in estimates.all_estimates(conn).values():
-            if e.value == e.entered:
-                continue
-            already = conn.execute(
-                "SELECT 1 FROM snapshots WHERE account_id = ? AND kind = 'estimated' AND date = ?",
+            newest = conn.execute(
+                "SELECT balance FROM snapshots WHERE account_id = ? AND kind = 'estimated' AND date = ? ORDER BY id DESC LIMIT 1",
                 (e.account_id, today),
             ).fetchone()
-            if not already:
+            # a retry may correct today's estimate: snapshots are append-only, so the newest counts
+            if (newest["balance"] if newest else e.entered) != e.value:
                 conn.execute(
                     "INSERT INTO snapshots (id, account_id, date, balance, kind, created_at) VALUES (new_id(), ?, ?, ?, 'estimated', ?)",
                     (e.account_id, today, e.value, now()),
@@ -183,40 +182,46 @@ def update_fund_list(conn, done=frozenset()) -> None:
         _status(conn, "TASE fund list", str(exc))
 
 
+FULL_RUN_HOUR = 5
+
+
 def daily(conn, full: bool = False) -> None:
-    """The first run of a UTC day does everything. Later ones fetch only what hasn't answered
-    today, and touch alerts and estimates only if something new arrived."""
-    day = now()[:10]
-    full = full or get_setting(conn, "full_run_day") != day
-    done = frozenset() if full else frozenset(_ok_on(conn, day))
+    """The first run from FULL_RUN_HOUR (UTC) does everything, as does a new install's first one.
+    The others fetch only what hasn't answered since then, and touch alerts and estimates only if
+    something new arrived. Before that hour nothing is pushed: it is night in Israel."""
+    stamp = now()
+    day, night = stamp[:10], datetime.fromisoformat(stamp).hour < FULL_RUN_HOUR
+    last = get_setting(conn, "full_run_day")
+    full = full or not last or (last != day and not night)
+    since = day if full else last
+    done = frozenset() if full else frozenset(_ok_since(conn, since))
     update_fx(conn, done)
     update_cpi(conn, done)
+    update_fund_list(conn, done)  # first: the TASE backup reads its tickers
     update_accounts(conn, done)
     if full:
         update_purchase_rates(conn)
-    update_fund_list(conn, done)
-    if full:
         try:
             funds_list.refresh_fees(conn)
         except Exception as exc:
             print(f"fund fees failed: {exc}", file=sys.stderr)
     update_tracks(conn)
-    if full or _ok_on(conn, day) - done:
-        _apply(conn, full)
+    if full or _ok_since(conn, since) - done:
+        _apply(conn, full, push=full or not night)
     if full:  # only now, so a run that crashed is repeated in full
         with transaction(conn):
             set_setting(conn, "full_run_day", day)
     watch.record_run(conn, datetime.fromisoformat(now()))
 
 
-def _apply(conn, full: bool) -> None:
+def _apply(conn, full: bool, push: bool) -> None:
     fill_start_prices(conn)
     if full:
         fill_missing_names(conn)
     new = alerts.refresh(conn)  # before recording, so moves compare against yesterday
     recorded = record_estimates(conn)
     try:
-        sent = alerts.notify(conn)
+        sent = push and alerts.notify(conn)
     except Exception as exc:  # a failed notification must not fail the job
         sent = False
         print(f"notification failed: {exc}", file=sys.stderr)

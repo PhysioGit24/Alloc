@@ -7,7 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 ### More reliable prices
 
 - TASE-listed stocks and ETFs have a backup when the exchange's site doesn't answer, and a price that is 100 times off (agorot read as shekels) is refused
-- The `prices` service now runs hourly: the first run of the day does everything, later ones retry only what failed. Existing installs should change `sleep 86400` to `sleep 3600` in their docker-compose.yml
+- The `prices` service now runs hourly: the first run from 05:00 UTC does everything, the others retry only what failed. Existing installs should change `sleep 86400` to `sleep 3600` in their docker-compose.yml
 - With phone notifications on, one push when the updater stops finishing runs, and one when fewer than 98% of prices had been fetched by noon UTC over the last 30 days; `check-sources` prints that rate
 - The Data sources box on the Tracks page is gone, and alerts name the fund and the date of its price instead of a provider or an error
 - Still open: trying the new `prices` loop in Docker, and checking the price providers' terms

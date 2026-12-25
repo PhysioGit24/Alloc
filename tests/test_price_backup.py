@@ -47,7 +47,8 @@ def maya_down(conn, monkeypatch):
 
 
 def listed(conn, symbol="IN.FF1"):
-    funds_list.refresh(conn, [{"number": "111", "name_he": "a", "name_en": "a", "symbol": symbol, "kind": "etf"}])
+    funds_list.refresh(conn, sources.parse_tase_list([{"Id": 111, "Name": "a", "Smb": "אנ.סז1", "Type": 1, "SubTypeDesc": "קרן סל"}],
+                                                     [{"Id": 111, "Name": "a", "Smb": symbol}]))
 
 
 def yahoo(monkeypatch, currency, close):
@@ -111,8 +112,8 @@ def test_split_and_relabelled_unit_are_accepted(conn, day, value, currency):
 
 
 def test_older_than_the_window_is_not_compared(conn):
-    store(conn, ago(11), 12.0)
     store(conn, DAY, 1200.0)
+    store(conn, ago(11), 12.0)
     assert len(prices(conn)) == 2
 
 

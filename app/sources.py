@@ -234,6 +234,8 @@ def parse_tase_list(he: list, en: list) -> list[dict]:
     """TASE's searchable securities -> funds, ETFs and stocks only."""
     if not isinstance(he, list) or not isinstance(en, list):
         raise SourceError("TASE list: unexpected response")
+    # Yahoo knows only the English ticker; the Hebrew list's Smb is a Hebrew one
+    tickers = {str(r["Id"]): r.get("Smb") or "" for r in en if isinstance(r, dict) and "Id" in r}
     names = {str(r["Id"]): r.get("Name") or "" for r in en if isinstance(r, dict) and "Id" in r}
     rows = []
     for r in he:
@@ -254,7 +256,7 @@ def parse_tase_list(he: list, en: list) -> list[dict]:
             continue
         number = str(r["Id"])
         rows.append({"number": number, "name_he": r["Name"], "name_en": names.get(number, ""),
-                     "symbol": r.get("Smb") or "", "kind": kind, "isin": r.get("ISIN") or ""})
+                     "symbol": r.get("Smb") or "", "symbol_en": tickers.get(number, ""), "kind": kind, "isin": r.get("ISIN") or ""})
     return rows
 
 
