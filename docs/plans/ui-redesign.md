@@ -49,7 +49,7 @@ hand-moved chart axis.
       that the banner and date render on Overview and one other page.
 - [x] 3. Shared parts: cards, pill range picker, buttons, inputs, tabs, tables, tab bar, sidebar.
       Test: screenshots of Funds, Goals, Settings en/he, phone and desktop.
-- [ ] 4. Overview: rate tiles, hero card with chart, liquidity explanations and percentages.
+- [x] 4. Overview: rate tiles, hero card with chart, liquidity explanations and percentages.
       Test: route test for the percentages (they add to 100).
 - [ ] 5. Bars without inline styles (CSP): liquidity bar drawn as SVG pieces in percent units,
       longest first so each tucks under the one before; meters with rounded fill; mirrored in

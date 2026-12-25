@@ -27,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import i18n
 from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
 from . import portfolio as pm
-from .charts import band_chart, pie_chart, year_bars, stacked_bar
+from .charts import band_chart, percents, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
 from . import sources
 from .sources import DIGIT_SYMBOL_SOURCES, PRICE_FETCHERS, PRICE_SOURCES
@@ -421,13 +421,15 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         any_estimate = any(is_est for i, (v, is_est) in values.items() if i not in locked)
 
         liquid = pm.liquidity(conn, values)
-        parts = [("Available now", liquid["available"]), ("Invested, can sell", liquid["invested"]),
-                 ("Locked", liquid["locked"])]
-        bar = stacked_bar([v for _, v in parts])
+        parts = [("Available now", liquid["available"], "Emergency fund and short-term savings"),
+                 ("Invested, can sell", liquid["invested"], "Long-term savings and unlocked Hishtalmut funds"),
+                 ("Locked", liquid["locked"], "Pension, IRA and Hishtalmut funds still locked")]
+        values_by_part = [p[1] for p in parts]
+        bar = stacked_bar(values_by_part)
 
         return render(
             request, "overview.html", user,
-            liquidity=list(zip(parts, bar)) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
+            liquidity=list(zip(parts, bar, percents(values_by_part))) if bar else None, unlocks=liquid["unlocks"], undated=liquid["undated"],
             has_items=bool(conn.execute("SELECT 1 FROM net_items WHERE active = 1").fetchone()), **passkey_notices(user),
             alerts=alerts.display(conn),
             ranges=OVERVIEW_RANGES, chosen_range=chosen_range,

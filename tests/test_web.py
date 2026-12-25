@@ -610,3 +610,12 @@ def test_banner_shows_the_latest_price_date_on_every_page(client):
     for path in ("/", "/goals"):
         page = client.get(path).text
         assert 'class="topbar app-bar"' in page and "Updated: 2026-01-02" in page, path
+
+
+def test_liquidity_percentages_add_to_100(client):
+    from app.charts import percents
+    assert percents([1, 1, 1]) == [34, 33, 33] and percents([0, 0]) == [0, 0]
+    _liquidity_funds(client)
+    bar = client.get("/").text.split('id="liquidity"')[1].split("</section>")[0]
+    shown = [int(n) for n in re.findall(r'class="pc">(\d+)%', bar)]
+    assert len(shown) == 3 and sum(shown) == 100

@@ -187,6 +187,18 @@ def stacked_bar(values: list[int]) -> list[tuple[float, float]] | None:
     return out
 
 
+def percents(values: list[int]) -> list[int]:
+    """Whole percentages that add to exactly 100: the biggest remainders get the spare points."""
+    parts = [max(v, 0) for v in values]
+    total = sum(parts)
+    if not total:
+        return [0] * len(parts)
+    out = [v * 100 // total for v in parts]
+    for i in sorted(range(len(parts)), key=lambda i: -(parts[i] * 100 % total))[:100 - sum(out)]:
+        out[i] += 1
+    return out
+
+
 def pie_chart(items: list[tuple[str, str, int]], size: int = 160) -> dict | None:
     """Coordinates for a pie, largest slice first. `items` is (label, ticker, value).
     Beyond PIE_COLORS slices the smallest fold into "Other" (never a generated hue, per
