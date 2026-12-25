@@ -14,6 +14,9 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
     # The phone version
+    "Some funds have no balance yet. Type it on the fund page.": "לחלק מהקרנות אין עדיין יתרה. הקלידו אותה בדף הקרן.",
+    "Some balances were only moved by what was bought or sold. Update them to what your broker shows now.": "חלק מהיתרות רק עודכנו לפי מה שנקנה או נמכר. עדכנו אותן למה שמופיע אצל הברוקר עכשיו.",
+    "Type the balance to include this in the tax estimate.": "הקלידו את היתרה כדי לכלול את הקרן בהערכת המס.",
     "Prices aren't looked up on the phone. Type the name and today's balance.": "בטלפון לא בודקים מחירים. הקלידו שם ואת היתרה של היום.",
     "Fund number or ticker (optional)": "מספר קרן או טיקר (לא חובה)",
     "Fund number (optional)": "מספר קופה (לא חובה)",

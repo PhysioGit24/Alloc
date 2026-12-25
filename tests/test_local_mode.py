@@ -107,3 +107,60 @@ def test_no_page_promises_daily_prices(tmp_path, monkeypatch):
     for path in ("/", "/accounts/goal/long_term", "/accounts/import"):
         text = client.get(path, follow_redirects=True).text
         assert "daily estimate" not in text and "today&#39;s price" not in text and "closing price" not in text
+
+
+def test_the_default_origin_refuses_to_start(tmp_path, monkeypatch):
+    monkeypatch.delenv("FD_ORIGIN")
+    monkeypatch.delenv("FD_RP_ID")
+    with pytest.raises(RuntimeError, match="FD_LOCAL"):
+        make(tmp_path, monkeypatch)
+
+
+def test_reimport_moves_a_typed_balance_with_the_cost(tmp_path, monkeypatch):
+    from test_brokers import BUY, make_xlsx, tx_rows
+    client = make(tmp_path, monkeypatch)
+    monkeypatch.setattr("app.sources._fetch", no_network)
+
+    def imported(*rows):
+        client.post("/accounts/import", data={"broker": "excellence"},
+                    files={"transactions": ("t.xlsx", make_xlsx(tx_rows(*rows)))})
+        return client.post("/accounts/import/confirm", data={"take_1159094": "on"}).headers["location"]
+
+    def state():
+        from app import db, logic
+        conn = db.connect()
+        acc = conn.execute("SELECT * FROM accounts").fetchone()
+        last = logic.latest_balances(conn).get(acc["id"])
+        return acc["id"], last and last["balance"], acc["invested"]
+
+    assert "unpriced=1" in imported(BUY)
+    again = imported(BUY)  # still no balance
+    assert "unpriced=1" in again and "moved" not in again and state()[1] is None
+    acc_id, _, cost = state()
+    client.post(f"/accounts/{acc_id}/set", data={"field": "balance", "value": "20,000"})
+    assert state()[1] == 2_000_000
+    more = BUY[:3] + ["13/10/2026", "13/10/2026"] + BUY[5:]
+    after_buy = imported(BUY, more)
+    assert "moved=1" in after_buy and "unpriced" not in after_buy
+    _, balance, bought = state()
+    assert bought > cost and balance - bought == 2_000_000 - cost
+    assert "Update them" in client.get(after_buy).text
+    assert "moved" not in imported(BUY, more) and state()[1] == balance
+    sale = ["X", "1159094", "מ/רצף", "14/10/2026", "14/10/2026"] + BUY[5:]
+    assert "moved=1" in imported(BUY, more, sale)
+    _, after_sale, left = state()
+    assert left < bought and after_sale - left == balance - bought
+
+
+def test_an_untyped_balance_is_not_a_tax_loss(tmp_path, monkeypatch):
+    client = make(tmp_path, monkeypatch)
+    client.post("/accounts", data={"bucket": "long_term", "name": "Gain", "balance": "2,000"})
+    client.post("/accounts", data={"bucket": "long_term", "name": "Untyped", "balance": "0"})
+    from app import db, tax
+    conn = db.connect()
+    conn.execute("UPDATE accounts SET invested = 100000")
+    out = tax.portfolio_tax(conn)
+    assert out["total_loss"] == 0 and out["total_gain"] == 100000
+    assert [r["account"]["name"] for r in out["unknown_cost"]] == ["Untyped"]
+    conn.execute("UPDATE accounts SET invested = 0 WHERE name = 'Untyped'")  # really sold
+    assert tax.portfolio_tax(conn)["total_loss"] == 0

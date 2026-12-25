@@ -187,7 +187,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     # The phone version (web/): the database is on the person's own device, so there is one user and no sign-in.
     local = db.local_mode()
     templates.env.globals["LOCAL_MODE"] = local
-    if local and sys.platform != "emscripten" and urlsplit(auth.origin()).hostname not in ("testserver", "localhost"):
+    if local and sys.platform != "emscripten" and urlsplit(auth.origin()).hostname != "testserver":
         raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
     if local and not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         with transaction(conn):
@@ -1182,7 +1182,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             fund_invested = acc["invested"] if acc else None
             fund_rows.append({"fund": f, "acc": acc, "gl": gains.of(f.value, acc)})
             total_value += f.value
-            total_invested += fund_invested or 0
+            total_invested += 0 if acc and estimates.untyped(f.value, acc) else fund_invested or 0
         return render(
             request, "accounts_broker.html", user, institution=institution, accounts=accounts,
             brokers=sorted({r["institution"] for r in conn.execute("SELECT DISTINCT institution FROM accounts WHERE institution != ''")}),

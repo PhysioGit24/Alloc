@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass
 
 from . import logic, sources
+from .db import local_mode
 
 
 @dataclass
@@ -15,6 +16,11 @@ class Estimate:
     value: int            # agorot, estimated today
     as_of: str            # date of the newest market data used
     basis: str            # short explanation shown in the app
+
+
+def untyped(value: int, acc) -> bool:
+    """On the phone, a fund worth 0 with no units is one whose balance wasn't typed, not a loss."""
+    return not value and acc["shares"] is None and local_mode()
 
 
 def gain_loss(current_value: int | None, invested: int | None) -> dict | None:

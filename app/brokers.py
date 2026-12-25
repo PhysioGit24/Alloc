@@ -511,10 +511,17 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
             if f.value is not None:
                 _balance(conn, acc["id"], on, f.value)
             elif local_mode():  # nothing will price it: sold funds are 0, the rest are typed by hand
-                if f.lots:
+                last = logic.latest_balances(conn).get(acc["id"])
+                if not f.lots:
+                    if not last or last["balance"]:
+                        logic.record_balance(conn, acc["id"], 0, on_date=on)
+                elif not last:
                     done["unpriced"] = done.get("unpriced", 0) + 1
-                else:
-                    _balance(conn, acc["id"], on, 0)
+                elif acc["invested"] is not None and cost != acc["invested"]:
+                    # move by what was bought or sold, so the gain in shekels stays; `acc` still has the old cost.
+                    # Not _balance: going back to an amount saved earlier today must still be written.
+                    logic.record_balance(conn, acc["id"], max(0, last["balance"] + cost - acc["invested"]), on_date=on)
+                    done["moved"] = done.get("moved", 0) + 1
             elif priced:
                 to_price.append((acc["id"], f.symbol, f.units if f.lots else 0))
             if local_mode():
@@ -683,7 +690,7 @@ def add_routes(app, conn, current_user, render) -> None:
         done = save_import(conn, user["name"], d["broker"], plans, choices, date.today().isoformat(), cash=cash,
                            cash_bucket=cash_bucket if cash_bucket in BUCKET_CHOICES else "emergency", owner=owner)
         drop(user)
-        note = f"&unpriced={done['unpriced']}" if done.get("unpriced") else ""
+        note = "".join(f"&{k}={done[k]}" for k in ("unpriced", "moved") if done.get(k))
         if in_setup:  # imported from inside first-time setup: carry on there
             setup.start(conn)
             return RedirectResponse(f"/setup?step=funds{note}", status_code=303)
