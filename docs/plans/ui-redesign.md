@@ -36,6 +36,10 @@ except where noted. No new features.
 - Every other template only where a page needs its own fix after the review in step 6.
 - `web/` (phone version screens): last, after the "Hebrew-first language choice at sign-in" PR merges.
 
+Reference: `docs/plans/ui-redesign-mock.css` is the approved mock's override layer (over the
+old style.css with the square-corner rule removed). Mock-only parts: inline-style bars and the
+hand-moved chart axis.
+
 ## Steps
 
 - [ ] 1. Tokens and fonts: new dark and light palettes, Rubik and Frank Ruhl Libre, drop the
