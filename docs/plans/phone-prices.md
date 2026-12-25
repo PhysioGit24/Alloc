@@ -69,6 +69,13 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
   use policy bans proxies, and the relay is one. The relay needs another small host. Fly.io's
   policy doesn't list proxies among its banned uses, and its smallest always-on machine is
   $2.19 a month in the US. Not tried on either host yet.
+- Free machines (checked 2026-12-25). Oracle's Always Free machines have no end date, and its
+  agreement doesn't ban proxies, but Oracle may take back one that looks idle for 7 days
+  (CPU, network and, on Arm, memory all under 20%), which a relay this small will. There is no
+  SLA. AWS's free plan for new accounts ends after 6 months or when its credits run out.
+  On a machine we run ourselves: only the relay's port open to everyone, key-only login,
+  automatic security updates, the relay as an unprivileged user. Losing the relay only stops
+  price updates; the last prices stay.
 - All phones reach a source from the relay's one address. Yahoo or TASE may slow or block
   it when there are many users, or refuse a hosting company's address. Check from the
   chosen host before launch.
