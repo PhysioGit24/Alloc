@@ -387,6 +387,11 @@ def app_name() -> str:
     return os.environ.get("FD_APP_NAME", "").strip() or "Alloc"
 
 
+def local_mode() -> bool:
+    """The phone version (web/): one person, no sign-in, and no network."""
+    return os.environ.get("FD_LOCAL") == "1"
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 

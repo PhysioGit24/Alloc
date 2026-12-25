@@ -9,7 +9,7 @@
   <h2>{{ _('How to get the files') }}</h2>
   {% for k, b in brokers.items() %}
   <p class="muted"><strong>{{ b.name }}</strong></p>
-  <ol>{% for step in b.howto %}<li>{{ step|tr }}</li>{% endfor %}</ol>
+  <ol>{% for step in b.howto %}<li>{{ _("The file has no units, and prices aren't looked up on the phone, so type each fund's units in the preview.") if LOCAL_MODE and step.startswith('The file has no units') else step|tr }}</li>{% endfor %}</ol>
   {% endfor %}
 </section>
 {% if error %}<p class="error" role="alert">{{ error|tr }}</p>{% endif %}

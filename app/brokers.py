@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import estimates, logic, setup, sources
-from .db import audit, get_setting, now, set_setting, transaction
+from .db import audit, get_setting, local_mode, now, set_setting, transaction
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -510,8 +510,15 @@ def save_import(conn, user: str, broker: str, funds: list[FundPlan], choices: di
                                  (f.cost, cost / f.cost, acc["id"]))
             if f.value is not None:
                 _balance(conn, acc["id"], on, f.value)
+            elif local_mode():  # nothing will price it: sold funds are 0, the rest are typed by hand
+                if f.lots:
+                    done["unpriced"] = done.get("unpriced", 0) + 1
+                else:
+                    _balance(conn, acc["id"], on, 0)
             elif priced:
                 to_price.append((acc["id"], f.symbol, f.units if f.lots else 0))
+            if local_mode():
+                conn.execute("UPDATE accounts SET price_source = '', shares = NULL WHERE id = ?", (acc["id"],))
         if cash is not None:  # one cash account per broker, found again on the next import
             acc = conn.execute("SELECT id FROM accounts WHERE active = 1 AND name = ? ORDER BY id LIMIT 1",
                                (f"{label} cash",)).fetchone()

@@ -10,7 +10,7 @@ import json
 from datetime import date, timedelta
 
 from . import estimates, logic, portfolio, sources
-from .db import transaction
+from .db import local_mode, transaction
 
 PRICE_SLACK_DAYS = 10
 
@@ -108,7 +108,7 @@ def of(value: int, acc) -> dict | None:
     """{"gain", "pct", "basis", "since"} for one account: from its purchase or entry day when
     it's held in units, else against the money once typed in (`since` is None). None when
     there is nothing to measure against."""
-    if acc is None:
+    if acc is None or (not value and acc["shares"] is None and local_mode()):  # not typed yet, not a loss
         return None
     basis, since = (acc["tracked_basis"], acc["tracked_since"]) if _followed(acc) else (acc["invested"], None)
     out = estimates.gain_loss(value, basis)

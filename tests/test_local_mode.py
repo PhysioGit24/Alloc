@@ -59,3 +59,51 @@ def test_local_mode_refuses_to_run_on_a_server(tmp_path, monkeypatch):
     monkeypatch.setenv("FD_RP_ID", "money.example.com")
     with pytest.raises(RuntimeError, match="FD_LOCAL"):
         make(tmp_path, monkeypatch)
+
+
+def no_network(*args, **kwargs):
+    raise AssertionError("the phone version looked something up")
+
+
+def test_a_fund_is_added_by_its_balance(tmp_path, monkeypatch):
+    client = make(tmp_path, monkeypatch)
+    monkeypatch.setattr("app.sources._fetch", no_network)
+    found = client.get("/funds/lookup?q=VOO").json()
+    assert found == {"found": False, "message": "Prices aren't looked up on the phone. Type the name and today's balance."}
+    form = client.get("/accounts/add?g=long_term").text
+    assert "data-local" in form and "<label data-units hidden>" in form and "add-several" not in form
+    assert client.post("/accounts", data={"bucket": "pension", "symbol": "512", "balance": "5,000"}).status_code == 303
+    from app import db, estimates
+    conn = db.connect()
+    acc = conn.execute("SELECT * FROM accounts").fetchone()
+    assert acc["price_source"] == "" and estimates.current_values(conn)[acc["id"]][0] == 500000
+
+
+def test_setup_asks_for_no_priced_funds(tmp_path, monkeypatch):
+    client = make(tmp_path, monkeypatch)
+    assert "data-track" not in client.get("/setup?step=accounts").text
+    assert 'data-lookup="setup"' not in client.get("/setup?step=funds").text
+
+
+def test_broker_import_keeps_funds_by_balance(tmp_path, monkeypatch):
+    from test_brokers import BUY, make_xlsx, tx_rows
+    client = make(tmp_path, monkeypatch)
+    monkeypatch.setattr("app.sources._fetch", no_network)
+    r = client.post("/accounts/import", data={"broker": "excellence"},
+                    files={"transactions": ("t.xlsx", make_xlsx(tx_rows(BUY)))})
+    assert r.headers["location"] == "/accounts/import/preview"
+    r = client.post("/accounts/import/confirm", data={"take_1159094": "on"})
+    assert "unpriced=1" in r.headers["location"]
+    from app import db
+    acc = db.connect().execute("SELECT * FROM accounts WHERE symbol = '1159094'").fetchone()
+    assert acc["shares"] is None and acc["price_source"] == ""
+    assert "−100" not in client.get("/accounts/goal/long_term").text
+    assert 'value="balance"' in client.get(f"/accounts/{acc['id']}/edit").text
+
+
+def test_no_page_promises_daily_prices(tmp_path, monkeypatch):
+    client = make(tmp_path, monkeypatch)
+    client.post("/accounts", data={"bucket": "long_term", "name": "Jar", "balance": "1"})
+    for path in ("/", "/accounts/goal/long_term", "/accounts/import"):
+        text = client.get(path, follow_redirects=True).text
+        assert "daily estimate" not in text and "today&#39;s price" not in text and "closing price" not in text

@@ -248,6 +248,12 @@
       }
     }
 
+    // The phone version has no names or prices to look up.
+    if (form.hasAttribute('data-local')) {
+      if (bucket) { bucket.addEventListener('change', toggle); toggle(); }
+      return;
+    }
+
     suggest(symbol, el('[role=listbox]'), () => (bucket ? bucket.value : ''), (f) => {
       const source = form.elements.price_source;
       if (source && f.source) { source.value = f.source; source.dataset.filled = 'true'; }

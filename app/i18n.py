@@ -13,6 +13,16 @@ LANGUAGES = {"en": "English", "he": "עברית"}
 
 # Speaks to the household in the plural, or with a verbal noun, so it never assumes anyone's gender.
 HE = {
+    # The phone version
+    "Prices aren't looked up on the phone. Type the name and today's balance.": "בטלפון לא בודקים מחירים. הקלידו שם ואת היתרה של היום.",
+    "Fund number or ticker (optional)": "מספר קרן או טיקר (לא חובה)",
+    "Fund number (optional)": "מספר קופה (לא חובה)",
+    "Prices aren't looked up on the phone. After setup, add each fund on the Funds page with today's balance.": "בטלפון לא בודקים מחירים. אחרי ההגדרה הוסיפו כל קרן בעמוד הקרנות, עם היתרה של היום.",
+    "The line grows from here: each balance you type adds a point.": "מכאן הקו גדל: כל יתרה שמקלידים מוסיפה נקודה.",
+    "Balances are typed by hand: tap a fund's name to change its balance or anything else.": "את היתרות מקלידים ידנית: לחצו על שם הקרן כדי לשנות את היתרה או כל פרט אחר.",
+    "Exchange rates aren't looked up on the phone, so this fund can't be saved. Add it by hand.": "בטלפון לא בודקים שערי חליפין, ולכן אי אפשר לשמור את הקרן הזו. הוסיפו אותה ידנית.",
+    "Prices aren't looked up on the phone. After saving, type any missing balance on the fund's page.": "בטלפון לא בודקים מחירים. אחרי השמירה הקלידו בעמוד הקרן כל יתרה שחסרה.",
+    "The file has no units, and prices aren't looked up on the phone, so type each fund's units in the preview.": "בקובץ אין יחידות, ובטלפון לא בודקים מחירים, ולכן הקלידו את היחידות של כל קרן בתצוגה המקדימה.",
     # Money taken out
     "Type an amount such as 3,000. To record money taken out, use the toggle below.": "הקלידו סכום כמו 3,000. כדי לרשום כסף שהוצא, השתמשו במתג שלמטה.",
     "That's more than usual. Did you mean {amount}?": "זה יותר מהרגיל. התכוונתם ל־{amount}?",

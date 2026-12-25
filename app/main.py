@@ -185,7 +185,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     db.init(conn)
     gains.set_up(conn)
     # The phone version (web/): the database is on the person's own device, so there is one user and no sign-in.
-    local = os.environ.get("FD_LOCAL") == "1"
+    local = db.local_mode()
     templates.env.globals["LOCAL_MODE"] = local
     if local and sys.platform != "emscripten" and urlsplit(auth.origin()).hostname not in ("testserver", "localhost"):
         raise RuntimeError("FD_LOCAL=1 turns off sign-in and is only for the phone version. Remove it on a server.")
