@@ -61,6 +61,18 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
   and the sources see), CHANGELOG.
 - [ ] 7. Full tests, code review and fixes, a preview over home Wi-Fi with the relay on the
   same computer, Playwright, PR.
+  - [x] Full tests, and an independent review with everything it found fixed (`c70361f` to `bf72576`).
+  - [x] Preview checked in a phone-sized browser against the real price sites: a US ticker, a
+    TASE ETF and a mutual fund were found by number or ticker and saved.
+  - [ ] Mutual fund prices are in agorot, and `parse_maya_fund` reads them as shekels, so a fund
+    held by units shows 100 times too much, on the server version too. Divide by 100 there;
+    correct the prices already in `market_data` once, in `db.init()` behind a settings key
+    (7 digits starting with 5, except what the TASE list calls a stock or ETF); fix the tests
+    that assume shekels; test that the correction runs once only.
+    Source of the unit: the Israel Securities Authority guide says a fund launches at its face
+    value, usually 1 shekel, and Maya's first price for a new fund is 100.0.
+  - [ ] All suites again, rebuild `web/dist`, and check fund 5112628 shows about 4.40 shekels a unit.
+  - [ ] Open the PR. Merging waits for an OK after the preview.
 
 ## Open before customers use it
 
