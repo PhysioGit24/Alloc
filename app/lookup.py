@@ -8,6 +8,7 @@ fetched along the way are cached in market_data exactly as the daily job stores
 them, so a fund saved with its units gets a balance right away.
 """
 import sys
+from datetime import date
 
 from . import estimates, portfolio, sources
 from .db import now, transaction
@@ -41,7 +42,28 @@ def guess_market(name: str) -> str:
     return ""
 
 
+UNIT_WINDOW_DAYS = 10
+
+
+def _refuse_unit_mixup(conn, source: str, symbol: str, currency: str, rows) -> None:
+    """A price about 100 times the stored one of that day (or the nearest day) is agorot read
+    as shekels, or the reverse. A 10:1 split stays well outside that."""
+    stored = {date.fromisoformat(r["date"]): estimates.in_major_units(r["currency"], r["value"])[1] for r in conn.execute(
+        "SELECT date, value, currency FROM market_data WHERE source = ? AND symbol = ? AND kind = 'price'", (source, symbol))}
+    for d, v in rows:
+        day = date.fromisoformat(d)
+        near = day if day in stored else min(stored, key=lambda s: abs(s - day), default=None)
+        if near is None or abs((near - day).days) > UNIT_WINDOW_DAYS or not stored[near]:
+            continue
+        ratio = estimates.in_major_units(currency, v)[1] / stored[near]
+        if 50 < ratio < 200 or 1 / 200 < ratio < 1 / 50:
+            raise sources.SourceError(f"{source} {symbol}: price on {d} is {ratio:.3g} times the stored one, units mixed up?")
+
+
 def cache_rows(conn, source: str, symbol: str, kind: str, currency: str, rows) -> None:
+    """Raises SourceError, storing nothing, for prices in the wrong unit."""
+    if kind == "price":
+        _refuse_unit_mixup(conn, source, symbol, currency, rows)
     data = [(source, symbol, d, kind, v, currency, now()) for d, v in rows]
     with transaction(conn):
         conn.executemany("INSERT OR REPLACE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?)", data)

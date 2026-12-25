@@ -333,6 +333,25 @@ def fetch_maya(symbol: str) -> tuple[str, list[tuple[str, float]]]:
             raise SourceError(f"{sec_err}; {fund_err}")
 
 
+YAHOO_TASE_PATH = "/v8/finance/chart/{symbol}?range=1mo&interval=1d"
+
+
+def fetch_yahoo_tase(ticker: str) -> tuple[str, list[tuple[str, float]]]:
+    """Maya's backup, in ILS. Yahoo only: Twelve Data could resolve the ticker to something else.
+    Daily bars, because a weekly one is dated at the week's start but holds a later close."""
+    path = YAHOO_TASE_PATH.format(symbol=urllib.parse.quote(ticker.replace(".", "-") + ".TA"))
+    errors = []
+    for host in YAHOO_HOSTS:
+        try:
+            currency, rows = parse_yahoo(_get_json(f"https://{host}{path}"))
+            if currency not in ("ILA", "ILS"):
+                raise SourceError(f"Yahoo: {ticker} is quoted in {currency or 'no currency'}, not ILA or ILS")
+            return "ILS", [(d, v / 100 if currency == "ILA" else v) for d, v in rows]
+        except SourceError as exc:
+            errors.append(str(exc))
+    raise SourceError("; ".join(errors))
+
+
 # ---- One past day's price and exchange rate, for a purchase date ------------------
 
 PAST_WINDOW_DAYS = 10  # far enough back to cross any holiday

@@ -47,6 +47,20 @@ def update_cpi(conn) -> None:
     _status(conn, "CBS consumer price index", None)
 
 
+def _prices(conn, source: str, symbol: str, fetch_name: str):
+    try:
+        return getattr(sources, fetch_name)(symbol)
+    except sources.SourceError as exc:
+        listed = source == "maya" and conn.execute(
+            "SELECT symbol FROM fund_list WHERE number = ? AND symbol != ''", (symbol,)).fetchone()
+        if not listed:
+            raise
+        try:
+            return sources.fetch_yahoo_tase(listed["symbol"])
+        except sources.SourceError as backup:
+            raise sources.SourceError(f"{exc}; {backup}")
+
+
 def update_accounts(conn) -> None:
     """Every fund's prices or returns, and the S&P 500's, which app/returns.py compares with."""
     in_use = {tuple(r) for r in conn.execute(
@@ -56,14 +70,14 @@ def update_accounts(conn) -> None:
         try:
             fetch_name = sources.PRICE_FETCHERS.get(source)
             if fetch_name:
-                currency, rows = getattr(sources, fetch_name)(symbol)
+                currency, rows = _prices(conn, source, symbol, fetch_name)
                 kind = "price"
             else:
                 currency, rows, kind = "", sources.fetch_fund_returns(source, symbol), "monthly_return"
+            lookup.cache_rows(conn, source, symbol, kind, currency, rows)
         except (sources.SourceError, ValueError) as exc:
             _status(conn, label, str(exc))
             continue
-        lookup.cache_rows(conn, source, symbol, kind, currency, rows)
         _status(conn, label, None)
 
 
@@ -86,10 +100,10 @@ def fill_start_prices(conn) -> None:
             continue
         try:
             currency, price = sources.fetch_price_on(acc["price_source"], acc["symbol"], day)
+            lookup.cache_rows(conn, acc["price_source"], acc["symbol"], "price", currency, [(day, price)])
         except (sources.SourceError, ValueError) as exc:
             print(f"no price for {acc['symbol']} on {day}: {exc}", file=sys.stderr)
             continue
-        lookup.cache_rows(conn, acc["price_source"], acc["symbol"], "price", currency, [(day, price)])
 
 
 def fill_missing_names(conn) -> int:
