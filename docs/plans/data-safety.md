@@ -65,9 +65,9 @@ Messages, exact:
 - `This backup was made by a newer version of Alloc. Update Alloc first, then try again.`
 
 - [x] 0. Plan written.
-- [ ] 1. Failing tests: `test_a_copy_has_every_row_and_is_private` (counts equal, mode 0600, no `-wal` beside it); `test_a_failed_copy_keeps_the_old_one` (patch `check` to raise; old bytes unchanged, no temporary file left); `test_check_refuses` for a truncated file, bytes overwritten in the middle, a text file, an empty file, another app's SQLite file, `user_version` 2, and an unknown column; `test_keep` over 400 consecutive days (exact set, newest always in it) and over sparse days.
-- [ ] 2. Implement; `cmd_backup` calls `copy` and exits with the message on `BackupError`.
-- [ ] 3. Tests pass; commit.
+- [x] 1. Failing tests: `test_a_copy_has_every_row_and_is_private` (counts equal, mode 0600, no `-wal` beside it); `test_a_failed_copy_keeps_the_old_one` (patch `check` to raise; old bytes unchanged, no temporary file left); `test_check_refuses` for a truncated file, bytes overwritten in the middle, a text file, an empty file, another app's SQLite file, `user_version` 2, and an unknown column; `test_keep` over 400 consecutive days (exact set, newest always in it) and over sparse days.
+- [x] 2. Implement; `cmd_backup` calls `copy` and exits with the message on `BackupError`.
+- [x] 3. Tests pass; commit.
 
 ### Task 2: Daily backups and alerts
 

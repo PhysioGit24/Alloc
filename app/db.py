@@ -16,6 +16,9 @@ BUCKETS = {
     "pension": "Pension",
 }
 
+# Raise with every schema change: an older Alloc refuses a newer backup (app/backup.py).
+SCHEMA_VERSION = 1
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -475,6 +478,8 @@ def init(conn: sqlite3.Connection) -> None:
             "AND symbol NOT IN (SELECT number FROM fund_list WHERE kind != 'fund')"
         )
         set_setting(conn, "maya_funds_rescaled", "1")
+    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()
     # New IDs stay above the stored ones even if the clock was set back since they were made.
     newest = max(conn.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] for table in ID_TABLES)

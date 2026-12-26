@@ -12,7 +12,7 @@ import os
 import sys
 from datetime import date
 
-from . import gains, auth, db, logic, portfolio
+from . import gains, auth, backup, db, logic, portfolio
 from .db import BUCKETS, audit, now, transaction
 
 
@@ -117,12 +117,10 @@ def cmd_load_holdings(conn, args):
 
 def cmd_backup(conn, args):
     """Consistent copy of the live database (safe while the app runs)."""
-    import sqlite3
-    dest = sqlite3.connect(args.path)
-    with dest:
-        conn.backup(dest)
-    dest.close()
-    os.chmod(args.path, 0o600)
+    try:
+        backup.copy(conn, args.path)
+    except backup.BackupError as exc:
+        sys.exit(str(exc))
     print(f"Backed up to {args.path}")
 
 
