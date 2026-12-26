@@ -206,6 +206,22 @@ try {
   assert((await s.text('/goals')).includes('Demo Holiday'));
   console.log('OK the demo data restores into an empty browser');
 
+  // Back goes to the screen before, still unlocked. Real taps: Funds, More, Accounts, a fund, Back.
+  const shows = url => page.waitForFunction(url => document.getElementById('page')?.dataset.url === url
+    && !document.getElementById('status').textContent, url);
+  const tap = async (link, url) => { await s.app.locator(link).first().click(); await shows(url); };
+  await tap('.tabbar a[href="/funds"]', '/funds');
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  const fund = await s.app.locator('.lines a.plain').first().getAttribute('href');
+  await tap(`a[href="${fund}"]`, fund);
+  await page.goBack();
+  assert.equal(page.url(), `${origin}/`, 'Back stays in the app');
+  await shows('/accounts');
+  assert.equal(await page.locator('#unlock').count(), 0, 'Back leaves it unlocked');
+  await s.app.locator('.wallet-hero').waitFor();
+  console.log('OK Back from a fund shows Accounts, still unlocked');
+
   const wide = new Set(), failed = new Set(), times = {};
   for (const [lang, theme] of [['en', 'dark'], ['en', 'light'], ['he', 'dark'], ['he', 'light']]) {
     await page.evaluate(theme => { localStorage['fd-theme'] = theme; }, theme);
