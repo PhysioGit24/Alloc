@@ -19,8 +19,9 @@ instead of leaving Alloc.
   The copy opened from the "couldn't open your data" banner has no entry and just closes.
 - Lock or reload: the memory is gone but the browser keeps the entries. At start, go back to the first one, so Back on the
   lock screen leaves Alloc at once and never shows a screen.
-- `.back-link` on a fund page: when its address is among the earlier screens, go back to it instead of adding an entry, or
-  the next Back would reopen the fund. `swipe-back.js` clicks that link, so the swipe follows.
+- `.back-link` on a fund page: when it names the screen the page was opened from (same path, any query; a saved form's
+  entries of the same page are walked over), go back to that entry instead of adding one, or the next Back would reopen
+  the fund. It looks no further than that screen. `swipe-back.js` clicks that link, so the swipe follows.
 - iPhone and iPad swipe back by themselves. There `swipe-back.js` does nothing **inside the phone version's frame**, so only
   one of the two goes back. The server version is never in a frame (`frame-ancestors 'none'`), so it stays the same.
 

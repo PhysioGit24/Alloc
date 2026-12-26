@@ -11,7 +11,7 @@
   // Back: each opened screen has an entry in the browser's history, holding only its number. The addresses can say
   // private things and that list is kept outside the app, so they stay in memory.
   const visited = [];
-  const at = () => history.state || 0;
+  const step = () => history.state || 0;
   if (history.state) history.go(-history.state);  // after a lock or reload the entries are left, the addresses are gone
 
   const fail = message => { status.textContent = 'Failed: ' + message; };
@@ -118,7 +118,7 @@
       closeUnlock();
     },
     // The banner's copy of Security has no entry to go back over.
-    close: () => visited[at()] === '/security' ? history.back() : closeUnlock(),
+    close: () => visited[step()] === '/security' ? history.back() : closeUnlock(),
     backedUp() {
       localStorage['alloc-last-backup'] = Date.now();
       frame.contentDocument.getElementById('backup-due')?.remove();
@@ -151,7 +151,7 @@
     const path = url.split(/[?#]/)[0];
     if (path === '/lock') return lock();
     if (path === '/security') {  // a screen of the web layer, not of the app
-      if (opened) { history.pushState(at() + 1, ''); visited[at()] = '/security'; }
+      if (opened) { history.pushState(step() + 1, ''); visited[step()] = '/security'; }
       return showUnlock('#settings');
     }
     const tap = ++latest;
@@ -163,8 +163,8 @@
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
-        if (opened && answer.url !== current) history.pushState(at() + 1, '');
-        visited[at()] = answer.method === 'POST' ? current : answer.url;  // an address that took a form can't be opened again
+        if (opened && answer.url !== current) history.pushState(step() + 1, '');
+        visited[step()] = answer.method === 'POST' ? current : answer.url;  // an address that took a form can't be opened again
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
         return true;  // the screen is being replaced
@@ -235,10 +235,12 @@
       const url = inApp(href);
       if (!url) return;
       e.preventDefault();
-      // A page's own back link returns to that screen's entry, so the next Back doesn't reopen the page just left.
-      const back = a.classList.contains('back-link') ? visited.slice(0, at()).lastIndexOf(url) : -1;
-      if (back < 0) go(url, { opened: true });
-      else history.go(back - at());
+      // A page's own back link returns to the screen the page was opened from, when the link names it, so the next
+      // Back doesn't reopen the page just left. A saved form leaves more entries of the same page to walk back over.
+      const path = u => u?.split(/[?#]/)[0];
+      const from = a.classList.contains('back-link') ? visited.slice(0, step()).findLastIndex(u => path(u) !== path(current)) : -1;
+      if (from >= 0 && path(visited[from]) === path(url)) history.go(from - step());
+      else go(url, { opened: true });
     });
     doc.defaultView.addEventListener('submit', e => {
       if (e.defaultPrevented) return;
@@ -280,7 +282,7 @@
     if (!unlocked || locking) return;
     lastTap = Date.now();
     if (unlockFrame) closeUnlock();
-    const url = visited[at()] || '/';  // no address: an entry from before a reload
+    const url = visited[step()] || '/';  // no address: an entry from before a reload
     // While an answer is on its way, ask again: it must not arrive over the screen Back or Forward went to.
     if (url !== current || answered !== latest) go(url);
   });
