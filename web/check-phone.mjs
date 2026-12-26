@@ -207,9 +207,15 @@ try {
   console.log('OK the demo data restores into an empty browser');
 
   // Back goes to the screen before, still unlocked. Real taps: Funds, More, Accounts, a fund, Back.
-  const shows = url => page.waitForFunction(url => document.getElementById('page')?.dataset.url === url
-    && !document.getElementById('status').textContent, url);
+  const entries = [];  // what the browser's history was given, and the address it showed meanwhile
+  const step = () => page.evaluate(() => history.state);
+  const shows = async url => {
+    await page.waitForFunction(url => document.getElementById('page')?.dataset.url === url
+      && !document.getElementById('status').textContent, url);
+    entries.push([await step(), page.url()]);
+  };
   const tap = async (link, url) => { await s.app.locator(link).first().click(); await shows(url); };
+  const back = async url => { await page.goBack(); await shows(url); };
   await tap('.tabbar a[href="/funds"]', '/funds');
   await tap('.tabbar a[href="/more"]', '/more');
   await tap('main a[href="/accounts"]', '/accounts');
@@ -221,6 +227,115 @@ try {
   assert.equal(await page.locator('#unlock').count(), 0, 'Back leaves it unlocked');
   await s.app.locator('.wallet-hero').waitFor();
   console.log('OK Back from a fund shows Accounts, still unlocked');
+
+  // Saves the fund's name by tapping through its Name line; returns the form's address and fields.
+  const rename = async value => {
+    const line = s.app.locator('details.line').filter({ has: s.app.locator('summary', { hasText: 'Name' }) }).first();
+    await line.locator('summary').click();
+    await line.locator('input:not([type="hidden"])').fill(value);
+    const sent = await line.locator('form').evaluate(f => [f.getAttribute('action'), Object.fromEntries(new FormData(f))]);
+    await line.getByRole('button', { name: 'Save' }).click();
+    await shows(`${fund}?saved=1`);
+    return sent;
+  };
+  const named = () => s.app.locator('h1.fund-name').textContent();
+  await tap(`a[href="${fund}"]`, fund);
+  const [action, fields] = await rename('Saved once');
+  const key = Object.keys(fields).find(k => fields[k] === 'Saved once');
+  assert.equal(await s.post(action, { ...fields, [key]: 'Changed since' }), 200);
+  await back(fund);
+  assert.equal(await named(), 'Changed since', 'Back does not send the form again');
+  // A form answered by an error page, at an address that only takes forms.
+  const refused = async () => {
+    await s.app.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+      '<form method="post" action="/accounts/999999/set"><input type="hidden" name="field" value="name"><button id="bad">bad</button></form>'));
+    await tap('#bad', '/accounts/999999/set');
+  };
+  await refused();
+  await back(fund);
+  await refused();
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await back(fund);  // the error page's own entry
+  console.log('OK Back after a save or an error page shows the form\'s screen, and nothing is sent twice');
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  const list = await step();
+  await tap(`a[href="${fund}"]`, fund);
+  await rename('Saved again');
+  await tap('.back-link', '/accounts');
+  assert.equal(await step(), list, 'the back link goes back to the entry the fund was opened from');
+  await back('/more');
+  console.log('OK a fund\'s back link goes back, and the next Back does not reopen the fund');
+
+  await tap('main a[href="/settings"]', '/settings');
+  await s.app.locator('body').evaluate(body => { body.dataset.kept = '1'; });
+  const overlay = page.locator('#unlock');
+  const security = async () => {
+    await s.app.locator('main a[href="/security"]').click();
+    await s.gate.locator('#open .close').waitFor();
+  };
+  await security();
+  await page.goBack();
+  await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await page.getAttribute('#page', 'data-url'), '/settings');
+  assert.equal(await s.app.locator('body').getAttribute('data-kept'), '1', 'the screen under Security stays as it was');
+  await security();
+  await s.gate.locator('#open .close').click();
+  await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  await page.goBack();
+  await page.waitForFunction(() => document.getElementById('page').dataset.url === '/more', null, { timeout: 5000 });
+  assert.equal(await overlay.count(), 0, 'closing Security leaves no entry behind');
+  console.log('OK Security closes with Back and with its own button');
+
+  // The swipe, on a fund page: an Android phone swipes it here, an iPhone does that by itself.
+  const cdp = await context.newCDPSession(page);
+  const agent = userAgent => cdp.send('Network.setUserAgentOverride', { userAgent });
+  const own = await page.evaluate(() => navigator.userAgent);
+  const swipe = () => s.app.locator('main').evaluate(main => {
+    const fire = (type, x) => main.dispatchEvent(new TouchEvent(type,
+      { bubbles: true, touches: x === undefined ? [] : [new Touch({ identifier: 1, target: main, clientX: x, clientY: 300 })] }));
+    fire('touchstart', 5);
+    fire('touchmove', innerWidth / 2);
+    const moved = main.style.transform;
+    fire('touchend');
+    return moved;
+  });
+  await tap('main a[href="/accounts"]', '/accounts');
+  await agent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148');
+  await tap(`a[href="${fund}"]`, fund);
+  let at = await step();
+  assert.equal(await swipe(), '', 'on an iPhone the page leaves the swipe to the phone');
+  assert.equal(await step(), at);
+  await back('/accounts');
+  await agent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36');
+  await tap(`a[href="${fund}"]`, fund);
+  at = await step();
+  assert.notEqual(await swipe(), '', 'the page follows the finger');
+  await shows('/accounts');
+  assert.equal(await step(), at - 1, 'a swipe goes back one screen');
+  await agent(own);
+  console.log('OK the swipe goes back once, and does nothing on an iPhone');
+
+  assert(entries.every(([n, url]) => (n === null || typeof n === 'number') && url === `${origin}/`),
+    `the history holds only numbers and the address never changes: ${JSON.stringify(entries)}`);
+  console.log(`OK ${entries.length} screens: history holds only numbers, the address never changes`);
+
+  // Lock with several entries open: they are still the browser's, and show nothing.
+  await tap(`a[href="${fund}"]`, fund);
+  assert(await step() > 1);
+  await s.app.locator('a[href="/lock"]').click();
+  await s.gate.locator('#open-passphrase input').waitFor();
+  await page.waitForFunction(() => history.state === null);
+  await page.goForward();
+  await page.waitForFunction(() => history.state === 1);
+  assert.equal(await overlay.count(), 1, 'Forward keeps the lock screen');
+  assert.deepEqual(await page.evaluate(() => {
+    const frame = document.getElementById('page');
+    return [frame.dataset.url ?? null, frame.contentDocument.body.childElementCount];
+  }), [null, 0], 'no screen shows behind the lock');
+  await s.unlock();
+  console.log('OK after a lock, Forward shows nothing and unlocking works');
 
   const wide = new Set(), failed = new Set(), times = {};
   for (const [lang, theme] of [['en', 'dark'], ['en', 'light'], ['he', 'dark'], ['he', 'light']]) {

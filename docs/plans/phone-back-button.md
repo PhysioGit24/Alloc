@@ -34,7 +34,7 @@ instead of leaving Alloc.
 - [x] 1. **Failing check** in `web/check-phone.mjs`, early in part 2 (right after the demo data restores), with real taps: Accounts, a
   fund, Back, and Accounts is shown with no unlock screen. Test: it fails on a build without the fix.
 - [x] 2. **Fix** as designed. Test: step 1 passes.
-- [ ] 3. **The other cases**, in the same part of the check:
+- [x] 3. **The other cases**, in the same part of the check:
   - save a form, Back: nothing is saved twice; an error page after a form, Back: the form's screen
   - every `history.state` is a number or null, and the page's address never changes
   - fund, its back link, Back: not the fund again
