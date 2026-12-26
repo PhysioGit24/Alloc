@@ -3,6 +3,8 @@
 (() => {
   const main = document.querySelector("main.swipe-back"), back = document.querySelector(".back-link");
   if (!main || !back) return;
+  // The phone version runs in a frame, and iPhones already swipe back there by themselves, so both would go back.
+  if (window.frameElement && /Mac OS X/.test(navigator.userAgent)) return;
   const rtl = document.dir === "rtl", EDGE = 24;
   let x0 = null, y0 = 0, dx = 0;
   const reset = () => { x0 = null; main.style.transition = ""; main.style.transform = ""; };

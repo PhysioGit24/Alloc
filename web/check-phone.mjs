@@ -206,6 +206,271 @@ try {
   assert((await s.text('/goals')).includes('Demo Holiday'));
   console.log('OK the demo data restores into an empty browser');
 
+  // Back goes to the screen before, still unlocked. Real taps: Funds, More, Accounts, a fund, Back.
+  const entries = [];  // what the browser's history was given, and the address it showed meanwhile
+  const step = () => page.evaluate(() => history.state);
+  const shows = async url => {
+    await page.waitForFunction(url => document.getElementById('page')?.dataset.url === url
+      && !document.getElementById('status').textContent, url);
+    entries.push([await step(), page.url()]);
+  };
+  const tap = async (link, url) => { await s.app.locator(link).first().click(); await shows(url); };
+  const back = async url => { await page.goBack(); await shows(url); };
+  await tap('.tabbar a[href="/funds"]', '/funds');
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  const fund = await s.app.locator('.lines a.plain').first().getAttribute('href');
+  await tap(`a[href="${fund}"]`, fund);
+  await page.goBack();
+  assert.equal(page.url(), `${origin}/`, 'Back stays in the app');
+  await shows('/accounts');
+  assert.equal(await page.locator('#unlock').count(), 0, 'Back leaves it unlocked');
+  await s.app.locator('.wallet-hero').waitFor();
+  console.log('OK Back from a fund shows Accounts, still unlocked');
+
+  // Saves the fund's name by tapping through its Name line; returns the form's address and fields.
+  const rename = async value => {
+    const line = s.app.locator('details.line').filter({ has: s.app.locator('summary', { hasText: 'Name' }) }).first();
+    await line.locator('summary').click();
+    await line.locator('input:not([type="hidden"])').fill(value);
+    const sent = await line.locator('form').evaluate(f => [f.getAttribute('action'), Object.fromEntries(new FormData(f))]);
+    await line.getByRole('button', { name: 'Save' }).click();
+    await shows(`${fund}?saved=1`);
+    return sent;
+  };
+  const named = () => s.app.locator('h1.fund-name').textContent();
+  await tap(`a[href="${fund}"]`, fund);
+  const [action, fields] = await rename('Saved once');
+  const key = Object.keys(fields).find(k => fields[k] === 'Saved once');
+  assert.equal(await s.post(action, { ...fields, [key]: 'Changed since' }), 200);
+  await back(fund);
+  assert.equal(await named(), 'Changed since', 'Back does not send the form again');
+  // A form answered by an error page, at an address that only takes forms.
+  const refused = async () => {
+    await s.app.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+      '<form method="post" action="/accounts/999999/set"><input type="hidden" name="field" value="name"><button id="bad">bad</button></form>'));
+    await tap('#bad', '/accounts/999999/set');
+  };
+  await refused();
+  await back(fund);
+  await refused();
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await back(fund);  // the error page's own entry
+  console.log('OK Back after a save or an error page shows the form\'s screen, and nothing is sent twice');
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  const list = await step();
+  await tap(`a[href="${fund}"]`, fund);
+  await rename('Saved again');
+  await s.app.locator('.back-link').evaluate(a => { a.click(); a.click(); });  // a double tap
+  await shows('/accounts');
+  assert.equal(await step(), list, 'the back link goes back to the entry the fund was opened from');
+  await back('/more');
+  console.log('OK a fund\'s back link goes back, and the next Back does not reopen the fund');
+
+  await tap('main a[href="/settings"]', '/settings');
+  await s.app.locator('body').evaluate(body => { body.dataset.kept = '1'; });
+  const overlay = page.locator('#unlock');
+  const security = async () => {
+    await s.app.locator('main a[href="/security"]').click();
+    await s.gate.locator('#open .close').waitFor();
+  };
+  await security();
+  await page.goBack();
+  await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await page.getAttribute('#page', 'data-url'), '/settings');
+  assert.equal(await s.app.locator('body').getAttribute('data-kept'), '1', 'the screen under Security stays as it was');
+  await security();
+  await page.evaluate(() => {  // a double tap, from outside the frame it closes
+    const close = document.getElementById('unlock').contentDocument.querySelector('#open .close');
+    close.click();
+    close.click();
+  });
+  await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  await page.goBack();
+  await page.waitForFunction(() => document.getElementById('page').dataset.url === '/more', null, { timeout: 5000 });
+  assert.equal(await overlay.count(), 0, 'closing Security leaves no entry behind');
+  console.log('OK Security closes with Back and with its own button');
+
+  // The taps' messages wait on the page's side, so the next tap or Back always comes before the answer.
+  const hold = () => page.evaluate(() => {
+    const worker = window.appWorker, send = worker.postMessage;
+    window.held = [];
+    worker.postMessage = message => window.held.push(message);
+    window.release = () => { worker.postMessage = send; window.held.forEach(message => worker.postMessage(message)); };
+  });
+  const asked = method => page.waitForFunction(method => window.held.some(m => m.method === method), method);
+  const release = () => page.evaluate(() => window.release());
+  // Answers the held save as the worker does when it can't be done: a sentence, and no new screen.
+  const refuse = text => page.evaluate(text => {
+    const { id } = window.held.find(m => m.method === 'POST');
+    window.held = [];
+    window.release();
+    window.appWorker.onmessage({ data: { id, error: text, plain: true } });
+  }, text);
+  // A save tapped on the page shown, then Back before its answer: that Back is undone.
+  const saveThenBack = async save => {
+    await hold();
+    await save.click();
+    await asked('POST');
+    const at = await step();
+    await page.goBack();
+    await page.waitForFunction(at => history.state === at, at, { timeout: 5000 });
+  };
+  const inject = () => s.app.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+    '<form method="post" action="/goals"><button id="bad">bad</button></form>'));
+  const state = async () => [await page.getAttribute('#page', 'data-url'), await page.textContent('#status'), await overlay.count()];
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/settings"]', '/settings');
+  const under = await step();
+  await hold();
+  await s.app.locator('.tabbar a[href="/goals"]').click();
+  await security();  // loaded, so closing it below cuts no request short
+  await release();
+  await s.python('1');  // answered after the Goals screen was
+  assert.deepEqual([...await state(), await step()], ['/settings', '', 1, under + 1],
+    'a screen on its way does not arrive under Security');
+  await back('/settings');
+  console.log('OK Security drops the screen still on its way');
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await inject();
+  await saveThenBack(s.app.locator('#bad'));
+  const CRASH = 'Something went wrong. Your saved data is safe. Go back and try again.';
+  await refuse(CRASH);
+  assert.deepEqual(await state(), ['/goals', CRASH, 0]);
+  await back('/more');
+  assert.equal(page.url(), `${origin}/`);
+  console.log('OK Back during a save that fails, then Back again, shows the screen before the form');
+
+  await tap('main a[href="/settings"]', '/settings');
+  await inject();
+  await hold();
+  await s.app.locator('#bad').click();
+  await asked('POST');
+  await s.app.locator('main a[href="/security"]').click();
+  assert.equal(await overlay.count(), 0, 'Security waits for the save');
+  await refuse('Refused for the check');
+  assert.deepEqual(await state(), ['/settings', 'Refused for the check', 0]);
+  const settingsStep = await step();
+  await security();
+  await s.gate.locator('#open .close').click();
+  await page.waitForFunction(at => history.state === at, settingsStep);
+  console.log('OK Security tapped during a save waits, and the refusal shows');
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  await tap(`a[href="${fund}"]`, fund);
+  const line = s.app.locator('details.line').filter({ has: s.app.locator('summary', { hasText: 'Name' }) }).first();
+  const fill = async value => {
+    await line.locator('summary').click();
+    await line.locator('input:not([type="hidden"])').fill(value);
+    return line.getByRole('button', { name: 'Save' });
+  };
+  await page.evaluate(() => {
+    const send = window.appWorker.postMessage.bind(window.appWorker);
+    window.posts = 0;
+    window.appWorker.postMessage = message => { if (message.method === 'POST') window.posts++; send(message); };
+  });
+  await saveThenBack(await fill('Held once'));
+  await release();
+  await shows(`${fund}?saved=1`);
+  assert.equal(await named(), 'Held once');
+  assert.equal(await page.evaluate(() => window.posts), 1, 'sent once');
+  await back(fund);
+  // Again, from a saved fund page: the answer comes back to the address already shown.
+  await rename('Held twice');
+  await saveThenBack(await fill('Held thrice'));
+  await release();
+  await shows(`${fund}?saved=1`);
+  assert.equal(await named(), 'Held thrice');
+  await back(fund);
+  await back('/accounts');
+  await back('/more');
+  console.log('OK Back during a save shows its answer, and the next Back the form, then the screens before it');
+
+  // The swipe, on a fund page: an Android phone swipes it here, an iPhone does that by itself.
+  const cdp = await context.newCDPSession(page);
+  const agent = userAgent => cdp.send('Network.setUserAgentOverride', { userAgent });
+  const own = await page.evaluate(() => navigator.userAgent);
+  const swipe = () => s.app.locator('main').evaluate(main => {
+    const fire = (type, x) => main.dispatchEvent(new TouchEvent(type,
+      { bubbles: true, touches: x === undefined ? [] : [new Touch({ identifier: 1, target: main, clientX: x, clientY: 300 })] }));
+    fire('touchstart', 5);
+    fire('touchmove', innerWidth / 2);
+    const moved = main.style.transform;
+    fire('touchend');
+    return moved;
+  });
+  await tap('main a[href="/accounts"]', '/accounts');
+  await agent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148');
+  await tap(`a[href="${fund}"]`, fund);
+  let at = await step();
+  assert.equal(await swipe(), '', 'on an iPhone the page leaves the swipe to the phone');
+  assert.equal(await step(), at);
+  await back('/accounts');
+  await agent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36');
+  await tap(`a[href="${fund}"]`, fund);
+  at = await step();
+  assert.notEqual(await swipe(), '', 'the page follows the finger');
+  await shows('/accounts');
+  assert.equal(await step(), at - 1, 'a swipe goes back one screen');
+  await agent(own);
+  console.log('OK the swipe goes back once, and does nothing on an iPhone');
+
+  assert(entries.every(([n, url]) => (n === null || typeof n === 'number') && url === `${origin}/`),
+    `the history holds only numbers and the address never changes: ${JSON.stringify(entries)}`);
+  console.log(`OK ${entries.length} screens: history holds only numbers, the address never changes`);
+
+  // Lock with several entries open: they are still the browser's, and show nothing.
+  await tap(`a[href="${fund}"]`, fund);
+  assert(await step() > 1);
+  await s.app.locator('a[href="/lock"]').click();
+  await s.gate.locator('#open-passphrase input').waitFor();
+  await page.waitForFunction(() => history.state === null);
+  await page.evaluate(() => { window.moves = []; addEventListener('popstate', () => moves.push(history.state)); });
+  await page.goForward();
+  await page.waitForFunction(() => window.moves.length === 2, null, { timeout: 5000 });  // forward, and straight back
+  assert.equal(await page.evaluate(() => history.state), null);
+  assert.equal(await overlay.count(), 1, 'Forward keeps the lock screen');
+  assert.deepEqual(await page.evaluate(() => {
+    const frame = document.getElementById('page');
+    return [frame.dataset.url ?? null, frame.contentDocument.body.childElementCount, document.getElementById('status').textContent];
+  }), [null, 0, ''], 'no screen shows behind the lock');
+  await s.unlock();
+  console.log('OK after a lock, Forward shows nothing and unlocking works');
+
+  // Back after 15 idle minutes locks instead. In one go, so the timer's own check can't lock first.
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 16 * 60 * 1000;
+    history.back();
+  });
+  await s.gate.locator('#open-passphrase input').waitFor({ timeout: 5000 });
+  await s.unlock();
+  console.log('OK Back after 15 idle minutes shows the lock screen');
+
+  // More entries than a browser keeps: after a reload the way back still ends at the oldest, where Back leaves.
+  await page.evaluate(() => { for (let i = 0; i < 60; i++) history.pushState((history.state || 0) + 1, ''); });
+  await page.reload();
+  await s.unlock();
+  const browsers = await context.newCDPSession(page);
+  await page.goBack();
+  for (const end = Date.now() + 5000; ;) {
+    const { currentIndex } = await browsers.send('Page.getNavigationHistory');
+    if (!currentIndex) break;
+    assert(Date.now() < end, `one Back passes over every entry left from before, still at ${currentIndex}`);
+    await sleep(50);
+  }
+  console.log('OK after a reload with more entries than the browser keeps, one Back passes over them all');
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await back('/');
+  console.log('OK from the oldest entry kept, a link and Back return to it');
+
   const wide = new Set(), failed = new Set(), times = {};
   for (const [lang, theme] of [['en', 'dark'], ['en', 'light'], ['he', 'dark'], ['he', 'light']]) {
     await page.evaluate(theme => { localStorage['fd-theme'] = theme; }, theme);

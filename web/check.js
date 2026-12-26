@@ -21,11 +21,11 @@ const freePort = () => new Promise(resolve => {
   // A copy of the build, so the update check below can change it.
   const site = fs.mkdtempSync(path.join(os.tmpdir(), 'alloc-check-'));
   fs.cpSync(`${__dirname}/dist`, site, { recursive: true });
-  // Only in this copy: a switch that makes saving fail ('full') or never answer ('hang').
+  // Only in this copy: a switch that makes saving fail ('full'), fail after a moment ('slow') or never answer ('hang').
   const storeJs = path.join(site, 'store.js');
   fs.writeFileSync(storeJs, fs.readFileSync(storeJs, 'utf8').replace('export const save = async bytes => ',
     `let broken; new BroadcastChannel('check').onmessage = e => { broken = e.data; };
-export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : broken ? Promise.reject(new Error('not enough space on the device')) : `));
+export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : broken === 'slow' ? new Promise((_, no) => setTimeout(no, 1000, new Error('not enough space on the device'))) : broken ? Promise.reject(new Error('not enough space on the device')) : `));
   const server = spawn('python3', ['-u', '-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', site], { stdio: ['ignore', 'ignore', 'pipe'] });
   let served = '';
   server.stderr.on('data', d => { served += d; });
@@ -434,6 +434,20 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     await tapLock();
     await new Promise(r => setTimeout(r, 1000));
     assert(await page.locator('#page').isVisible() && await page.getAttribute('#page', 'data-url'));
+    // A Back while that lock is under way: the entry it lands on then stands for the screen still shown.
+    const onScreen = url => page.waitForFunction(url => document.getElementById('page').dataset.url === url, url);
+    const tapTo = async url => { await app.locator(`.tabbar a[href="${url}"]`).evaluate(a => a.click()); await onScreen(url); };
+    await tapTo('/goals');
+    await tapTo('/funds');
+    await breakSaving('slow');  // so the Back arrives before the lock has failed
+    await page.evaluate(() => {
+      document.getElementById('page').contentDocument.querySelector('a[href="/lock"]').click();
+      history.back();
+    });
+    await page.locator('#page').waitFor();  // hidden while locking, back when it failed
+    await tapTo('/more');
+    await page.goBack();
+    await onScreen('/funds');
     await breakSaving('');
     await tapLock();  // saving is tried again first
     await locked();

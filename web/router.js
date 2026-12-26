@@ -4,9 +4,20 @@
   navigator.storage.persist?.();  // asks the browser not to clear the saved data
   navigator.serviceWorker?.register('sw.js');
   const status = document.getElementById('status');
-  const frame = document.getElementById('page');
+  // Made here, not written in index.html: a browser doesn't put a script's frame back after a reload, screens and all.
+  const frame = Object.assign(document.createElement('iframe'), { id: 'page', title: 'Alloc' });
+  status.before(frame);
   const waiting = new Map();
-  let current = '/', nextId = 0, latest = 0;
+  let current = '/', nextId = 0, latest = 0, answered = 0, saving = 0;
+
+  // Back: each opened screen has an entry in the browser's history, holding only its number. The addresses can say
+  // private things and that list is kept outside the app, so they stay in memory.
+  const visited = [];
+  const step = () => history.state || 0;
+  // A new entry. The oldest one left after more than 50 screens and a lock never got an address: it gets this screen's.
+  const addEntry = url => { visited[step()] ||= current; history.pushState(step() + 1, ''); visited[step()] = url; };
+  const isSaving = () => saving === latest && answered !== latest;
+  if (history.state) history.go(-history.state);  // after a lock or reload the entries are left, the addresses are gone
 
   const fail = message => { status.textContent = 'Failed: ' + message; };
   const IDLE = 15 * 60 * 1000;
@@ -73,6 +84,7 @@
       locking = frame.hidden = false;
       lastTap = Date.now();
       status.textContent = '';
+      visited[step()] = current;  // a Back may have moved: this entry now stands for the screen still shown
       return;
     }
     unlocked = false;
@@ -111,7 +123,12 @@
       go('/');
       closeUnlock();
     },
-    close: closeUnlock,
+    // The banner's copy of Security has no entry to go back over. Closed first, so a second tap goes nowhere.
+    close() {
+      const entry = visited[step()] === '/security';
+      closeUnlock();
+      if (entry) history.back();
+    },
     backedUp() {
       localStorage['alloc-last-backup'] = Date.now();
       frame.contentDocument.getElementById('backup-due')?.remove();
@@ -140,18 +157,29 @@
 
   const ask = (method, url, body, type = '') => post({ method, url, body, type });
 
-  function go(url, method = 'GET', body, type = '') {
+  function go(url, { method = 'GET', body, type = '', opened = false } = {}) {
     const path = url.split(/[?#]/)[0];
     if (path === '/lock') return lock();
-    if (path === '/security') return showUnlock('#settings');  // a screen of the web layer, not of the app
+    if (path === '/security') {  // a screen of the web layer, not of the app
+      if (isSaving()) return;  // the save's answer must be seen first
+      answered = ++latest;  // a screen still on its way must not arrive under it
+      status.textContent = '';
+      if (opened) addEntry('/security');
+      return showUnlock('#settings');
+    }
     const tap = ++latest;
+    if (method === 'POST') saving = tap;
     status.textContent = 'Loading...';
     return ask(method, url, body, type).then(({ answer, error, plain }) => {
       if (tap !== latest) return;  // a later tap won
+      answered = tap;
       if (plain) return void (status.textContent = stuck ? '' : error);  // stuck: the banner says it
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
+        const address = answer.method === 'POST' ? current : answer.url;  // one that took a form can't be opened again
+        if (opened && answer.url !== current) addEntry(address);
+        else visited[step()] = address;
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
         return true;  // the screen is being replaced
@@ -176,7 +204,7 @@
     const attr = name => submitter?.getAttribute('form' + name) || form.getAttribute(name) || '';
     const url = inApp(attr('action') || current);
     const data = new FormData(form, submitter);
-    if (attr('method').toLowerCase() !== 'post') return go(url.split(/[?#]/)[0] + '?' + new URLSearchParams(data) + new URL(url, 'http://app').hash);
+    if (attr('method').toLowerCase() !== 'post') return go(url.split(/[?#]/)[0] + '?' + new URLSearchParams(data) + new URL(url, 'http://app').hash, { opened: true });
     // A second tap while the first save waits for prices would save twice.
     if (form.posting) return;
     form.posting = true;
@@ -187,7 +215,7 @@
       // A Response encodes the body and its content type just as the browser would when sending it.
       status.textContent = 'Loading...';  // before the await, so the old page never looks settled
       const encoded = new Response(attr('enctype') === 'multipart/form-data' ? data : new URLSearchParams(data));
-      replaced = await go(url, 'POST', await encoded.arrayBuffer(), encoded.headers.get('content-type'));
+      replaced = await go(url, { method: 'POST', body: await encoded.arrayBuffer(), type: encoded.headers.get('content-type'), opened: true });
     } finally {
       // Enabled again only when this screen stays: after an error or a download.
       if (!replaced) {
@@ -220,7 +248,16 @@
       const href = a.getAttribute('href');
       if (href.startsWith('#')) { e.preventDefault(); doc.getElementById(href.slice(1))?.scrollIntoView(); return; }
       const url = inApp(href);
-      if (url) { e.preventDefault(); go(url); }
+      if (!url) return;
+      e.preventDefault();
+      // A page's own back link returns to the screen the page was opened from, when the link names it, so the next
+      // Back doesn't reopen the page just left. A saved form leaves more entries of the same page to walk back over.
+      const path = u => u?.split(/[?#]/)[0];
+      const from = a.classList.contains('back-link') ? visited.slice(0, step()).findLastIndex(u => path(u) !== path(current)) : -1;
+      if (from >= 0 && path(visited[from]) === path(url)) {
+        a.removeAttribute('href');  // a second tap would go back twice
+        history.go(from - step());
+      } else go(url, { opened: true });
     });
     doc.defaultView.addEventListener('submit', e => {
       if (e.defaultPrevented) return;
@@ -254,6 +291,22 @@
     status.textContent = '';
     if (!askedDaily) { askedDaily = true; daily(); }
   };
+
+  addEventListener('popstate', () => {
+    if (step() && !visited[step()]) return history.back();  // left from before a lock or reload: nothing to show, pass over it
+    idle();
+    if (!unlocked || locking) return;
+    lastTap = Date.now();
+    if (unlockFrame) closeUnlock();
+    // Back or Forward while a save is on its way is undone, so the history matches the screen whatever the answer is.
+    if (isSaving()) {
+      if (visited[step()] !== current) addEntry(current);
+      return;
+    }
+    const url = visited[step()] || '/';  // no address: the first entry, before its screen arrived
+    // While an answer is on its way, ask again: it must not arrive over the screen Back or Forward went to.
+    if (url !== current || answered !== latest) go(url);
+  });
 
   watch(window);
   setInterval(idle, 10000);
