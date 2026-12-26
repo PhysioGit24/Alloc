@@ -54,4 +54,5 @@ instead of leaving Alloc.
   with the same frame and history calls. Not added to CI.
 - [x] 5. **Server version:** `web/check-server.mjs` passes, and the swipe still works there with an iPhone user agent.
 - [x] 6. **All checks** on a fresh build: `check.js`, `check-phone.mjs`, `check-net.mjs`, `check-prices.mjs`, the test suite.
-- [ ] 7. Review, fixes, changelog, one PR with the list to try on real phones. No merge, no deploy.
+- [x] 7. Review, fixes, changelog.
+- [ ] 8. One PR with the list to try on real phones, then that phone test. No merge, no deploy.
