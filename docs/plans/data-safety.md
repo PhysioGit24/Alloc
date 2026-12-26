@@ -4,7 +4,7 @@
 
 **Goal:** a household can take all its data out, gets checked daily backups without setting anything up, hears about it when they stop, and can load one into an empty app.
 
-**Architecture:** one new module, `app/backup.py`, holds copy, check, retention, restore and the CSV export. The daily job, the CLI, Settings and setup call it. State lives in two settings keys. No new tables, no new dependencies.
+**Architecture:** one new module, `app/backup.py`, holds copy, check, retention, restore and the CSV export. The daily job, the CLI and Settings call it. State lives in two settings keys. No new tables, no new dependencies.
 
 **Branch:** `claude/data-safety` (worktree `.claude/worktrees/data-safety`). The main checkout is the live app's folder: never edit, build or run Docker there.
 
@@ -12,11 +12,11 @@
 
 - Money stays integer agorot; shekels are text made at export time (`f"{sign}{n // 100}.{n % 100:02d}"` on the absolute value), never floats.
 - Schema changes additive and idempotent. Triggers are never dropped, disabled or changed.
-- Strict CSP: no inline JS or CSS. Exports and restore are plain POST forms (the origin check covers them).
+- Strict CSP: no inline JS or CSS. Exports are plain POST forms (the origin check covers them).
 - All new page text through `_()` or `|tr`, with Hebrew in `app/i18n.py`.
 - No amounts, account names or people's names in alerts, notifications, job output or audit details.
 - Never open, copy or write anything under `/srv/finance`.
-- Computer version only: with `db.local_mode()` the new routes answer 404, the Settings card and setup option are hidden, and no backup runs or alert opens.
+- Computer version only: with `db.local_mode()` the new routes answer 404, the Settings card is hidden, and no backup runs or alert opens.
 - Tests use the `conn` and `client` fixtures and `scripts/seed_demo.py`.
 - Python: `python -m pytest` in the project's virtualenv. The full suite takes about 3 minutes in one process: split the test files into 4 groups and run them at the same time. Baseline: 832 passed.
 
@@ -26,8 +26,9 @@
 | --- | --- |
 | Schema version | `db.SCHEMA_VERSION = 1`, stored as `PRAGMA user_version` by `init()`, only ever raised. Backups made before this have 0 and are accepted. |
 | Newer-version file | Refused if its `user_version` is higher, or it has a table, column, trigger, view or index this version doesn't know (so a forgotten bump is still caught). No column has ever been dropped, so old files pass. |
-| "Empty app" | Zero rows in every table except sign-in (`users`, `credentials`, `invites`, `login_sessions`, `auth_challenges`), public data (`market_data`, `fx`, `source_status`, `price_runs`, `fund_list`, `fund_fees`, `fund_tracks`), `settings`, `alerts`, `audit_log`; and no setup draft with answers in it. A future table counts as data by default. |
-| Who you are after a restore | Setup needs a sign-in, so the empty app already has a user. Their name must be in the backup; their passkey and sign-in move to that person. If a name isn't in the backup, refuse and say so. |
+| "Empty app" | Zero rows in every table except public data (`market_data`, `fx`, `source_status`, `price_runs`, `fund_list`, `fund_fees`, `fund_tracks`), `settings`, `alerts` and `audit_log`; no people yet, and no `setup_draft` setting. A future table counts as data by default. |
+| Who you are after a restore | Restore comes before `invite`. Old passkeys work if the address is the same; otherwise `invite <name from the backup>` adds one. |
+| Cut on 2026-12-26 (agreed) | Restoring from the setup screen, and a separate drill script: the drill is `restore` into a throwaway `FD_DB_PATH`. |
 | Not restored | `login_sessions`, `auth_challenges`, `invites` (an old sign-in or link must not come back) and `backup_*` settings. |
 | Locked months | Copy `sessions` last, with `PRAGMA defer_foreign_keys = ON`: the lock triggers look up the session's status, so they pass while it isn't there yet. |
 | Clashing rows | `settings` and `alerts`: the backup wins. Public data: the fresh app's row stays. `audit_log`: both histories are kept. |
@@ -93,20 +94,18 @@ Alerts, all kind `stale`, linking to `/settings#backups`:
 - [ ] 1. Failing tests: one copy a day, a second run the same day adds none; retention leaves `finance.db` and `alloc-notes.db` alone; a failed check opens `backup:failed`, keeps older copies, doesn't stop price updates, and clears after the next good run; 2 days old is fine and 3 days opens the alert; low disk (patch `shutil.disk_usage`); a new app has no backup alert; none in local mode; the ntfy text is still the generic "N new alerts" and job output has no account name; Hebrew for each message; an unwritable `FD_BACKUP_DIR` opens the alert.
 - [ ] 2. Implement; tests pass, including `test_daily_updates.py`, `test_watch.py` and `test_phone_prices.py`; commit.
 
-### Task 3: Restore into an empty app
+### Task 3: Restore into an empty app, and the drill test
 
-**Files:** `app/backup.py`, `app/cli.py` (`restore <path>`), `app/setup.py` (`POST /setup/restore`, registered before `/setup/{step}`), `app/templates/setup.html` (welcome step), `app/main.py` (local-mode 404), `app/i18n.py`, `tests/test_backup.py`, `tests/test_setup.py`.
+**Files:** `app/backup.py`, `app/cli.py` (`restore <path>`), `tests/test_backup.py`.
 
-**Produces:**
-- `opened(path)`: context manager. Checks the file, copies it to a private temporary folder, sets `trusted_schema = OFF`, runs `db.init` on the copy and yields its connection. The original is never written.
-- `is_empty(conn) -> bool`, by the rule in Decisions.
-- `restore(conn, path, user: str) -> dict[str, int]`: one transaction. After copying, compares row counts per table and runs `PRAGMA foreign_key_check` before committing, writes audit action `backup_restored` with row and table counts only, then runs `db.init(conn)` so new row IDs stay above the restored ones.
+**Produces:** `restore(conn, path) -> dict[str, int]`
+- `check` the file, copy it to a private temporary folder, set `trusted_schema = OFF`, run `db.init` on the copy (adds missing columns) and read from that. The original is never written.
+- One `BEGIN IMMEDIATE` transaction: the emptiness check, the copying by the rules in Decisions, row counts compared per table, `PRAGMA foreign_key_check`, and audit action `backup_restored` with row and table counts only. Then `db.init(conn)`, so new row IDs stay above the restored ones.
+- The CLI prints table names and row counts, then a line saying to run `invite` if the address changed. A refusal exits 1 with the message.
 
-Messages: `This app already has data. A backup can only be loaded into an empty one.` and `This backup doesn't include the person who is signed in here. Make the invitation with a name from the backup, then try again.` The CLI wording of the second lists no names either.
+Message: `This app already has data. A backup can only be loaded into an empty one.`
 
-Setup's welcome step gets a second card, shown only while `is_empty`: heading `Start from a backup`, a file field, the button `Load backup`, and the line `This replaces the settings in this empty app. Nothing else is changed.` An upload over 100 MB is refused with `This file is larger than 100 MB. Use the restore command instead.` Success goes to `/`.
-
-- [ ] 1. Failing tests: full round trip of demo data through the CLI; approved months arrive and are still locked; updating a restored snapshot or audit row still fails; refused with an account present, with only a net-worth item present, and with an answered setup draft, changing nothing; each bad file from Task 1 is refused and leaves the app empty; a failure on the last table rolls back; a backup with one `MIGRATIONS` column missing restores and its bytes are unchanged; the signed-in person keeps their passkey and session under the restored user; an unknown name is refused; old login sessions and invites don't come back; the setup page shows the option on an empty app and not otherwise; a signed-out POST goes to `/login`; 404 in local mode; a new row after a restore gets a higher ID.
+- [ ] 1. Failing tests: **the drill** (demo data, `copy`, restore into a fresh app through the CLI, every row of every table equal except what Decisions says isn't restored and the new audit row, and the main pages answer 200 with the same total); approved months arrive and are still locked; changing a restored snapshot or audit row still fails; refused with one user, one account or one net-worth item present, changing nothing; each bad file from Task 1 is refused and leaves the app empty; a failure on the last table rolls back; a backup with one `MIGRATIONS` column missing restores and its bytes are unchanged; old login sessions and invites don't come back; public data already fetched in the new app doesn't get in the way; a new row after a restore gets a higher ID.
 - [ ] 2. Implement; tests pass; commit.
 
 ### Task 4: Exports and the backup date in Settings
@@ -126,16 +125,7 @@ Setup's welcome step gets a second card, shown only while `is_empty`: heading `S
 - [ ] 1. Failing tests: every table is either in the ZIP or on the left-out list; every INTEGER column is in `MONEY` or in a test list of IDs, flags and counts, so a new column can't be missed; `-5` agorot is `-0.05` and `123456` is `1234.56`; Hebrew and a comma survive; a name `=1+1` is prefixed; no token, key or hash appears in the ZIP; the downloaded database passes `check`; each export adds one audit row with no amounts; signed-out POSTs go to `/login` and give no file; a wrong Origin gets 403; 404 in local mode; the Settings page in Hebrew has no English left.
 - [ ] 2. Implement; tests pass; commit.
 
-### Task 5: Restore drill
-
-**Files:** create `scripts/restore_drill.py`, `tests/test_restore_drill.py`.
-
-**Produces:** `differences(source, restored) -> list[str]`: names of tables whose rows differ, ignoring only what Decisions says isn't restored and the restored app's own audit rows. `python -m scripts.restore_drill <backup.db>` works in a temporary folder, restores into a new database there, prints table names and row counts (no values), and exits 1 on any difference or refusal.
-
-- [ ] 1. Failing tests: demo data, `copy`, restore into a new app, `differences == []` for every table, and the restored app's main pages answer 200 with the same total; changing one balance in the source makes `differences` name `snapshots`; the script leaves the backup's bytes unchanged.
-- [ ] 2. Implement; run the script on a demo backup; commit.
-
-### Task 6: Phone version
+### Task 5: Phone version
 
 **Files:** `web/check.js` only if a case is missing; `web/*` only if something fails.
 
@@ -143,17 +133,17 @@ Setup's welcome step gets a second card, shown only while `is_empty`: heading `S
 - [ ] 2. Add only the missing cases to `check.js`: a backup cut in half, one with a changed byte in `db`, and a computer-version `.db` file are refused and leave the start screen usable. Confirm the phone's Settings shows no computer backup card.
 - [ ] 3. Fix only what fails; commit.
 
-### Task 7: Docs
+### Task 6: Docs
 
 **Files:** `README.md`, `CHANGELOG.md`, `.env.example`, `deploy/SETUP.md`, `PRIVACY.md`, `SECURITY.md` only if it contradicts the change.
 
-- [ ] 1. README "Backups and restore": what runs by itself, where, how many are kept; copying one off the computer (a copy on the same disk doesn't survive that disk); restoring by setup and by command; needing an `invite` when the address changed; RiseUp needing to be connected again when the secret key is new; the drill command. Replace the old "Back up" line.
+- [ ] 1. README "Backups and restore": what runs by itself, where, how many are kept; copying one off the computer (a copy on the same disk doesn't survive that disk); restoring by command, before the first `invite`; needing an `invite` when the address changed; RiseUp needing to be connected again when the secret key is new; the drill (`restore` into a throwaway `FD_DB_PATH`). Replace the old "Back up" line.
 - [ ] 2. `.env.example`: `FD_BACKUP_DIR`, a path inside the container that both services must have mounted. `deploy/SETUP.md`: restic stays the off-site copy.
 - [ ] 3. `PRIVACY.md`: exports and automatic copies are not encrypted by the app. CHANGELOG entry with the new test count. Commit.
 
-### Task 8: Review, QA, PR
+### Task 7: Review, QA, PR
 
 - [ ] 1. Full suite and the three phone checks.
 - [ ] 2. requesting-code-review with a fresh reviewer (sonnet); the implementer fixes what it finds.
-- [ ] 3. pre-deploy-qa on this change, including the real compose loop in a throwaway project with its own volume: a copy appears, an upgraded older database gets one, and restore works from the setup page in English and Hebrew at phone and desktop widths.
+- [ ] 3. pre-deploy-qa on this change, including the real compose loop in a throwaway project with its own volume: a copy appears, an upgraded older database gets one, `restore` works on an empty volume while the services run, and the Settings card works in English and Hebrew at phone and desktop widths.
 - [ ] 4. PR with green checks, demo-data preview on the LAN, then merge only on the owner's OK. Updating the live app is separate and needs its own OK.
