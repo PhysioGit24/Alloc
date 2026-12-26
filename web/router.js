@@ -4,7 +4,9 @@
   navigator.storage.persist?.();  // asks the browser not to clear the saved data
   navigator.serviceWorker?.register('sw.js');
   const status = document.getElementById('status');
-  const frame = document.getElementById('page');
+  // Made here, not written in index.html: a browser doesn't put a script's frame back after a reload, screens and all.
+  const frame = Object.assign(document.createElement('iframe'), { id: 'page', title: 'Alloc' });
+  status.before(frame);
   const waiting = new Map();
   let current = '/', nextId = 0, latest = 0, answered = 0;
 
@@ -250,12 +252,6 @@
   }
 
   frame.onload = () => {
-    // Before the unlock it is the browser's own doing: going back to the first entry at start loads the frame too.
-    // Firefox puts the screen that entry showed back into it, and nothing may show or stay behind the lock.
-    if (!unlocked) {
-      if (frame.contentDocument?.body?.childElementCount) frame.srcdoc = '';
-      return;
-    }
     let at, lost;
     try {
       at = frame.contentWindow.location;

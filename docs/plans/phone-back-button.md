@@ -19,7 +19,8 @@ instead of leaving Alloc.
   The copy opened from the "couldn't open your data" banner has no entry and just closes.
 - Lock or reload: the memory is gone but the browser keeps the entries. At start, go back to the first one, so Back on the
   lock screen leaves Alloc at once and never shows a screen.
-  Firefox puts that first entry's screen back into the frame, behind the lock: before the unlock the router empties it.
+  `router.js` makes the `#page` frame itself: a browser ties a frame written in the HTML to its history entries, and Firefox
+  then keeps the screens in its saved session and puts one back behind the lock. A script's frame gets neither.
 - `.back-link` on a fund page: when it names the screen the page was opened from (same path, any query; a saved form's
   entries of the same page are walked over), go back to that entry instead of adding one, or the next Back would reopen
   the fund. It looks no further than that screen. `swipe-back.js` clicks that link, so the swipe follows.
