@@ -8,7 +8,7 @@
   const frame = Object.assign(document.createElement('iframe'), { id: 'page', title: 'Alloc' });
   status.before(frame);
   const waiting = new Map();
-  let current = '/', nextId = 0, latest = 0, answered = 0;
+  let current = '/', nextId = 0, latest = 0, answered = 0, saving = 0;
 
   // Back: each opened screen has an entry in the browser's history, holding only its number. The addresses can say
   // private things and that list is kept outside the app, so they stay in memory.
@@ -81,6 +81,7 @@
       locking = frame.hidden = false;
       lastTap = Date.now();
       status.textContent = '';
+      visited[step()] = current;  // a Back may have moved: this entry now stands for the screen still shown
       return;
     }
     unlocked = false;
@@ -119,8 +120,12 @@
       go('/');
       closeUnlock();
     },
-    // The banner's copy of Security has no entry to go back over.
-    close: () => visited[step()] === '/security' ? history.back() : closeUnlock(),
+    // The banner's copy of Security has no entry to go back over. Closed first, so a second tap goes nowhere.
+    close() {
+      const entry = visited[step()] === '/security';
+      closeUnlock();
+      if (entry) history.back();
+    },
     backedUp() {
       localStorage['alloc-last-backup'] = Date.now();
       frame.contentDocument.getElementById('backup-due')?.remove();
@@ -154,9 +159,12 @@
     if (path === '/lock') return lock();
     if (path === '/security') {  // a screen of the web layer, not of the app
       if (opened) { history.pushState(step() + 1, ''); visited[step()] = '/security'; }
+      answered = ++latest;  // a screen still on its way must not arrive under it
+      status.textContent = '';
       return showUnlock('#settings');
     }
     const tap = ++latest;
+    if (method === 'POST') saving = tap;
     status.textContent = 'Loading...';
     return ask(method, url, body, type).then(({ answer, error, plain }) => {
       if (tap !== latest) return;  // a later tap won
@@ -241,8 +249,10 @@
       // Back doesn't reopen the page just left. A saved form leaves more entries of the same page to walk back over.
       const path = u => u?.split(/[?#]/)[0];
       const from = a.classList.contains('back-link') ? visited.slice(0, step()).findLastIndex(u => path(u) !== path(current)) : -1;
-      if (from >= 0 && path(visited[from]) === path(url)) history.go(from - step());
-      else go(url, { opened: true });
+      if (from >= 0 && path(visited[from]) === path(url)) {
+        a.removeAttribute('href');  // a second tap would go back twice
+        history.go(from - step());
+      } else go(url, { opened: true });
     });
     doc.defaultView.addEventListener('submit', e => {
       if (e.defaultPrevented) return;
@@ -278,11 +288,13 @@
   };
 
   addEventListener('popstate', () => {
+    if (step() && !visited[step()]) return history.back();  // left from before a lock or reload: nothing to show, pass over it
     idle();
     if (!unlocked || locking) return;
     lastTap = Date.now();
     if (unlockFrame) closeUnlock();
-    const url = visited[step()] || '/';  // no address: an entry from before a reload
+    if (answered !== latest && saving === latest) return;  // a save on its way: its answer, maybe a refusal, must be seen
+    const url = visited[step()] || '/';  // no address: the first entry, before its screen arrived
     // While an answer is on its way, ask again: it must not arrive over the screen Back or Forward went to.
     if (url !== current || answered !== latest) go(url);
   });

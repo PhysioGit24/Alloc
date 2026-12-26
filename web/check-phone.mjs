@@ -263,7 +263,8 @@ try {
   const list = await step();
   await tap(`a[href="${fund}"]`, fund);
   await rename('Saved again');
-  await tap('.back-link', '/accounts');
+  await s.app.locator('.back-link').evaluate(a => { a.click(); a.click(); });  // a double tap
+  await shows('/accounts');
   assert.equal(await step(), list, 'the back link goes back to the entry the fund was opened from');
   await back('/more');
   console.log('OK a fund\'s back link goes back, and the next Back does not reopen the fund');
@@ -281,12 +282,53 @@ try {
   assert.equal(await page.getAttribute('#page', 'data-url'), '/settings');
   assert.equal(await s.app.locator('body').getAttribute('data-kept'), '1', 'the screen under Security stays as it was');
   await security();
-  await s.gate.locator('#open .close').click();
+  await page.evaluate(() => {  // a double tap, from outside the frame it closes
+    const close = document.getElementById('unlock').contentDocument.querySelector('#open .close');
+    close.click();
+    close.click();
+  });
   await overlay.waitFor({ state: 'detached', timeout: 5000 });
   await page.goBack();
   await page.waitForFunction(() => document.getElementById('page').dataset.url === '/more', null, { timeout: 5000 });
   assert.equal(await overlay.count(), 0, 'closing Security leaves no entry behind');
   console.log('OK Security closes with Back and with its own button');
+
+  // A slow worker, so the taps below come before the answers.
+  const hold = () => s.python('import time; time.sleep(1)');
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/settings"]', '/settings');
+  let held = hold();
+  const under = await step();
+  await s.app.locator('.tabbar a[href="/goals"]').click();
+  await s.app.locator('main a[href="/security"]').click();
+  await held;
+  await s.python('1');  // answered after the Goals screen was
+  assert.deepEqual([await page.getAttribute('#page', 'data-url'), await page.textContent('#status'), await overlay.count(), await step()],
+    ['/settings', '', 1, under + 1], 'a screen on its way does not arrive under Security');
+  await back('/settings');
+  console.log('OK Security drops the screen still on its way');
+
+  await tap('.tabbar a[href="/more"]', '/more');
+  await tap('main a[href="/accounts"]', '/accounts');
+  await tap(`a[href="${fund}"]`, fund);
+  const line = s.app.locator('details.line').filter({ has: s.app.locator('summary', { hasText: 'Name' }) }).first();
+  await line.locator('summary').click();
+  await line.locator('input:not([type="hidden"])').fill('Held once');
+  await page.evaluate(() => {
+    const send = window.appWorker.postMessage.bind(window.appWorker);
+    window.posts = 0;
+    window.appWorker.postMessage = message => { if (message.method === 'POST') window.posts++; send(message); };
+  });
+  held = hold();
+  await line.getByRole('button', { name: 'Save' }).click();
+  await page.goBack();
+  await held;
+  await shows(`${fund}?saved=1`);
+  assert.equal(await named(), 'Held once');
+  assert.equal(await page.evaluate(() => window.posts), 1, 'sent once');
+  await back('/accounts');
+  await back('/more');
+  console.log('OK Back during a save still shows its answer, and the next Back the screen before the form');
 
   // The swipe, on a fund page: an Android phone swipes it here, an iPhone does that by itself.
   const cdp = await context.newCDPSession(page);
@@ -327,15 +369,42 @@ try {
   await s.app.locator('a[href="/lock"]').click();
   await s.gate.locator('#open-passphrase input').waitFor();
   await page.waitForFunction(() => history.state === null);
+  await page.evaluate(() => { window.moves = []; addEventListener('popstate', () => moves.push(history.state)); });
   await page.goForward();
-  await page.waitForFunction(() => history.state === 1);
+  await page.waitForFunction(() => window.moves.length === 2, null, { timeout: 5000 });  // forward, and straight back
+  assert.equal(await page.evaluate(() => history.state), null);
   assert.equal(await overlay.count(), 1, 'Forward keeps the lock screen');
   assert.deepEqual(await page.evaluate(() => {
     const frame = document.getElementById('page');
-    return [frame.dataset.url ?? null, frame.contentDocument.body.childElementCount];
-  }), [null, 0], 'no screen shows behind the lock');
+    return [frame.dataset.url ?? null, frame.contentDocument.body.childElementCount, document.getElementById('status').textContent];
+  }), [null, 0, ''], 'no screen shows behind the lock');
   await s.unlock();
   console.log('OK after a lock, Forward shows nothing and unlocking works');
+
+  // Back after 15 idle minutes locks instead. In one go, so the timer's own check can't lock first.
+  await tap('.tabbar a[href="/goals"]', '/goals');
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 16 * 60 * 1000;
+    history.back();
+  });
+  await s.gate.locator('#open-passphrase input').waitFor({ timeout: 5000 });
+  await s.unlock();
+  console.log('OK Back after 15 idle minutes shows the lock screen');
+
+  // More entries than a browser keeps: after a reload the way back still ends at the oldest, where Back leaves.
+  await page.evaluate(() => { for (let i = 0; i < 60; i++) history.pushState((history.state || 0) + 1, ''); });
+  await page.reload();
+  await s.unlock();
+  const browsers = await context.newCDPSession(page);
+  await page.goBack();
+  for (const end = Date.now() + 5000; ;) {
+    const { currentIndex } = await browsers.send('Page.getNavigationHistory');
+    if (!currentIndex) break;
+    assert(Date.now() < end, `one Back passes over every entry left from before, still at ${currentIndex}`);
+    await sleep(50);
+  }
+  console.log('OK after a reload with more entries than the browser keeps, one Back passes over them all');
 
   const wide = new Set(), failed = new Set(), times = {};
   for (const [lang, theme] of [['en', 'dark'], ['en', 'light'], ['he', 'dark'], ['he', 'light']]) {

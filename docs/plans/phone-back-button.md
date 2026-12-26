@@ -11,19 +11,24 @@ instead of leaving Alloc.
   array in memory (`visited`), so nothing private reaches the browser's history list.
 - `go()` takes `{ method, body, type, opened }`. Only a tapped link and a sent form pass `opened: true`. The first screen, the
   daily price refresh and Back itself replace the current address. An answer with the address already shown adds no entry.
-- `popstate`: check the idle time, do nothing while locked or locking, close the Security screen if it is open, then load
-  the remembered address with GET when it is not the one shown. A form is never sent again.
+- `popstate`: first, an entry with no address (left from before a lock or reload) is passed over with another `back()`,
+  never at entry 0. Then check the idle time, do nothing while locked or locking, close the Security screen if it is
+  open, and load the remembered address with GET when it is not the one shown. A form is never sent again.
+  While a save is on its way nothing is loaded: its answer, maybe a refusal, adds its entry on top.
 - A POST answered without a redirect (an error page) can't be opened again by its address: its entry remembers the screen the form was
   on. `web/boot.py` adds the final `method` to its answer so the router can tell.
-- Security (`/security`) is a layer over the app: opening it adds an entry, Back closes it, and its Close button goes back.
-  The copy opened from the "couldn't open your data" banner has no entry and just closes.
-- Lock or reload: the memory is gone but the browser keeps the entries. At start, go back to the first one, so Back on the
+- Security (`/security`) is a layer over the app: opening it adds an entry and drops a screen still on its way, Back
+  closes it, and its Close button closes it and goes back. The copy opened from the "couldn't open your data" banner has
+  no entry and just closes. A lock that failed makes the current entry stand for the screen still shown.
+- Lock or reload: the memory is gone but the browser keeps the entries. At start, go back to the first one (out of reach
+  after more than about 50, which is why entries with no address are passed over), so Back on the
   lock screen leaves Alloc at once and never shows a screen.
   `router.js` makes the `#page` frame itself: a browser ties a frame written in the HTML to its history entries, and Firefox
   then keeps the screens in its saved session and puts one back behind the lock. A script's frame gets neither.
 - `.back-link` on a fund page: when it names the screen the page was opened from (same path, any query; a saved form's
   entries of the same page are walked over), go back to that entry instead of adding one, or the next Back would reopen
   the fund. It looks no further than that screen. `swipe-back.js` clicks that link, so the swipe follows.
+  A second tap on it does nothing.
 - iPhone and iPad swipe back by themselves. There `swipe-back.js` does nothing **inside the phone version's frame**, so only
   one of the two goes back. The server version is never in a frame (`frame-ancestors 'none'`), so it stays the same.
 
