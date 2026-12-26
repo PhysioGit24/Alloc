@@ -91,8 +91,8 @@ Alerts, all kind `stale`, linking to `/settings#backups`:
 
 `backup:old` opens when the last good one is over 2 days old, or when there is none and the first user was created over 2 days ago.
 
-- [ ] 1. Failing tests: one copy a day, a second run the same day adds none; retention leaves `finance.db` and `alloc-notes.db` alone; a failed check opens `backup:failed`, keeps older copies, doesn't stop price updates, and clears after the next good run; 2 days old is fine and 3 days opens the alert; low disk (patch `shutil.disk_usage`); a new app has no backup alert; none in local mode; the ntfy text is still the generic "N new alerts" and job output has no account name; Hebrew for each message; an unwritable `FD_BACKUP_DIR` opens the alert.
-- [ ] 2. Implement; tests pass, including `test_daily_updates.py`, `test_watch.py` and `test_phone_prices.py`; commit.
+- [x] 1. Failing tests: one copy a day, a second run the same day adds none; retention leaves `finance.db` and `alloc-notes.db` alone; a failed check opens `backup:failed`, keeps older copies, doesn't stop price updates, and clears after the next good run; 2 days old is fine and 3 days opens the alert; low disk (patch `shutil.disk_usage`); a new app has no backup alert; none in local mode; the ntfy text is still the generic "N new alerts" and job output has no account name; Hebrew for each message; an unwritable `FD_BACKUP_DIR` opens the alert.
+- [x] 2. Implement; tests pass, including `test_daily_updates.py`, `test_watch.py` and `test_phone_prices.py`; commit.
 
 ### Task 3: Restore into an empty app, and the drill test
 

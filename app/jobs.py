@@ -9,7 +9,7 @@ import argparse
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from . import (alerts, db, estimates, funds_list, gains, logic, lookup, portfolio, returns, sources, tax, track_list,
+from . import (alerts, backup, db, estimates, funds_list, gains, logic, lookup, portfolio, returns, sources, tax, track_list,
                watch)
 from .db import audit, get_setting, now, set_setting, transaction
 
@@ -233,6 +233,7 @@ def daily(conn, full: bool = False) -> None:
     something new arrived. Before that hour nothing is pushed: it is night in Israel.
     The phone leaves out the fund fees (hundreds of requests) and brings the lists on their own."""
     phone = db.local_mode()
+    backup_changed = not phone and backup.run_daily(conn)  # first: a failing source can't delay it
     stamp = now()
     day, night = stamp[:10], datetime.fromisoformat(stamp).hour < FULL_RUN_HOUR
     last = get_setting(conn, "full_run_day")
@@ -255,7 +256,7 @@ def daily(conn, full: bool = False) -> None:
                 print(f"fund fees failed: {exc}", file=sys.stderr)
     if not phone:
         update_tracks(conn)
-    if full or _ok_since(conn, since) - done:
+    if full or backup_changed or _ok_since(conn, since) - done:
         _apply(conn, full, push=full or not night)
     if full:  # only now, so a run that crashed is repeated in full
         with transaction(conn):

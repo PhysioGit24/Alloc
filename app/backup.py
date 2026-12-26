@@ -1,13 +1,16 @@
-"""Checked copies of the database, and which of the daily ones to keep."""
+"""Checked copies of the database: the daily one, and which of the old ones to keep."""
 import contextlib
 import os
+import re
 import shutil
 import sqlite3
+import sys
 import tempfile
 from datetime import date
 from pathlib import Path
 
 from . import db
+from .db import get_setting, now, set_setting, transaction
 
 CORE_TABLES = {"users", "accounts", "snapshots", "sessions", "settings", "audit_log"}
 DAMAGED = "This file is damaged, so nothing was loaded."
@@ -89,3 +92,62 @@ def keep(days: list[date]) -> set[date]:
             last.setdefault(period(day), day)
         kept.update(list(last.values())[:count])
     return kept
+
+
+def last_good(conn) -> str:
+    return get_setting(conn, "backup_last_ok")
+
+
+def _daily_copy(conn) -> None:
+    directory = folder()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    today = date.fromisoformat(now()[:10])
+    dest = directory / f"alloc-{today}.db"
+    copy(conn, dest)
+    days = {}
+    for path in directory.iterdir():
+        if match := re.fullmatch(r"alloc-(\d{4}-\d{2}-\d{2})\.db", path.name):
+            with contextlib.suppress(ValueError):
+                days[date.fromisoformat(match[1])] = path
+    kept = keep(list(days))
+    for day, path in days.items():
+        if day not in kept and path != dest:  # a clock set back must not delete the copy just made
+            path.unlink()
+
+
+def run_daily(conn) -> bool:
+    """One checked copy per UTC day, retried until it works. True when it changed between good and
+    failed. Never raises: the price updates that follow must still run."""
+    try:
+        if last_good(conn)[:10] == now()[:10]:
+            return False
+        had_failed = bool(get_setting(conn, "backup_last_error"))
+        try:
+            _daily_copy(conn)
+            failed = False
+        except Exception as exc:  # the type only: a message can carry a path or a name
+            print(f"backup failed: {type(exc).__name__}", file=sys.stderr)
+            failed = True
+        with transaction(conn):
+            if not failed:
+                set_setting(conn, "backup_last_ok", now())
+            set_setting(conn, "backup_last_error", "1" if failed else "")
+        return failed != had_failed
+    except Exception as exc:
+        print(f"backup failed: {type(exc).__name__}", file=sys.stderr)
+        return False
+
+
+def disk_low() -> bool:
+    """Under 1 GB or three times the database free, where the data or the copies are."""
+    try:
+        data = Path(db.db_path())
+        need = max(1 << 30, 3 * data.stat().st_size if data.exists() else 0)
+        for path in (data.parent, folder()):
+            while not path.exists() and path != path.parent:
+                path = path.parent
+            if shutil.disk_usage(path).free < need:
+                return True
+    except OSError:  # an unreadable folder shows up as a failed backup
+        pass
+    return False

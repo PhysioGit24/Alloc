@@ -679,6 +679,9 @@ HE = {
     "Card purchases billed after {date}": "קניות בכרטיס שיחויבו אחרי {date}",
     "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
+    "There is no backup yet.": "עדיין אין גיבוי.",
+    "The latest backup didn't work. It is tried again every hour.": "הגיבוי האחרון לא הצליח. ננסה שוב בכל שעה.",
+    "The disk that holds your data or backups is almost full.": "הדיסק שבו נמצאים הנתונים או הגיבויים כמעט מלא.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
@@ -743,6 +746,7 @@ PATTERNS = [
      "{market}: {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
     ("{n} balances need updating: {names}.", "צריך לעדכן {n} יתרות: {names}."),
     ("The RiseUp connection expires on {date}.", "תוקף החיבור ל־RiseUp יפוג ב־{date}."),
+    ("The last good backup is from {date}.", "הגיבוי התקין האחרון הוא מ־{date}."),
     ("Buy {units} units of {fund}", "קנייה של {units} יחידות של {fund}"),
     ("Sell {units} units of {fund}", "מכירה של {units} יחידות של {fund}"),
     ("Buy {fund}", "קנייה: {fund}"), ("Sell {fund}", "מכירה: {fund}"),
