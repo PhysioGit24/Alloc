@@ -137,7 +137,7 @@ The secret key and the copies stay where they are. The second command prints the
 docker compose exec -T app sh -c 'cat > /tmp/restore.db && FD_DB_PATH=/tmp/drill/finance.db python -m app.cli restore /tmp/restore.db; s=$?; rm -rf /tmp/restore.db /tmp/drill; exit $s' < alloc-YYYY-MM-DD.db
 ```
 
-**Another disk for the daily copies.** Mount it in both `app` and `prices`, and let uid 10001 write to it (`sudo chown 10001:10001 /mnt/usb/alloc`). In `docker-compose.override.yml`:
+**Another disk for the daily copies.** Mount it in both `app` and `prices`, and let uid 10001 write to it (`sudo chown 10001:10001 /mnt/usb/alloc`). The commands above then use `/backup` where they say `/data/backup`. In `docker-compose.override.yml`:
 
 ```yaml
 services:
