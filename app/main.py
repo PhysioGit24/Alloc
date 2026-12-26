@@ -1473,8 +1473,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                 renamed = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
                 if known and not renamed["exposure_index"] and makeup.profile_key(renamed) != known:
                     conn.execute("UPDATE accounts SET exposure_index = ? WHERE id = ?", (known, account_id))
-            audit(conn, user["name"], "account_saved", {"name": name.strip(), "bucket": bucket,
-                                                        **({"monthly_deposit": deposit_val} if saved_deposit else {})})
+            audit(conn, user["name"], "account_saved", {"name": name.strip(), "bucket": bucket})
         # Shares seed (or refresh) one snapshot automatically, exactly as if the balance
         # had been typed in - this is what lets a shares-tracked fund skip the manual
         # typing balances entirely from here on. A separate top-level
