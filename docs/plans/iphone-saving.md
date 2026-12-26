@@ -12,6 +12,7 @@
 | Does it replace an existing file? | iOS 17.0 and later: yes, in one `rename()`. iOS 16.3 to 16.7: no, it refuses | `FileSystemStorageHandle::move` at each `releases/Apple/Safari-*-iOS-*` tag; changed by WebKit 4b8a131497 |
 | Chrome and Firefox? | Take the same form and replace the file | run in Chromium 160 and Firefox 162 |
 | `createSyncAccessHandle` in the worker? | Works, with `truncate`, `write`, `flush` and `close` all synchronous | run in WebKit 27.2; `FileSystemSyncAccessHandle.idl` at 16.4 |
+| Anything else on the save, unlock, restore or backup path? | Yes: "Download backup" said "Backup started" and gave no file, in WebKit and in Firefox. The link was clicked inside the unlock frame, where the app page's security policy blocks it. The app's own downloads start from the page itself and work | run in all three engines |
 | Python in the browser? | Pyodide 314.0.8 is tested from Safari 16.4. The next version needs 17.4 | Pyodide docs at that tag and on main |
 
 ## Decision
@@ -24,11 +25,12 @@ The order of a save and of a restore stays as it is, because the rename is one s
 
 ## Steps
 
-- [ ] 1. `web/check-webkit.mjs`: the check below. It must fail in WebKit before step 2.
-- [ ] 2. `web/store.js`: `move(folder, name)` in `write()` and `finishRestore()`.
-- [ ] 3. `web/compat.js`, `web/update.html`, `web/words.js`: 17.0 in place of 16.4.
-- [ ] 4. `.github/workflows/tests.yml`: install WebKit and run the check.
-- [ ] 5. `CHANGELOG.md`: one phrase in the phone version's first line.
+- [x] 1. `web/check-webkit.mjs`: the check below. It must fail in WebKit before step 2.
+- [x] 2. `web/store.js`: `move(folder, name)` in `write()` and `finishRestore()`.
+- [x] 2b. `web/unlock.js`: the backup link belongs to the app page, so the security policy stays as strict as it was.
+- [x] 3. `web/compat.js`, `web/update.html`, `web/words.js`: 17.0 in place of 16.4.
+- [x] 4. `.github/workflows/tests.yml`: install WebKit and run the check.
+- [x] 5. `CHANGELOG.md`: one phrase in the phone version's first line.
 - [ ] 6. All browser checks on a fresh build, review, PR.
 
 ## The check
