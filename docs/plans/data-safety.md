@@ -144,6 +144,6 @@ Message: `This app already has data. A backup can only be loaded into an empty o
 ### Task 7: Review, QA, PR
 
 - [x] 1. Full suite and the three phone checks.
-- [ ] 2. requesting-code-review with a fresh reviewer (sonnet); the implementer fixes what it finds.
+- [x] 2. requesting-code-review with a fresh reviewer (sonnet); the implementer fixes what it finds.
 - [x] 3. pre-deploy-qa on this change, including the real compose loop in a throwaway project with its own volume: a copy appears, an upgraded older database gets one, `restore` works on an empty volume while the services run, and the Settings card works in English and Hebrew at phone and desktop widths.
 - [ ] 4. PR with green checks, demo-data preview on the LAN, then merge only on the owner's OK. Updating the live app is separate and needs its own OK.
