@@ -179,3 +179,27 @@ def test_swapping_funds_is_not_a_gain(client):
     assert history.timeline(db) == [("2026-10-19", 88_000_00), (today, 82_000_00)]
     put(old, "active", "1")  # brought back with the balance it had
     assert history.timeline(db)[-1] == (today, 170_000_00)
+
+
+# ---- Today's map and the holdings sparklines -----------------------------------
+
+def test_treemap_tiles_fill_the_box_in_proportion():
+    from app.charts import treemap
+    tiles = treemap([("a", 50), ("b", 25), ("c", 15), ("d", 10), ("zero", 0)], 300, 200)
+    assert [t["key"] for t in tiles] == ["a", "b", "c", "d"]  # biggest first, empty ones left out
+    for t in tiles:
+        assert t["x"] >= -1e-6 and t["y"] >= -1e-6
+        assert t["x"] + t["w"] <= 300 + 1e-6 and t["y"] + t["h"] <= 200 + 1e-6
+    areas = {t["key"]: t["w"] * t["h"] for t in tiles}
+    assert abs(sum(areas.values()) - 300 * 200) < 1e-3
+    assert abs(areas["a"] / areas["d"] - 5) < 1e-6
+    assert treemap([], 300, 200) == [] and treemap([("x", 0)], 300, 200) == []
+
+
+def test_sparkline_runs_low_to_high_inside_its_box():
+    from app.charts import sparkline
+    pts = [tuple(map(float, p.split(","))) for p in sparkline([1, 3, 2], 64, 24).split()]
+    assert [x for x, _ in pts] == [0, 32, 64]
+    assert pts[1][1] < pts[2][1] < pts[0][1]  # higher value = higher on screen = smaller y
+    assert all(0 <= y <= 24 for _, y in pts)
+    assert sparkline([5], 64, 24) == "" and sparkline([2, 2], 64, 24)  # flat line still draws

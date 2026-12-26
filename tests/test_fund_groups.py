@@ -222,3 +222,27 @@ def test_accounts_page_no_longer_lists_funds_flat(client):
     assert "Add an account" not in page
     assert "Update balances" not in page
     assert "<summary><strong>Solo fund</strong>" not in page
+
+
+# ---- today: the overview's map and holdings list -------------------------------
+
+def test_today_has_share_goal_and_price_move(conn):
+    a = add_account(conn, "Brokerage", "long_term")
+    for name, sym, target in (("S&P 500 fund", "1183441", 60), ("Gold", "SGOL", 40)):
+        conn.execute("INSERT INTO holdings (account_id, name, price_source, symbol, currency, target_pct) "
+                     "VALUES (?, ?, 'yahoo', ?, 'ILS', ?)", (a, name, sym, target))
+    conn.commit()
+    ids = [r["id"] for r in conn.execute("SELECT id FROM holdings ORDER BY id")]
+    s = logic.get_or_create_session(conn, "2026-10")
+    logic.save_balances(conn, s, {ids[0]: 750_00, ids[1]: 250_00}, "A", on_date="2026-10-01", holdings=True)
+    conn.executemany("INSERT INTO market_data VALUES ('yahoo', ?, ?, 'price', ?, 'ILS', 'x')",
+                     [("1183441", "2026-10-01", 10.0), ("SGOL", "2026-10-01", 10.0),
+                      ("SGOL", "2026-10-02", 10.0), ("SGOL", "2026-10-03", 9.8)])
+    rows = {r["label"]: r for r in pm.today(conn)}
+    sp, gold = rows["S&P 500 fund"], rows["SGOL"]  # a fund number reads worse than the name; a ticker better
+    assert sp["group"] == gold["group"] == "long_term"
+    assert round(sp["share"]) == 75 and sp["goal"] == 60
+    assert sp["change_pct"] is None and sp["tone"] == "flat" and sp["spark"] == ""  # one price, no move yet
+    assert abs(gold["change_pct"] - (-2.0)) < 1e-9 and gold["tone"] == "down2"
+    assert gold["change"] == round(gold["value"] * -2.0 / 98.0)  # today's ₪ move from today's value
+    assert gold["spark"]

@@ -73,3 +73,20 @@ def test_the_app_can_have_another_name(client, monkeypatch, tmp_path):
     other = TestClient(main.create_app())
     assert other.get("/manifest.json").json()["name"] == "Our <Savings>"
     assert "Our &lt;Savings&gt;" in other.get("/login").text and "Family Finance" not in other.get("/login").text
+
+
+def test_overview_has_todays_map_and_holdings_with_goal_bars(client):
+    db = client.db
+    db.execute("INSERT INTO accounts (name, bucket, price_source, symbol, currency, target_pct) "
+               "VALUES ('Gold', 'long_term', 'yahoo', 'SGOL', 'ILS', 25)")
+    db.execute("INSERT INTO accounts (name, bucket) VALUES ('Cash', 'emergency')")
+    db.executemany("INSERT INTO market_data VALUES ('yahoo', 'SGOL', ?, 'price', ?, 'ILS', 'x')",
+                   [("2026-10-01", 10.0), (date.today().isoformat(), 10.5)])
+    db.commit()
+    client.post(f"/session/{date.today():%Y-%m}/balances", data={"acc_1": "1000", "acc_2": "3000"})
+    page = client.get("/").text
+    assert "Today’s map" in page and 'class="treemap' in page
+    assert "SGOL" in page and "goal 25%" in page and "tick" in page
+    assert 'class="spark up"' in page
+    only = client.get("/?h=emergency").text
+    assert "Cash" in only.split('id="holdings"')[1] and "SGOL" not in only.split('id="holdings"')[1]
