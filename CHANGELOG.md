@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Getting ready to go online
+
+- Draft privacy policy, terms of use, cookie list and accessibility statement in Hebrew and English, linked before sign-in, on the phone version's first screens and in Settings
+- A plan for putting the phone version online, its reviews, and a list of what each service covers (`docs/plans/deployment.md`, `docs/security-coverage.md`)
+
 ### Release check
 
 - After the upgrade, a mutual fund whose cost came from the old prices (100 times too high) no longer shows a false 99% loss

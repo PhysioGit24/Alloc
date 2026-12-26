@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy, terms and accessibility · Alloc</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<main class="narrow-page">
+<p><a href="/">Back to Alloc</a> · <a href="/static/legal/he.html" lang="he" dir="rtl">עברית</a></p>
+<h1>Privacy, terms and accessibility</h1>
+<p class="banner">Draft, not in force yet. Text in [square brackets] is still to be filled in or checked by a lawyer. Last changed: [DATE].</p>
+
+<nav class="card" aria-label="On this page">
+<ul>
+<li><a href="#privacy">Privacy policy</a></li>
+<li><a href="#terms">Terms of use</a></li>
+<li><a href="#cookies">Cookies and browser storage</a></li>
+<li><a href="#accessibility">Accessibility statement</a></li>
+</ul>
+</nav>
+
+<section class="card">
+<h2>Which Alloc are you using?</h2>
+<p><strong>The phone version</strong> runs in your browser at [DOMAIN], with no account. [LEGAL NAME] publishes it, and this page is the agreement between you and them.</p>
+<p><strong>A self-hosted copy</strong> runs on someone's own server, and you sign in with a passkey. Whoever runs that server is responsible for it and for your data. [LEGAL NAME] can't reach it and receives nothing from it. The parts marked "self-hosted" describe how the software works.</p>
+</section>
+
+<section class="card" id="privacy">
+<h2>Privacy policy</h2>
+
+<h3>In short</h3>
+<ul>
+<li>What you enter in the phone version stays on your phone, encrypted. We never receive it.</li>
+<li>There are no accounts, ads, analytics or tracking.</li>
+<li>Our hosts see your internet (IP) address when your phone downloads the app or updates prices.</li>
+<li>If you lose the phone, or forget the passphrase, and have no backup, nobody can recover your data.</li>
+</ul>
+
+<h3>Who is responsible</h3>
+<p>[LEGAL NAME], [CONTACT ADDRESS AND EMAIL].</p>
+
+<h3>What stays on your phone</h3>
+<p>Account and fund names, balances, purchases, goals, pension details, income for the tax estimate, notes, monthly decisions and an activity log. You choose what to enter. Nothing requires you to enter it, but pages that need it stay empty.</p>
+<p>It is kept in one file, encrypted with AES-256. The key is locked with your passphrase and, if you turn it on, with a passkey (Face ID or fingerprint). We never receive the passphrase, the key, your face or your fingerprint. A broker file you upload is read on the phone and isn't sent anywhere.</p>
+
+<h3>What others can see</h3>
+<div class="scroll"><table>
+<thead><tr><th>Who</th><th>What they see</th><th>What for</th></tr></thead>
+<tbody>
+<tr><td>Cloudflare, which stores the app's files</td><td>Your IP address, the time, your browser type and which app files were asked for</td><td>Delivering the app and protecting it from attacks</td></tr>
+<tr><td>Our price relay, on Fly.io in Frankfurt, Germany</td><td>Your IP address, the time, which price site is called and how much data passes. The amount could hint at how many funds you follow. It can't see which funds</td><td>Updating prices. The relay keeps the address in memory to limit abuse and writes no log of it</td></tr>
+<tr><td>Price sites: Yahoo Finance, the Tel Aviv Stock Exchange, the Bank of Israel, the Central Bureau of Statistics and data.gov.il</td><td>The number or ticker of a fund, sometimes with a date such as the purchase date. They see the relay's address, not yours</td><td>Answering with a price, rate or return</td></tr>
+</tbody></table></div>
+<p>Units, amounts and names are not sent. One exception: a single short word typed where a fund number or ticker is expected is treated as a ticker and sent.</p>
+<p>Cloudflare and Fly.io may keep their own records under their own policies, and may handle them outside Israel. [LAWYER: how long each keeps them, and the terms for transfers abroad]</p>
+<p>If you write to us, we receive your address and what you write, and use them only to answer. [LAWYER: how long messages are kept]</p>
+<p>We don't sell information, and we don't use it for advertising or for automatic decisions about you.</p>
+
+<h3>How long, and how to delete</h3>
+<ul>
+<li><strong>On the phone:</strong> until you delete it. Clear this site's data in the browser's settings, and remove the Home Screen app if you added one. Then delete backup files you saved, and the passkey named "Alloc" in your phone's password settings.</li>
+<li><strong>The browser may delete it too.</strong> An iPhone deletes a website's data after 7 days without a visit, unless the site is on the Home Screen.</li>
+<li><strong>In the relay:</strong> your address stays in memory for up to about a minute after your last connection ends.</li>
+</ul>
+
+<h3>Your rights</h3>
+<p>Under Israel's Privacy Protection Law you may ask to see information about you that we hold, and ask to correct or delete it if it is wrong. If the GDPR applies to you, you may also ask us to delete, limit or hand over your information, object to its use, and complain to your local data protection authority. In Israel you can contact the Privacy Protection Authority.</p>
+<p>We have no copy of what is on your phone, so we can't show, correct or delete it. You can do all of that in the app.</p>
+<p>[LAWYER: whether the GDPR applies to a free service aimed at Israel; the legal basis, which we expect to be our legitimate interest in delivering and protecting the app; whether an EU representative is needed; whether an IP address here creates a database with duties under the law and its security regulations]</p>
+
+<h3>Security</h3>
+<p>Encryption protects saved data while Alloc is locked. It doesn't protect an unlocked phone, a phone someone else controls, or a backup file with a weak passphrase. If we learn of a serious security problem, we will say so at [DOMAIN] and tell the authorities where the law requires it.</p>
+
+<h3>Children</h3>
+<p>Alloc is meant for adults. [LAWYER: minimum age]</p>
+
+<h3>Self-hosted copies</h3>
+<ul>
+<li>The data is one file on the household's own server. Both members see everything. The file is encrypted only if the server's owner set up an encrypted disk.</li>
+<li>The server asks the same price sites for prices, and Twelve Data if the owner added a key. They see the server's address and the fund, not units or amounts.</li>
+<li><strong>RiseUp</strong> is off until someone connects it. The server then sends RiseUp the household's code and a date, only when connecting or when "Suggest from RiseUp" is tapped. The code is stored encrypted until it is disconnected. Revoke it at RiseUp too.</li>
+<li><strong>Notifications</strong> are off until the owner sets them up. They go through ntfy and contain no amounts, account names or user names.</li>
+<li>The activity log can't be edited. It holds names and actions, no amounts, and a scrambled form of the IP address at sign-in. Entries written by older versions of Alloc may still hold amounts and full IP addresses.</li>
+<li>To delete everything, the owner deletes the database, its key and every backup.</li>
+</ul>
+<p>The technical details are in the project's <a href="https://github.com/PhysioGit24/Alloc/blob/main/PRIVACY.md" target="_blank" rel="noopener">PRIVACY.md</a>.</p>
+
+<h3>Changes</h3>
+<p>We will change the date at the top and describe an important change in the app or at [DOMAIN] before it takes effect.</p>
+</section>
+
+<section class="card" id="terms">
+<h2>Terms of use</h2>
+
+<h3>What Alloc is</h3>
+<p>A free tool for recording and planning a household's savings. By using the phone version you agree to these terms. If you don't agree, don't use it.</p>
+
+<h3>Not advice</h3>
+<p><strong>Alloc is not investment, pension, tax or legal advice, and it doesn't replace a licensed adviser.</strong> It does arithmetic with the targets and rules you set. A suggested split or purchase isn't a recommendation to buy or sell anything. You decide, and you place any order yourself with your bank or broker. Alloc can't move money.</p>
+<p>[LAWYER: whether the suggested split and purchases need more than this under Israel's investment advice, pension advice and marketing laws]</p>
+
+<h3>Numbers can be wrong</h3>
+<p>Prices, exchange rates and fund returns come from other sites. They can be late, wrong or missing, and can stop without notice. Tax, retirement and return figures are estimates. Past returns don't promise future ones. Check with your bank, broker or fund before you act.</p>
+
+<h3>Your data is in your hands</h3>
+<ul>
+<li>Keep your passphrase safe and download a backup regularly. We can't reset the passphrase or recover data.</li>
+<li>Only enter another person's details if they agreed.</li>
+<li>Keep your phone and browser up to date.</li>
+</ul>
+
+<h3>Please don't</h3>
+<p>Attack or overload the app or the relay, use the relay for anything except Alloc, or use Alloc to break the law. We may block an address that does.</p>
+
+<h3>Availability</h3>
+<p>The service is free and may change, pause or end. Where we can, we will give notice so you can download a backup. The app keeps opening on your phone without a network, with the last prices it received.</p>
+
+<h3>Responsibility</h3>
+<p>Alloc is provided as it is, without a promise that it fits your needs or has no mistakes. As far as the law allows, [LEGAL NAME] isn't responsible for investment losses, lost data or decisions based on it. Nothing here removes a right that the law doesn't let you give up.</p>
+<p>[LAWYER: the limits of liability, and consumer law for a free service]</p>
+
+<h3>The code</h3>
+<p>Alloc is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a> licence. You may use, change and share it under that licence, and these terms don't limit those rights. The <a href="https://github.com/PhysioGit24/Alloc" target="_blank" rel="noopener">source code</a> is public, with the <a href="https://github.com/PhysioGit24/Alloc/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">notices for other projects' code</a>.</p>
+<p>Alloc isn't connected to or approved by RiseUp, Yahoo, the Tel Aviv Stock Exchange, or any bank, broker or fund. Their names belong to them.</p>
+
+<h3>Self-hosted copies</h3>
+<p>If you run your own copy, the AGPL-3.0 licence applies, including its disclaimer of warranty. You are responsible for the server, its security, its backups and the people who use it. If you change Alloc and let others use it over a network, the licence requires you to offer them your version's source code.</p>
+
+<h3>Law, changes and contact</h3>
+<p>Israeli law applies. [LAWYER: law, courts, and users outside Israel] We will announce an important change to these terms in the app or at [DOMAIN] before it takes effect. Questions: [CONTACT EMAIL].</p>
+</section>
+
+<section class="card" id="cookies">
+<h2>Cookies and browser storage</h2>
+<p>Alloc uses only what it needs to work. Nothing is used for advertising or tracking, and no other site sets cookies through it.</p>
+
+<h3>Phone version</h3>
+<p>The app sets no cookies. It keeps these in your browser:</p>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead>
+<tbody>
+<tr><td>Encrypted data file and locked key file</td><td>Your data, and the way to open it</td><td>Until you clear the site's data</td></tr>
+<tr><td>A copy of the app's files</td><td>Opening without a network</td><td>Replaced by each new version</td></tr>
+<tr><td>Language and color theme</td><td>Your choices</td><td>Until you clear the site's data</td></tr>
+<tr><td>Wrong passphrase count</td><td>Slowing down guesses</td><td>Until the next correct unlock</td></tr>
+<tr><td>Dates of first use and last backup</td><td>The backup reminder</td><td>Until you clear the site's data</td></tr>
+</tbody></table></div>
+<p>[LAWYER: confirm at launch that Cloudflare sets no cookie of its own, or list it here]</p>
+
+<h3>Self-hosted copies</h3>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead>
+<tbody>
+<tr><td>Cookie <code>__Host-fd_session</code> (<code>fd_session</code> without HTTPS)</td><td>Keeping you signed in. Sometimes also what you just typed, such as an unusual amount and its note waiting for you to confirm. The cookie is signed, not encrypted</td><td>12 hours at most</td></tr>
+<tr><td>Cookie <code>lang</code></td><td>Your language before you sign in</td><td>1 year</td></tr>
+<tr><td>Color theme, in browser storage</td><td>Your choice</td><td>Until you clear the site's data</td></tr>
+</tbody></table></div>
+<p>You can block or delete all of these in your browser. Alloc then can't keep you signed in or, in the phone version, keep your data.</p>
+</section>
+
+<section class="card" id="accessibility">
+<h2>Accessibility statement</h2>
+<p>We want everyone to be able to use Alloc. Our goal is Israeli Standard 5568 at level AA. <strong>We haven't finished testing against it, so we don't claim to meet it yet.</strong></p>
+
+<h3>What we have done</h3>
+<ul>
+<li>Hebrew and English, right to left and left to right.</li>
+<li>Dark and light themes, with text and control borders designed to meet contrast targets.</li>
+<li>A visible ring on the control in focus, and buttons at least 44 pixels high on phones.</li>
+<li>Less movement for people who ask their device for it.</li>
+<li>In the self-hosted version, pages that work without JavaScript, except creating a passkey, signing in with it and signing out.</li>
+</ul>
+
+<h3>What we haven't tested yet</h3>
+<ul>
+<li>Screen readers: VoiceOver, TalkBack and NVDA.</li>
+<li>A full pass using only a keyboard.</li>
+<li>Text enlarged to 200%, on every page.</li>
+<li>Charts: whether everything they show can also be read as text.</li>
+</ul>
+
+<h3>Found a problem?</h3>
+<p>Write to [CONTACT EMAIL OR PHONE]. Tell us which page, what you tried to do, and which device and assistive tool you use. We will answer and offer another way to do it while we fix it.</p>
+<p>[LAWYER: whether an accessibility coordinator must be named, and whether an exemption applies]</p>
+</section>
+<p><a href="/">Back to Alloc</a></p>
+</main>
+</body>
+</html>
