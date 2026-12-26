@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | Encrypted data volume | The database lives in a LUKS2 volume, locked after each reboot. The app refuses to start while it's locked. | [`setup-encrypted-volume.sh`](deploy/setup-encrypted-volume.sh), [`unlock.sh`](deploy/unlock.sh) |
 | Private network only | Reached over HTTPS inside your Tailscale network, with an example rule that lets only two people in. | [`tailscale-acl.example.hujson`](deploy/tailscale-acl.example.hujson) |
-| Encrypted backups | restic encrypts each nightly backup before it leaves the server. Keeps 30 daily and 24 monthly copies. | [`backup.sh`](deploy/backup.sh) |
+| Encrypted backups | The off-site copy: restic encrypts each nightly backup before it leaves the server. Keeps 30 daily and 24 monthly copies. The app's own daily copies are not encrypted. | [`backup.sh`](deploy/backup.sh) |
 
 ### Threat model
 
@@ -91,10 +91,54 @@ The last command prints a one-time link. Open it on the same computer to create 
 That's all: prices update by themselves once a day (anything that fails is retried hourly), and your data stays in a Docker volume on your computer.
 
 - **Update:** `docker compose pull && docker compose up -d`
-- **Back up:** `docker compose exec app python -m app.cli backup /data/backup.db && docker compose cp app:/data/backup.db .`
+- **Back up:** happens by itself once a day. Copy one somewhere else now and then: see [Backups and restore](#backups-and-restore).
 - **Use it from your phone:** it needs an HTTPS address. [deploy/SETUP.md](deploy/SETUP.md) does that with Tailscale, and covers an encrypted data volume and nightly backups.
 - **Change a setting:** copy [.env.example](.env.example) to `.env` next to `docker-compose.yml`.
 - **Build it yourself:** `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
+
+## Backups and restore
+
+This is for the version that runs with Docker. On a phone, see the next section.
+
+**What runs by itself.** Once a day the `prices` service writes a checked copy of the database to `/data/backup` inside the container, named `alloc-YYYY-MM-DD.db`. It keeps the last 7 days, 4 weeks and 12 months. Settings shows the last good one, and the Overview warns you when it is more than 2 days old, when a copy fails, or when the disk is almost full.
+
+**Keep one somewhere else.** A copy on the same disk doesn't survive that disk. Use the download in Settings (the full database, or CSV files to read elsewhere), or:
+
+```bash
+docker compose exec app ls /data/backup
+docker compose cp app:/data/backup/alloc-YYYY-MM-DD.db .
+```
+
+Copies and downloads are not encrypted: anyone who has one can read all your data.
+
+**Restore.** Only into an empty app, so nothing is ever overwritten. On a new install, before anyone registers, in the folder that holds your copy:
+
+```bash
+docker compose exec -T app sh -c 'cat > /tmp/restore.db && python -m app.cli restore /tmp/restore.db; s=$?; rm -f /tmp/restore.db; exit $s' < alloc-YYYY-MM-DD.db
+docker compose restart app
+```
+
+Your old passkeys work if the app has the same address. If the address changed, run `docker compose exec app python -m app.cli invite <name>` with a name from the backup. The secret key is not part of a backup, so with a new key, connect RiseUp again.
+
+If you start over on the same volume, copy the file you want out of `/data/backup` first: the new, empty app makes its own copy for today, which replaces today's file.
+
+**Try it once.** This loads a copy into a throwaway database, compares the row counts and leaves your data alone:
+
+```bash
+docker compose exec -T app sh -c 'cat > /tmp/restore.db && FD_DB_PATH=/tmp/drill/finance.db python -m app.cli restore /tmp/restore.db; s=$?; rm -rf /tmp/restore.db /tmp/drill; exit $s' < alloc-YYYY-MM-DD.db
+```
+
+**Another disk for the daily copies.** Mount it in both `app` and `prices`, and let uid 10001 write to it (`sudo chown 10001:10001 /mnt/usb/alloc`). In `docker-compose.override.yml`:
+
+```yaml
+services:
+  app:
+    environment: { FD_BACKUP_DIR: /backup }
+    volumes: ["/mnt/usb/alloc:/backup"]
+  prices:
+    environment: { FD_BACKUP_DIR: /backup }
+    volumes: ["/mnt/usb/alloc:/backup"]
+```
 
 ## On a phone, without a server
 

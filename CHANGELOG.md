@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Backups, restore and export
+
+- A checked copy of the database every day, without any setup: 7 daily, 4 weekly and 12 monthly copies are kept (`FD_BACKUP_DIR` puts them elsewhere)
+- Alerts when the last good backup is more than 2 days old, a copy fails or the disk is almost full
+- Settings: the last good backup date, and downloads of all your data as CSV files or as the full database
+- `python -m app.cli restore` loads a backup into an empty app, after checking it
+- The `backup` command now checks its copy before it replaces the file
+- Test suite: 884 tests
+
 ### New look
 
 - A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop, including sign-in, setup and the phone version

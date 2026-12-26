@@ -137,9 +137,9 @@ Message: `This app already has data. A backup can only be loaded into an empty o
 
 **Files:** `README.md`, `CHANGELOG.md`, `.env.example`, `deploy/SETUP.md`, `PRIVACY.md`, `SECURITY.md` only if it contradicts the change.
 
-- [ ] 1. README "Backups and restore": what runs by itself, where, how many are kept; copying one off the computer (a copy on the same disk doesn't survive that disk); restoring by command, before the first `invite`; needing an `invite` when the address changed; RiseUp needing to be connected again when the secret key is new; the drill (`restore` into a throwaway `FD_DB_PATH`). Replace the old "Back up" line.
-- [ ] 2. `.env.example`: `FD_BACKUP_DIR`, a path inside the container that both services must have mounted. `deploy/SETUP.md`: restic stays the off-site copy.
-- [ ] 3. `PRIVACY.md`: exports and automatic copies are not encrypted by the app. CHANGELOG entry with the new test count. Commit.
+- [x] 1. README "Backups and restore": what runs by itself, where, how many are kept; copying one off the computer (a copy on the same disk doesn't survive that disk); restoring by command, before the first `invite`; needing an `invite` when the address changed; RiseUp needing to be connected again when the secret key is new; the drill (`restore` into a throwaway `FD_DB_PATH`). Replace the old "Back up" line.
+- [x] 2. `.env.example`: `FD_BACKUP_DIR`, a path inside the container that both services must have mounted. `deploy/SETUP.md`: restic stays the off-site copy.
+- [x] 3. `PRIVACY.md`: exports and automatic copies are not encrypted by the app. CHANGELOG entry with the new test count. Commit.
 
 ### Task 7: Review, QA, PR
 

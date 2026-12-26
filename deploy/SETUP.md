@@ -82,6 +82,8 @@ sudo cp deploy/finance-backup.service deploy/finance-backup.timer /etc/systemd/s
 sudo systemctl daemon-reload && sudo systemctl enable --now finance-backup.timer
 ```
 
+restic is the encrypted copy kept off the server. The app's own daily copies in `data/backup` (see [Backups and restore](../README.md#backups-and-restore)) are not encrypted and stay on the same disk, so they don't replace it.
+
 Backups are encrypted by restic before they leave the machine. Test a restore once after setup and then each quarter.
 
 ## 7. Bring in your history (optional)
