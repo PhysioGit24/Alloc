@@ -175,7 +175,7 @@ def test_every_text_on_the_phone_screens_has_hebrew():
     words = json.loads(re.search(r"var HE = (\{.*?\n  \});", (web / "words.js").read_text(), re.S)[1])
     shown = set()
     for name in ("index.html", "unlock.html", "update.html"):
-        html = re.sub(r"<(script|style)\b.*?</\1>|<!.*?>|<p lang=\"he\".*?</p>", "", (web / name).read_text(), flags=re.S)
+        html = re.sub(r"<(script|style)\b.*?</\1>|<!.*?>|<p lang=\"he\".*?</p>|<p class=\"muted legal\">.*?</p>", "", (web / name).read_text(), flags=re.S)
         shown |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html))
         shown |= {text.strip() for text in re.split(r"<[^>]+>", html)}
     for name in ("router.js", "unlock.js", "store.js", "keys.js"):

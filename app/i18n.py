@@ -55,6 +55,7 @@ HE = {
     "this month's session": "הפגישה של החודש",
     "{name} set up this app. A good first step is {session}.": "{name} הגדירו את האפליקציה. צעד ראשון טוב הוא {session}.",
     "I understand": "הבנתי", "Tick “I understand” to continue.": "כדי להמשיך, סמנו ״הבנתי״.",
+    "Privacy, terms and accessibility": "פרטיות, תנאים ונגישות",
     # Language setting
     "Language": "שפה", "Each of you picks your own.": "השפה נשמרת בנפרד לכל חשבון.", "Save language": "שמירת השפה",
     # Buckets, portfolios and markets

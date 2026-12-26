@@ -678,3 +678,23 @@ def test_the_language_saved_in_settings_stays_after_signing_out(client):
     client.post("/settings/language", data={"language": "he"}, follow_redirects=False)
     client.app.dependency_overrides.clear()
     assert '<html lang="he" dir="rtl">' in client.get("/login").text
+
+
+def test_legal_pages_are_public_complete_and_linked(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "x.db"))
+    from fastapi.testclient import TestClient
+    from app import main
+    tc = TestClient(main.create_app(), follow_redirects=False)
+    placeholders = []
+    for lang in ("he", "en"):
+        r = tc.get(f"/static/legal/{lang}.html")
+        assert r.status_code == 200
+        page = r.text
+        assert not re.search(r"<style\b|<script(?![^>]*\bsrc=)|<[^>]*\s(?:style|on\w+)\s*=", page, re.I), lang
+        ids = set(re.findall(r'\bid="([^"]+)"', page))
+        assert {"privacy", "terms", "cookies", "accessibility"} <= ids, lang
+        assert set(re.findall(r'href="#([^"]*)"', page)) <= ids, lang
+        placeholders.append(sorted(re.findall(r"\[(?:LAWYER|LEGAL NAME|CONTACT|DOMAIN|DATE)", page)))
+        tc.cookies.set("lang", lang, domain="testserver.local")
+        assert f'href="/static/legal/{lang}.html"' in tc.get("/login").text
+    assert placeholders[0] == placeholders[1]

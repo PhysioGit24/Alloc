@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Getting ready to go online
+
+- Draft privacy policy, terms of use, cookie list and accessibility statement in Hebrew and English, linked before sign-in, on the phone version's first screens and in Settings
+- A plan for putting the phone version online, its reviews, and a list of what each service covers (`docs/plans/deployment.md`, `docs/security-coverage.md`)
+
 ### New look
 
 - A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop, including sign-in, setup and the phone version

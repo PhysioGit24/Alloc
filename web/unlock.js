@@ -14,6 +14,8 @@ function show(id) {
   for (const el of document.querySelectorAll('main > [id]:not(#error)')) el.hidden = el.id !== id;
   // Only before there is an account: after that, the language saved in its Settings wins.
   $('language').hidden = !['add-home', 'new-passphrase', 'orphan', 'restore'].includes(id);
+  // Leaving for the legal pages from a later setup step would restart setup. Gone when opened from Settings.
+  document.querySelector('.legal')?.toggleAttribute('hidden', !['add-home', 'new-passphrase', 'orphan', 'open'].includes(id) || !!restoring);
   $('error').textContent = '';
 }
 
@@ -214,6 +216,8 @@ async function firstStart() {
   });
 }
 
+// Over the open app, leaving for the legal pages would lock it.
+if (settings) document.querySelector('.legal').remove();
 document.querySelectorAll('.close').forEach(button => button.addEventListener('click', () => alloc.close()));
 
 try {

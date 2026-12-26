@@ -114,8 +114,6 @@ def test_per_fund_deposits_replace_the_settings_total_for_their_kind(client):
     assert projection.monthly_deposits(client.db) == 300000  # another line keeps it
     assert deposit("0") == 100000
     assert deposit("") == 400000
-    assert "monthly_deposit" in client.db.execute(
-        "SELECT detail FROM audit_log WHERE action = 'account_saved' ORDER BY id DESC").fetchone()[0]
     client.post("/accounts", data={"name": "new", "bucket": "hishtalmut", "monthly_deposit": "500"})
     assert projection.monthly_deposits(client.db) == 350000
     assert "Monthly deposit" in client.get(f"/accounts/{fund}/edit").text
@@ -163,3 +161,12 @@ def test_find_keeps_to_what_the_bucket_can_hold(conn):
     load(conn)
     assert track_list.find(conn, "10", "hishtalmut") and not track_list.find(conn, "10", "pension")
     assert track_list.find(conn, "1", "pension") and not track_list.find(conn, "1", "hishtalmut")
+
+
+def test_saving_a_deposit_leaves_no_amount_in_the_audit_log(client):
+    client.post("/accounts", data={"name": "p", "bucket": "pension", "monthly_deposit": "4321"})
+    fund = client.db.execute("SELECT id FROM accounts").fetchone()[0]
+    client.post(f"/accounts/{fund}/set", data={"field": "deposit", "value": "8765"})
+    assert client.db.execute("SELECT monthly_deposit FROM accounts").fetchone()[0] == 876500
+    details = [r[0] for r in client.db.execute("SELECT detail FROM audit_log WHERE action = 'account_saved'")]
+    assert len(details) == 2 and not any(n in d for d in details for n in ("monthly_deposit", "4321", "8765"))
