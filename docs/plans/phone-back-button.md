@@ -14,11 +14,13 @@ instead of leaving Alloc.
 - `popstate`: first, an entry with no address (left from before a lock or reload) is passed over with another `back()`,
   never at entry 0. Then check the idle time, do nothing while locked or locking, close the Security screen if it is
   open, and load the remembered address with GET when it is not the one shown. A form is never sent again.
-  While a save is on its way nothing is loaded: its answer, maybe a refusal, adds its entry on top.
+  While a save is on its way, Back or Forward is undone (a new entry for the screen shown, dropping the forward ones),
+  so the history matches the screen whatever the save answers: a new screen, an error, a crash sentence or a download.
+- A new entry also gives the current one this screen's address if it has none: the oldest kept after more than 50.
 - A POST answered without a redirect (an error page) can't be opened again by its address: its entry remembers the screen the form was
   on. `web/boot.py` adds the final `method` to its answer so the router can tell.
-- Security (`/security`) is a layer over the app: opening it adds an entry and drops a screen still on its way, Back
-  closes it, and its Close button closes it and goes back. The copy opened from the "couldn't open your data" banner has
+- Security (`/security`) is a layer over the app: it does not open while a save is on its way. Otherwise opening it
+  adds an entry and drops a screen still on its way, Back closes it, and its Close button closes it and goes back. The copy opened from the "couldn't open your data" banner has
   no entry and just closes. A lock that failed makes the current entry stand for the screen still shown.
 - Lock or reload: the memory is gone but the browser keeps the entries. At start, go back to the first one (out of reach
   after more than about 50, which is why entries with no address are passed over), so Back on the

@@ -14,6 +14,9 @@
   // private things and that list is kept outside the app, so they stay in memory.
   const visited = [];
   const step = () => history.state || 0;
+  // A new entry. The oldest one left after more than 50 screens and a lock never got an address: it gets this screen's.
+  const addEntry = url => { visited[step()] ||= current; history.pushState(step() + 1, ''); visited[step()] = url; };
+  const isSaving = () => saving === latest && answered !== latest;
   if (history.state) history.go(-history.state);  // after a lock or reload the entries are left, the addresses are gone
 
   const fail = message => { status.textContent = 'Failed: ' + message; };
@@ -158,14 +161,13 @@
     const path = url.split(/[?#]/)[0];
     if (path === '/lock') return lock();
     if (path === '/security') {  // a screen of the web layer, not of the app
-      if (opened) { history.pushState(step() + 1, ''); visited[step()] = '/security'; }
-      if (saving !== latest) {  // a screen still on its way must not arrive under it; a save's answer still must
-        answered = ++latest;
-        status.textContent = '';
-      }
+      if (isSaving()) return;  // the save's answer must be seen first
+      answered = ++latest;  // a screen still on its way must not arrive under it
+      status.textContent = '';
+      if (opened) addEntry('/security');
       return showUnlock('#settings');
     }
-    const tap = ++latest, from = step();
+    const tap = ++latest;
     if (method === 'POST') saving = tap;
     status.textContent = 'Loading...';
     return ask(method, url, body, type).then(({ answer, error, plain }) => {
@@ -175,9 +177,9 @@
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
-        // Back pressed meanwhile: a new entry even for the address already shown, or the one Back went to is lost.
-        if (opened && (answer.url !== current || step() !== from)) history.pushState(step() + 1, '');
-        visited[step()] = answer.method === 'POST' ? current : answer.url;  // an address that took a form can't be opened again
+        const address = answer.method === 'POST' ? current : answer.url;  // one that took a form can't be opened again
+        if (opened && answer.url !== current) addEntry(address);
+        else visited[step()] = address;
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
         return true;  // the screen is being replaced
@@ -296,7 +298,11 @@
     if (!unlocked || locking) return;
     lastTap = Date.now();
     if (unlockFrame) closeUnlock();
-    if (answered !== latest && saving === latest) return;  // a save on its way: its answer, maybe a refusal, must be seen
+    // Back or Forward while a save is on its way is undone, so the history matches the screen whatever the answer is.
+    if (isSaving()) {
+      if (visited[step()] !== current) addEntry(current);
+      return;
+    }
     const url = visited[step()] || '/';  // no address: the first entry, before its screen arrived
     // While an answer is on its way, ask again: it must not arrive over the screen Back or Forward went to.
     if (url !== current || answered !== latest) go(url);
