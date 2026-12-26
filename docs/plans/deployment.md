@@ -53,17 +53,28 @@ not go through Cloudflare's proxy: use a DNS-only record.
   and a normal phone still gets its prices.
 - [ ] 3. **Relay on Fly.io.** One always-on machine, a container that isn't root, `HOST=0.0.0.0`,
   `RELAY_ORIGINS=https://app.<domain>`, `RELAY_IP_HEADER=fly-client-ip`, automatic certificate.
+  Needs a relay `Dockerfile` and a `fly.toml`.
   Fly's docs don't say it overwrites a `Fly-Client-IP` header sent by a visitor, so prove it.
   *Test:* another origin, host, port or a raw IP address is refused; a forged address header doesn't
   escape the visitor limits; each price site answers from Frankfurt; no address appears in the logs.
 - [ ] 4. **App files on Cloudflare.** Build with `FD_RELAY_URL=wss://relay.<domain>`. Upload only the files
   the service worker lists, plus `sw.js`: not the wheels or `python_stdlib.zip`. Serve at the root of
-  the address, because the app's pages link to `/static/`. Add the headers below.
-  *Test:* `web/check.js` against the hosted copy, with no CSP errors.
+  the address, because the app's pages link to `/static/`. Add the headers below. Needs a `wrangler` config.
+  - **Blocks the launch:** by default Cloudflare [redirects `.html` addresses](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/).
+    `sw.js` would store the redirects, and a browser refuses to open a page from one. Try
+    `html_handling = "none"`, and check that `/` still opens. If not, store clean copies in `sw.js`.
+  - Keep the headers file out of the service worker's list: Cloudflare doesn't serve it, so the install would fail.
+  - A phone keeps the headers it saved with each file. After changing only a header, change an app file too,
+    so `VERSION` changes and phones fetch everything again.
+
+  *Test:* `web/check.js` runs only against a local copy, so on the hosted one do this by hand, with the
+  browser console open: first open, reload, reopen with no network, unlock, the legal pages, prices.
+  No CSP errors, and `curl -I` shows every header on `/`, `/unlock.html`, `/worker.js` and `/sw.js`.
 - [ ] 5. **Releases.** Protect `main`: pull request and passing checks required, no force push.
   Publish from GitHub Actions with a token that can only deploy this site, after an approval.
-  Record the commit and the `VERSION` in `sw.js`.
-  *Test:* a failing check stops a release; the published files' checksums match a clean build.
+  Build once: the files that were reviewed are the files that get published. Record their checksums,
+  the commit and the `VERSION` in `sw.js`. (Two builds of the same code differ, because zip files hold the time.)
+  *Test:* a failing check stops a release; the published files match the recorded checksums.
 - [ ] 6. **Updates and rollback.** A phone keeps its cached version until every Alloc screen is closed.
   Roll back by publishing the older build again; `sw.js` then differs, so phones take it.
   Database changes only add, so older code must open newer data.
@@ -75,7 +86,8 @@ not go through Cloudflare's proxy: use a DNS-only record.
   *Test:* a written pass or fail for each line on each phone.
 - [ ] 8. **Reviews 1 to 4** below, then fixes.
 - [ ] 9. **Legal pages final.** *Test:* this prints nothing:
-  `grep -rnE '\[(LAWYER|LEGAL NAME|CONTACT|DOMAIN|DATE)' app/static/legal`
+  `grep -rnE '\[(LAWYER|LEGAL NAME|CONTACT|DOMAIN|DATE)|Draft, not|טיוטה' app/static/legal`.
+  Remove "draft" from `PRIVACY.md` and `README.md` too
 - [ ] 10. **Review 5** on the exact build to be published.
 - [ ] 11. **Invited test.** A few couples, told that prices may stop. *Done when:* two weeks with no lost data
   and no open serious problem.
@@ -139,14 +151,14 @@ Who already covers each row is in [security-coverage.md](../security-coverage.md
 | Secrets | Scan the full history, the built phone files and every layer of the container image for keys, home addresses and personal data. Test that no error page or log shows `FD_SECRET_KEY`, `FD_TWELVEDATA_KEY` (it is part of a request address), the RiseUp code or the ntfy token |
 | Sessions | The cookie is `__Host-`, Secure, HttpOnly and SameSite=Strict. A session ends after 12 hours. After signing out, or removing that passkey, the old cookie is refused |
 | Access | List every route from the app itself; each one without a session redirects or refuses, except a written list of public ones. Passkey, invite and RiseUp changes need a sign-in from the last 5 minutes. `FD_LOCAL=1` can't start on a server |
-| Rate limits | Sign-in and registration: 10 failures from one address and 30 in all in 15 minutes. Measure fund lookup and uploads by a signed-in person. Relay: connections, calls and bytes for each visitor, including IPv6 |
+| Rate limits | Sign-in and registration: 10 failures from one address and 30 in all in 15 minutes. Confirm the server sees each visitor's own address in every setup the README describes. Measure fund lookup and uploads by a signed-in person. Relay: connections, calls and bytes for each visitor, including IPv6 |
 | Relay abuse | Only the hosts in `relay/hosts.mjs`, port 443, and our origin. Refuse UDP, raw and private addresses, other protocol modes and paths. Note: a script can fake its origin, so the host list and limits are the real protection |
 | CSRF, CORS, WebSocket | Every change with a missing or foreign `Origin` is refused. No CORS header appears anywhere. An unknown `Host` is refused |
 | Database | Every query with text built in Python is read by hand. Files belong to the app user only. A failure in the middle of a save leaves nothing half-saved. Locked months, balances and the activity log refuse changes. An old database opens in new code |
 | Input and XSS | Script text in names, notes, file names, broker files and price answers is shown as text, in the pages, the charts and the JSON inside pages. Refuse too-large, negative, NaN and infinite numbers |
 | Broker files | Over 5 MB, a member over 20 MB, many members that add up, a bad zip, deeply nested or entity-filled XML, and a wrong file type. Each is refused with a clear message and bounded memory |
 | Headers | Every header on every kind of answer: page, error, static file, `sw.js`, and the hosted copy |
-| Supply chain | Every download is pinned and checksummed. Actions are pinned to commits with the smallest rights. Two clean builds give the same files. Only the owner can publish. Two-step sign-in on GitHub, Cloudflare, Fly.io, the registrar and email |
+| Supply chain | Every download is pinned and checksummed. Actions are pinned to commits with the smallest rights. The reviewed files are the published files. Only the owner can publish. Two-step sign-in on GitHub, Cloudflare, Fly.io, the registrar and email |
 | Monitoring | Failed sign-ins, passkey changes and approvals are logged, with no amounts or raw addresses. Decide if account and goal names, logged today, should go. Access logs are off in every way of starting the app |
 | Backups | Restore a restic backup to an empty machine and sign in. Restore a phone backup on another phone. Write down how long each took |
 
@@ -185,7 +197,7 @@ Who already covers each row is in [security-coverage.md](../security-coverage.md
 - **Tools:** Playwright at 320, 390 and 1280 pixels in both languages, axe for accessibility, a keyboard-only
   pass, VoiceOver and TalkBack, real phones, and one couple who has never seen Alloc.
 - **Done when:** every row has the expected result in both languages, axe finds no serious problem, and a
-  native reader has approved the Hebrew.
+  native reader has approved the Hebrew. Includes: contents links on the legal pages move keyboard focus, not only the view.
 
 | Situation | Expected |
 |---|---|
@@ -258,7 +270,7 @@ some accounts and goals (for example when one is saved); the new totals must not
 | Is the app up, is the relay up | An outside uptime check of `app.<domain>` and the relay's port |
 | Relay load, memory, restarts, traffic | Fly.io's dashboard |
 | App requests and errors, totals | Cloudflare's dashboard |
-| Refused connections and failed connections to a price site | Totals counted in the relay's memory and printed once an hour, with no address |
+| Refused connections and failed connections to a price site | Totals counted in the relay's memory and printed once an hour, with no address. This changes "writes nothing to a log" in `PRIVACY.md` and the comment in `relay/server.mjs`: update both with it |
 | A price site blocks us | A scheduled job that asks each site through the relay for one fixed public item |
 
 The relay can't see that a price site refused a request: that answer is encrypted. Only the scheduled job can.
@@ -272,11 +284,11 @@ nothing for monitoring, and Cloudflare Web Analytics stays off.
 ## Also needed before launch
 
 - [ ] **Landing page** on `<domain>`: what it is, who it's for, privacy in three lines, screenshots with demo data. Hebrew first.
-- [ ] **Search and sharing:** title, description, `lang`, link preview image, canonical address, `hreflang`, `robots.txt` and a site map for the landing page. The app itself asks not to be indexed.
+- [ ] **Search and sharing:** title, description, `lang`, link preview image, canonical address, `hreflang`, `robots.txt` and a site map for the landing page. Nothing asks search engines to skip the app today: add `X-Robots-Tag: noindex` to `app.<domain>`'s headers.
 - [ ] **Manifest and icons:** add `id`, `lang`, `dir` and a description to `web/manifest.webmanifest`; check the icon on iPhone and Android.
 - [ ] **Error pages:** a Hebrew and English page for unknown addresses on Cloudflare, and for a failed first load.
 - [ ] **Domain email:** a contact address that works, with SPF, DKIM and DMARC.
-- [ ] **Security contact:** `/.well-known/security.txt` pointing to the private report form.
+- [ ] **Security contact:** `/.well-known/security.txt` pointing to the private report form. First add `web/`, `relay/` and the hosted addresses to the scope in `SECURITY.md`, and say what testing is allowed on them.
 - [ ] **Deleting data:** the phone version has no "delete everything" button; people must clear the browser's data. Decide whether to add one.
 - [ ] **Accessibility:** results of review 4 go into the statement. Israeli rules ask for [Standard 5568 at level AA](https://he.wikisource.org/wiki/תקנות_שוויון_זכויות_לאנשים_עם_מוגבלות_(התאמות_נגישות_לשירות)). A lawyer checks if the small-business exemption applies: sources give different turnover limits.
 - [ ] **Supported browsers** on the landing page and `update.html`.
