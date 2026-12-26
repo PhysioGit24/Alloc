@@ -152,7 +152,7 @@ def test_the_job_carries_on_past_a_wrongly_shaped_answer(conn, monkeypatch, tmp_
     def fetch(url, headers=None, body=None):
         if "yahoo" in url:
             return chart
-        return "[1]" if "boi.org" in url else '{"month": [1]}' if "cbs" in url else "null"
+        return "[1]" if url.startswith(sources.BOI_URL) else '{"month": [1]}' if "cbs" in url else "null"
     monkeypatch.setattr(sources, "_fetch", fetch)
 
     jobs.daily(conn, full=True)
