@@ -102,7 +102,7 @@ This is for the version that runs with Docker. On a phone, see the next section.
 
 **What runs by itself.** Once a day the `prices` service writes a checked copy of the database to `/data/backup` inside the container, named `alloc-YYYY-MM-DD.db`. It keeps the last 7 days, 4 weeks and 12 months. Settings shows the last good one, and the Overview warns you when it is more than 2 days old, when a copy fails, or when the disk is almost full.
 
-**Keep one somewhere else.** A copy on the same disk doesn't survive that disk. Use the download in Settings (the full database, or CSV files to read elsewhere), or:
+**Keep one somewhere else.** A copy on the same disk doesn't survive that disk. Use the download in Settings (the full database, or CSV files to read elsewhere; it asks you to sign in with your passkey again), or:
 
 ```bash
 docker compose exec app ls /data/backup

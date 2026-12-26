@@ -680,6 +680,7 @@ HE = {
     "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
     "The file couldn't be made. Nothing was changed. Try again.": "לא הצלחנו להכין את הקובץ. שום דבר לא השתנה. נסו שוב.",
+    "After signing in, come back to Settings to download your data.": "אחרי הכניסה, חזרו להגדרות כדי להוריד את הנתונים.",
     "Your data and backups": "הנתונים והגיבויים שלכם",
     "Last good backup: {date}": "הגיבוי התקין האחרון: {date}", "No backup yet": "עדיין אין גיבוי",
     "Download as CSV files": "הורדה כקובצי CSV", "Download the full database": "הורדת מסד הנתונים המלא",

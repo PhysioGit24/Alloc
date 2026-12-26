@@ -1646,6 +1646,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             audit(conn, user["name"], "calculator_rules_saved")
         return RedirectResponse("/calculator", status_code=303)
 
+    def passkey_fresh(request: Request) -> bool:
+        # A session made without a passkey (a sign-in bypass) also looks fresh.
+        return auth.fresh_sign_in(request) and auth.current_passkey(request) is not None
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
@@ -1653,9 +1657,11 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
                   for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
         return render(request, "settings.html", user, values=values, people=people, year=year,
-                      last_backup=backup.last_good(conn)[:10])
+                      last_backup=backup.last_good(conn)[:10], fresh=passkey_fresh(request))
 
-    def send_export(user, kind: str, suffix: str, build) -> FileResponse:
+    def send_export(request: Request, user, kind: str, suffix: str, build):
+        if not passkey_fresh(request):
+            return RedirectResponse("/settings#backups", status_code=303)  # the card asks to sign in again
         handle, path = tempfile.mkstemp(suffix=f".{suffix}")
         os.close(handle)
         try:
@@ -1671,12 +1677,12 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         return FileResponse(path, filename=f"alloc-{db.now()[:10]}.{suffix}", background=BackgroundTask(os.unlink, path))
 
     @app.post("/settings/export/csv")
-    def export_csv(user=Depends(current_user)):
-        return send_export(user, "csv", "zip", backup.export_zip)
+    def export_csv(request: Request, user=Depends(current_user)):
+        return send_export(request, user, "csv", "zip", backup.export_zip)
 
     @app.post("/settings/export/db")
-    def export_db(user=Depends(current_user)):
-        return send_export(user, "database", "db", backup.copy)
+    def export_db(request: Request, user=Depends(current_user)):
+        return send_export(request, user, "database", "db", backup.copy)
 
     # ---- RiseUp --------------------------------------------------------------
 
@@ -1686,10 +1692,6 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     def riseup_back(query: str = ""):
         return RedirectResponse(f"/settings/riseup{query}", status_code=303)
-
-    def riseup_fresh(request: Request) -> bool:
-        # A session made without a passkey (a sign-in bypass) also looks fresh.
-        return auth.fresh_sign_in(request) and auth.current_passkey(request) is not None
 
     @app.get("/settings/riseup", response_class=HTMLResponse)
     def riseup_page(request: Request, user=Depends(current_user)):
@@ -1703,7 +1705,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         return render(
             request, "riseup.html", user, connected=row,
             expires=(date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)).isoformat() if row else None,
-            fresh=riseup_fresh(request), error=error,
+            fresh=passkey_fresh(request), error=error,
             note=riseup.CODE_WORKS.get(request.query_params.get("note")),
             cushion_text=(logic.fmt_money_input(int(own)) or "0") if own else "",
             monthly_expenses=int(db.get_setting(conn, "monthly_expenses")),
@@ -1711,7 +1713,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     @app.post("/settings/riseup/connect")
     def riseup_connect(request: Request, user=Depends(current_user), token: str = Form("")):
-        if not riseup_fresh(request):
+        if not passkey_fresh(request):
             return riseup_back()  # the page asks to sign in again
         token = token.strip()
         if not re.fullmatch(riseup.TOKEN_RULE, token):

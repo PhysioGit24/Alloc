@@ -497,6 +497,13 @@ def _demo(client):
     client.users["Alex"].update(dict(user))
 
 
+@pytest.fixture
+def fresh(monkeypatch):
+    """Signed in with a passkey just now, as in tests/test_riseup_web.py."""
+    monkeypatch.setattr(auth, "fresh_sign_in", lambda request: True)
+    monkeypatch.setattr(auth, "current_passkey", lambda request: 1)
+
+
 def _zip(client) -> dict[str, str]:
     r = client.post("/settings/export/csv")
     assert r.status_code == 200 and re.search(r'filename="alloc-\d{4}-\d\d-\d\d\.zip"', r.headers["content-disposition"])
@@ -520,7 +527,7 @@ def test_every_table_and_integer_column_is_accounted_for(conn):
         assert columns <= {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}, table
 
 
-def test_the_csv_download(client):
+def test_the_csv_download(client, fresh):
     _demo(client)
     c = client.db
     account = c.execute("SELECT id FROM accounts ORDER BY id").fetchone()[0]
@@ -561,7 +568,7 @@ def test_the_csv_download(client):
     assert settings["riseup_cushion"] == "" and settings["years_to_retirement"] == "20"
 
 
-def test_the_database_download_and_the_audit(client, tmp_path, monkeypatch):
+def test_the_database_download_and_the_audit(client, fresh, tmp_path, monkeypatch):
     temp = tmp_path / "temp"
     temp.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(temp))
@@ -582,7 +589,7 @@ def test_the_database_download_and_the_audit(client, tmp_path, monkeypatch):
 @pytest.mark.parametrize("path", ["/settings/export/csv", "/settings/export/db"])
 @pytest.mark.parametrize("error", [OSError("disk full"), sqlite3.OperationalError("locked"),
                                    backup.BackupError("This file is damaged.")], ids=["disk", "database", "check"])
-def test_a_failed_export_leaves_nothing(client, tmp_path, monkeypatch, path, error):
+def test_a_failed_export_leaves_nothing(client, fresh, tmp_path, monkeypatch, path, error):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     before = set(tmp_path.iterdir())
 
@@ -612,9 +619,9 @@ def test_who_can_export(client, tmp_path, monkeypatch, path):
     assert 'id="backups"' not in phone.get("/settings").text
 
 
-def test_the_settings_card(client):
+def test_the_settings_card(client, fresh):
     page = client.get("/settings").text
-    assert 'id="backups"' in page and "No backup yet" in page
+    assert 'id="backups"' in page and "No backup yet" in page and 'action="/passkeys/reauth"' not in page
     assert page.count('<button class="secondary">Download') == 2  # a plain button gets no style and a small tap target
     with db.transaction(client.db):
         db.set_setting(client.db, "backup_last_ok", "2026-03-08T10:00:00+00:00")
@@ -650,3 +657,25 @@ def test_backup_refuses_to_write_over_the_live_database(conn, tmp_path):
             cli.main(["backup", str(dest)])
         assert err.value.code == "That is the live database. Choose another file."
     assert link.is_symlink() and conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 2000
+
+
+@pytest.mark.parametrize("missing", ["fresh_sign_in", "current_passkey"], ids=["old_sign_in", "no_passkey"])
+def test_the_downloads_ask_for_a_fresh_passkey_sign_in(client, fresh, monkeypatch, missing):
+    monkeypatch.setattr(auth, missing, lambda request: None)
+    built = []
+    monkeypatch.setattr(backup, "export_zip", lambda *a: built.append(a))
+    monkeypatch.setattr(backup, "copy", lambda *a: built.append(a))
+    for path in ("/settings/export/csv", "/settings/export/db"):
+        r = client.post(path, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/settings#backups" and "content-disposition" not in r.headers
+    assert not built and not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'data_exported'").fetchone()
+    for language, words in (("en", ("For safety, sign in again first.", "Sign out and sign in again",
+                                    "After signing in, come back to Settings to download your data.", "No backup yet",
+                                    "These files are not encrypted.", "Automatic copies are kept on this computer.")),
+                            ("he", ("מטעמי בטיחות, היכנסו קודם מחדש.", "יציאה וכניסה מחדש",
+                                    "אחרי הכניסה, חזרו להגדרות כדי להוריד את הנתונים.", "עדיין אין גיבוי"))):
+        client.users["Alex"]["language"] = language
+        page = client.get("/settings").text
+        assert 'action="/passkeys/reauth"' in page and 'action="/settings/export/' not in page
+        for word in words:
+            assert word in page, word

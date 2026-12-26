@@ -36,6 +36,7 @@
 | When | In `jobs.daily`, before any fetching, once per UTC day; a failed one is retried on the next hourly run. |
 | Nearly full | Free space under the larger of 1 GB and 3 times the database size, on the data folder's or the backup folder's disk. |
 | Alerts page | There isn't a separate one: alerts are listed on the Overview, and that's where these appear. |
+| Who can download | A signed-in member who signed in with a passkey in the last few minutes (the same check as connecting RiseUp); otherwise the card asks to sign in again. |
 | `STATUS.md` | Not in this repository. `CHANGELOG.md` holds the changes and the test count, as in earlier plans. |
 
 ## Review focus
