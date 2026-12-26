@@ -1,9 +1,11 @@
 import csv
 import io
+import os
 import re
 import shutil
 import sqlite3
 import tempfile
+import time
 import zipfile
 from collections import Counter
 from datetime import date, timedelta
@@ -617,3 +619,31 @@ def test_the_settings_card(client):
     client.users["Alex"]["language"] = "he"
     page = client.get("/settings").text
     assert "הגיבוי התקין האחרון: 8 במרץ 2026" in page and "Download" not in page
+
+
+def test_temporary_files_of_a_killed_run_are_removed_after_a_day(conn, monkeypatch):
+    _user(conn)
+    backup.folder().mkdir()
+    old = [backup.folder() / f".alloc-dead.tmp{s}" for s in ("", "-wal", "-shm", "-journal")]
+    young, other = backup.folder() / ".alloc-running.tmp", backup.folder() / ".other.tmp"
+    for path in old + [young, other]:
+        path.write_bytes(b"x")
+    for path in old + [other]:
+        os.utime(path, (time.time() - 90000,) * 2)
+    seen = []
+    sound = backup.check
+    monkeypatch.setattr(backup, "check", lambda path: seen.append(os.path.basename(path)) or sound(path))
+    backup.run_daily(conn)
+    assert not any(p.exists() for p in old) and young.exists() and other.exists()
+    assert seen[0].startswith(".alloc-") and seen[0].endswith(".tmp")
+
+
+def test_backup_refuses_to_write_over_the_live_database(conn, tmp_path):
+    _fill(conn)
+    link = tmp_path / "link.db"
+    link.symlink_to(tmp_path / "t.db")
+    for dest in (tmp_path / "t.db", link):
+        with pytest.raises(SystemExit) as err:
+            cli.main(["backup", str(dest)])
+        assert err.value.code == "That is the live database. Choose another file."
+    assert link.is_symlink() and conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 2000

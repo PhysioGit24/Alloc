@@ -120,7 +120,18 @@ docker compose restart app
 
 Your old passkeys work if the app has the same address. If the address changed, run `docker compose exec app python -m app.cli invite <name>` with a name from the backup. The secret key is not part of a backup, so with a new key, connect RiseUp again.
 
-**Try it once.** This loads a copy into a throwaway database, compares the row counts and leaves your data alone:
+**Go back to a copy.** For an app that already has data, after a bad import or a damaged database. Everything entered after that copy is gone from the app. Stop it, move the current database aside, load the copy and start again (`docker compose run --rm --no-deps app ls /data/backup` lists the copies):
+
+```bash
+docker compose stop
+docker compose run --rm --no-deps app sh -c 'd=/data/aside-$(date +%Y%m%d-%H%M%S); mkdir "$d" && for f in /data/finance.db /data/finance.db-wal /data/finance.db-shm; do [ ! -e "$f" ] || mv "$f" "$d/"; done; ls -d "$d"'
+docker compose run --rm --no-deps app python -m app.cli restore /data/backup/alloc-YYYY-MM-DD.db
+docker compose up -d
+```
+
+The secret key and the copies stay where they are. The second command prints the folder that now holds the old database. Once the app shows what you expect, delete it: `docker compose run --rm --no-deps app rm -r /data/aside-...` with that name. Never use `docker compose down -v` for any of this: it deletes the volume, and the copies in it.
+
+**Try it once.** This loads a copy into a throwaway database, prints the row counts and leaves your data alone:
 
 ```bash
 docker compose exec -T app sh -c 'cat > /tmp/restore.db && FD_DB_PATH=/tmp/drill/finance.db python -m app.cli restore /tmp/restore.db; s=$?; rm -rf /tmp/restore.db /tmp/drill; exit $s' < alloc-YYYY-MM-DD.db

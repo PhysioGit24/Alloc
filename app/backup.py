@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -124,7 +125,7 @@ def check(path) -> dict[str, int]:
 def copy(conn, dest) -> dict[str, int]:
     """A consistent, checked, private copy of a live database. `dest` is replaced only by a good one."""
     dest = Path(dest)
-    handle, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=dest.parent)  # created 0600
+    handle, tmp = tempfile.mkstemp(prefix=".alloc-", suffix=".tmp", dir=dest.parent)  # created 0600
     os.close(handle)
     try:
         with contextlib.closing(sqlite3.connect(tmp)) as out:
@@ -252,6 +253,9 @@ def last_good(conn) -> str:
 def _daily_copy(conn) -> None:
     directory = folder()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for left in directory.glob(".alloc-*.tmp*"):  # a killed run leaves a full copy behind
+        if left.stat().st_mtime < time.time() - 86400:  # a younger one may be another copy at work
+            left.unlink(missing_ok=True)
     today = date.fromisoformat(now()[:10])
     dest = directory / f"alloc-{today}.db"
     copy(conn, dest)

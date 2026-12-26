@@ -119,6 +119,8 @@ def cmd_load_holdings(conn, args):
 
 def cmd_backup(conn, args):
     """Consistent copy of the live database (safe while the app runs)."""
+    if os.path.exists(args.path) and os.path.samefile(args.path, db.db_path()):
+        sys.exit("That is the live database. Choose another file.")
     try:
         backup.copy(conn, args.path)
     except backup.BackupError as exc:
