@@ -31,7 +31,7 @@ The order of a save and of a restore stays as it is, because the rename is one s
 - [x] 3. `web/compat.js`, `web/update.html`, `web/words.js`: 17.0 in place of 16.4.
 - [x] 4. `.github/workflows/tests.yml`: install WebKit and run the check.
 - [x] 5. `CHANGELOG.md`: one phrase in the phone version's first line.
-- [ ] 6. All browser checks on a fresh build, review, PR.
+- [x] 6. All browser checks on a fresh build, review, PR.
 
 ## The check
 
