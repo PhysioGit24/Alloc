@@ -54,5 +54,15 @@
   <label>{{ _('Alert when one market is above (% of all your money)') }} <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
   <button class="primary">{{ _('Save') }}</button>
 </form>
+{% if not LOCAL_MODE %}
+<section class="card stack" id="backups">
+  <h2>{{ _('Your data and backups') }}</h2>
+  <p>{% if last_backup %}{{ _('Last good backup: {date}', date=last_backup|date_label) }}{% else %}{{ _('No backup yet') }}{% endif %}</p>
+  <form method="post" action="/settings/export/csv"><button>{{ _('Download as CSV files') }}</button></form>
+  <form method="post" action="/settings/export/db"><button>{{ _('Download the full database') }}</button></form>
+  <p class="muted">{{ _('These files are not encrypted. Anyone who has one can read all your data.') }}</p>
+  <p class="muted">{{ _('Automatic copies are kept on this computer. Save one somewhere else too.') }}</p>
+</section>
+{% endif %}
 {% include "_disclaimer.html" %}
 {% endblock %}

@@ -1,11 +1,14 @@
-"""Checked copies of the database: the daily one, which old ones to keep, and loading one back."""
+"""Checked copies of the database: the daily one, which old ones to keep, loading one back, and the CSV export."""
 import contextlib
+import csv
+import io
 import os
 import re
 import shutil
 import sqlite3
 import sys
 import tempfile
+import zipfile
 from datetime import date
 from pathlib import Path
 
@@ -24,6 +27,43 @@ NOT_LOADED = "The backup couldn't be loaded, so nothing was changed."
 PUBLIC_TABLES = {"market_data", "fx", "source_status", "price_runs", "fund_list", "fund_fees", "fund_tracks"}
 MAY_HAVE_ROWS = PUBLIC_TABLES | {"settings", "alerts", "audit_log"}
 NOT_RESTORED = {"login_sessions", "auth_challenges", "invites"}  # an old sign-in or link must not come back
+
+# export_zip(): sign-in secrets and half-typed drafts stay out.
+LEFT_OUT = {"credentials", "invites", "login_sessions", "auth_challenges", "riseup_connection"}
+# Columns (and, below, settings) that hold agorot, written out as shekels.
+MONEY = {
+    "accounts": {"monthly_deposit", "unit_price", "invested", "invested_fx", "tracked_basis"},
+    "holdings": {"unit_price"},
+    "trades": {"amount", "fee"},
+    "goals": {"target_amount"},
+    "sessions": {"savings_amount"},
+    "allocations": {"amount"},
+    "withdrawals": {"amount"},
+    "snapshots": {"balance"},
+    "transfers": {"amount"},
+    "net_values": {"value"},
+}
+MONEY_SETTINGS = {"monthly_expenses", "hishtalmut_monthly", "pension_monthly_contribution", "calc_fee",
+                  "calc_min_trade", "calc_reserve", "surtax_threshold", "riseup_cushion"}
+MONEY_SETTING_PREFIXES = ("income_", "other_income_")
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")  # a spreadsheet would run these
+
+README = """Your Alloc data, one CSV file per table (UTF-8, comma separated, first row is the column names).
+
+- Money is in shekels with two decimals (agorot). accounts.invested_fx is in the fund's own currency, not shekels.
+- In settings.csv the value is shekels for: {money_settings}, and keys starting with {prefixes}.
+- sessions.answers and transfers.applied are JSON, kept as stored: amounts inside them are in agorot.
+- Dates and times are ISO 8601. An empty cell means there is no value.
+- A text cell that starts with = + - @, a tab or a return has a ' added in front, so that a
+  spreadsheet doesn't run it as a formula.
+
+Left out: the tables {left_out} (passkeys, sign-ins, invite links and the RiseUp code), and the
+settings setup_draft and broker_import:* (unfinished forms).
+
+These files are not encrypted. Anyone who has them can read all your data.
+
+Tables and columns:
+"""
 
 
 class BackupError(Exception):
@@ -151,6 +191,46 @@ def _load(conn, source) -> dict[str, int]:
             raise BackupError(NOT_LOADED)
         audit(conn, "server", "backup_restored", {"rows": sum(counts.values()), "tables": len(counts)})
     return counts
+
+
+def _cell(value, money: bool):
+    if money and value not in (None, ""):
+        agorot = int(value)
+        return f"{'-' if agorot < 0 else ''}{abs(agorot) // 100}.{abs(agorot) % 100:02d}"
+    if isinstance(value, str) and value.startswith(FORMULA_STARTS):
+        return "'" + value
+    return value
+
+
+def export_zip(conn, dest) -> None:
+    readme = README.format(money_settings=", ".join(sorted(MONEY_SETTINGS)),
+                           prefixes=" or ".join(MONEY_SETTING_PREFIXES), left_out=", ".join(sorted(LEFT_OUT)))
+    conn.execute("BEGIN")  # every table from the same moment, even while the price job writes
+    try:
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as out:
+            tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+                                                 "AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+            for table in tables:
+                if table in LEFT_OUT:
+                    continue
+                columns = [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')]
+                text = io.StringIO()
+                writer = csv.writer(text)
+                writer.writerow(columns)
+                for row in conn.execute(f'SELECT * FROM "{table}"'):
+                    money = MONEY.get(table, set())
+                    if table == "settings":
+                        key = row["key"]
+                        if key == "setup_draft" or key.startswith("broker_import:"):
+                            continue
+                        if key in MONEY_SETTINGS or key.startswith(MONEY_SETTING_PREFIXES):
+                            money = {"value"}
+                    writer.writerow([_cell(row[c], c in money) for c in columns])
+                out.writestr(f"{table}.csv", text.getvalue().encode("utf-8-sig"))
+                readme += f"\n{table}.csv: {', '.join(columns)}"
+            out.writestr("README.txt", readme + "\n")
+    finally:
+        conn.rollback()
 
 
 def keep(days: list[date]) -> set[date]:

@@ -1,6 +1,10 @@
+import csv
+import io
 import re
 import shutil
 import sqlite3
+import tempfile
+import zipfile
 from collections import Counter
 from datetime import date, timedelta
 
@@ -430,3 +434,140 @@ def test_a_path_that_cannot_be_used_is_one_line(conn, tmp_path):
         with pytest.raises(SystemExit) as err:
             cli.main(command)
         assert isinstance(err.value.code, str) and "\n" not in err.value.code, command
+
+
+# Task 4: exports from Settings
+
+NOT_MONEY = {  # integer columns that are IDs, flags and counts
+    "id", "user_id", "account_id", "holding_id", "session_id", "item_id", "active", "done", "estimated", "notified",
+    "fetched", "total",
+}
+
+
+def _demo(client):
+    client.db.execute("DELETE FROM users")
+    client.db.commit()
+    seed_demo.seed(client.db)
+    user = client.db.execute("SELECT id, name, language FROM users ORDER BY id").fetchone()
+    client.users["Alex"].update(dict(user))
+
+
+def _zip(client) -> dict[str, str]:
+    r = client.post("/settings/export/csv")
+    assert r.status_code == 200 and re.search(r'filename="alloc-\d{4}-\d\d-\d\d\.zip"', r.headers["content-disposition"])
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert all(z.read(n).startswith(b"\xef\xbb\xbf") for n in z.namelist() if n.endswith(".csv"))
+        return {n: z.read(n).decode("utf-8-sig") for n in z.namelist()}
+
+
+def _table(files, name) -> list[dict]:
+    return list(csv.DictReader(io.StringIO(files[f"{name}.csv"])))
+
+
+def test_every_table_and_integer_column_is_accounted_for(conn):
+    for table in _rows(conn):
+        if table in backup.LEFT_OUT:
+            continue
+        for r in conn.execute(f"PRAGMA table_info({table})").fetchall():
+            if r["type"] == "INTEGER":
+                assert r["name"] in backup.MONEY.get(table, set()) or r["name"] in NOT_MONEY, f"{table}.{r['name']}"
+    for table, columns in backup.MONEY.items():
+        assert columns <= {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}, table
+
+
+def test_the_csv_download(client):
+    _demo(client)
+    c = client.db
+    account = c.execute("SELECT id FROM accounts ORDER BY id").fetchone()[0]
+    with db.transaction(c):
+        c.execute("UPDATE accounts SET name = 'קרן, שלנו', institution = '=1+1', track = '-x' WHERE id = ?", (account,))
+        for n, balance in ((1, -5), (2, 123456)):
+            c.execute("INSERT INTO snapshots (id, account_id, date, balance, created_at) VALUES (?, ?, '2026-01-01', ?, 'x')",
+                      (n, account, balance))
+        c.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) "
+                  "VALUES (?, 'cred-secret', 'key-secret', 'x')", (client.users["Alex"]["id"],))
+        c.execute("INSERT INTO invites VALUES ('invite-hash', 'x', 'x', 0)")
+        c.execute("INSERT INTO login_sessions (token_hash, user_id, created_at, expires_at) VALUES ('token-hash', ?, 'x', 'x')",
+                  (client.users["Alex"]["id"],))
+        c.execute("INSERT INTO auth_challenges VALUES ('handle-hash', 'login', 'challenge-secret', NULL, 'x')")
+        c.execute("INSERT INTO riseup_connection VALUES (1, 'riseup-secret', 'x', 'x')")
+        for key, value in {"setup_draft": "draft-secret", "broker_import:1": "import-secret", "riseup_cushion": "",
+                           "calc_fee": "5", "income_2026": "25000000", "other_income_2026_1": "7"}.items():
+            db.set_setting(c, key, value)
+    files = _zip(client)
+    tables = set(_rows(c))
+    assert set(files) == {"README.txt"} | {f"{t}.csv" for t in tables - backup.LEFT_OUT}
+    everything = "".join(files.values())
+    for secret in ("cred-secret", "key-secret", "invite-hash", "token-hash", "handle-hash", "challenge-secret",
+                   "riseup-secret", "draft-secret", "import-secret"):
+        assert secret not in everything, secret
+    for table in tables:
+        assert table in files["README.txt"]
+        for r in c.execute(f"PRAGMA table_info({table})"):
+            assert table in backup.LEFT_OUT or r["name"] in files["README.txt"]
+    balances = {r["id"]: r["balance"] for r in _table(files, "snapshots")}
+    assert balances["1"] == "-0.05" and balances["2"] == "1234.56"
+    row = next(r for r in _table(files, "accounts") if r["id"] == str(account))
+    assert row["name"] == "קרן, שלנו" and row["institution"] == "'=1+1" and row["track"] == "'-x" and row["shares"] == ""
+    settings = {r["key"]: r["value"] for r in _table(files, "settings")}
+    assert "setup_draft" not in settings and "broker_import:1" not in settings
+    assert settings["monthly_expenses"] == "15000.00" and settings["calc_fee"] == "0.05"
+    assert settings["income_2026"] == "250000.00" and settings["other_income_2026_1"] == "0.07"
+    assert settings["riseup_cushion"] == "" and settings["years_to_retirement"] == "20"
+
+
+def test_the_database_download_and_the_audit(client, tmp_path, monkeypatch):
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+    _demo(client)
+    before = client.db.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
+    r = client.post("/settings/export/db")
+    assert r.status_code == 200 and re.search(r'filename="alloc-\d{4}-\d\d-\d\d\.db"', r.headers["content-disposition"])
+    assert r.headers["cache-control"] == "no-store"
+    path = tmp_path / "got.db"
+    path.write_bytes(r.content)
+    assert backup.check(path)["accounts"] == 8
+    _zip(client)
+    added = [tuple(r) for r in client.db.execute("SELECT action, detail FROM audit_log ORDER BY id LIMIT -1 OFFSET ?", (before,))]
+    assert added == [("data_exported", '{"format": "database"}'), ("data_exported", '{"format": "csv"}')]
+    assert list(temp.iterdir()) == []
+
+
+@pytest.mark.parametrize("path", ["/settings/export/csv", "/settings/export/db"])
+def test_a_failed_export_leaves_nothing(client, tmp_path, monkeypatch, path):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    before = set(tmp_path.iterdir())
+
+    def broken(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(backup, "export_zip" if path.endswith("csv") else "copy", broken)
+    with pytest.raises(OSError):
+        client.post(path)
+    assert set(tmp_path.iterdir()) == before
+    assert not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'data_exported'").fetchone()
+
+
+@pytest.mark.parametrize("path", ["/settings/export/csv", "/settings/export/db"])
+def test_who_can_export(client, tmp_path, monkeypatch, path):
+    assert client.post(path, headers={"Origin": "http://evil.example"}).status_code == 403
+    client.app.dependency_overrides.clear()  # signed out
+    r = client.post(path, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login" and "content-disposition" not in r.headers
+    monkeypatch.setenv("FD_LOCAL", "1")
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "phone.db"))
+    phone = TestClient(main.create_app(), headers={"Origin": "http://testserver"})
+    assert phone.post(path).status_code == 404
+    assert 'id="backups"' not in phone.get("/settings").text
+
+
+def test_the_settings_card(client):
+    page = client.get("/settings").text
+    assert 'id="backups"' in page and "No backup yet" in page
+    with db.transaction(client.db):
+        db.set_setting(client.db, "backup_last_ok", "2026-03-08T10:00:00+00:00")
+    assert "Last good backup: 8 Mar 2026" in client.get("/settings").text
+    client.users["Alex"]["language"] = "he"
+    page = client.get("/settings").text
+    assert "הגיבוי התקין האחרון: 8 במרץ 2026" in page and "Download" not in page

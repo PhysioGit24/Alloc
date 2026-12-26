@@ -122,8 +122,8 @@ Message: `This app already has data. A backup can only be loaded into an empty o
 - Each export writes audit action `data_exported` with `{"format": "csv"}` or `{"format": "database"}`, only once the file is ready.
 - Settings card, `id="backups"`: heading `Your data and backups`; `Last good backup: {date}` or `No backup yet`; buttons `Download as CSV files` and `Download the full database`; the line `These files are not encrypted. Anyone who has one can read all your data.`; and `Automatic copies are kept on this computer. Save one somewhere else too.`
 
-- [ ] 1. Failing tests: every table is either in the ZIP or on the left-out list; every INTEGER column is in `MONEY` or in a test list of IDs, flags and counts, so a new column can't be missed; `-5` agorot is `-0.05` and `123456` is `1234.56`; Hebrew and a comma survive; a name `=1+1` is prefixed; no token, key or hash appears in the ZIP; the downloaded database passes `check`; each export adds one audit row with no amounts; signed-out POSTs go to `/login` and give no file; a wrong Origin gets 403; 404 in local mode; the Settings page in Hebrew has no English left.
-- [ ] 2. Implement; tests pass; commit.
+- [x] 1. Failing tests: every table is either in the ZIP or on the left-out list; every INTEGER column is in `MONEY` or in a test list of IDs, flags and counts, so a new column can't be missed; `-5` agorot is `-0.05` and `123456` is `1234.56`; Hebrew and a comma survive; a name `=1+1` is prefixed; no token, key or hash appears in the ZIP; the downloaded database passes `check`; each export adds one audit row with no amounts; signed-out POSTs go to `/login` and give no file; a wrong Origin gets 403; 404 in local mode; the Settings page in Hebrew has no English left.
+- [x] 2. Implement; tests pass; commit.
 
 ### Task 5: Phone version
 

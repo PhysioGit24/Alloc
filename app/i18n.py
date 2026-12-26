@@ -679,6 +679,13 @@ HE = {
     "Card purchases billed after {date}": "קניות בכרטיס שיחויבו אחרי {date}",
     "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
+    "Your data and backups": "הנתונים והגיבויים שלכם",
+    "Last good backup: {date}": "הגיבוי התקין האחרון: {date}", "No backup yet": "עדיין אין גיבוי",
+    "Download as CSV files": "הורדה כקובצי CSV", "Download the full database": "הורדת מסד הנתונים המלא",
+    "These files are not encrypted. Anyone who has one can read all your data.":
+        "הקבצים האלה לא מוצפנים. כל מי שמחזיק באחד מהם יכול לקרוא את כל הנתונים שלכם.",
+    "Automatic copies are kept on this computer. Save one somewhere else too.":
+        "עותקים אוטומטיים נשמרים במחשב הזה. כדאי לשמור אחד גם במקום אחר.",
     "There is no backup yet.": "עדיין אין גיבוי.",
     "The latest backup didn't work. It is tried again every hour.": "הגיבוי האחרון לא הצליח. ננסה שוב בכל שעה.",
     "The disk that holds your data or backups is almost full.": "הדיסק שבו נמצאים הנתונים או הגיבויים כמעט מלא.",

@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sys
+import tempfile
 import time
 from contextlib import asynccontextmanager, suppress
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
@@ -17,15 +18,16 @@ from types import SimpleNamespace
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
+from . import alerts, auth, backup, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, percents, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
@@ -218,7 +220,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             if sent != auth.origin():
                 return PlainTextResponse("Cross-origin request blocked.", status_code=403)
         if local and (request.url.path.split("/")[1] in ("login", "register", "auth", "passkeys")
-                      or request.url.path.startswith("/settings/riseup")):
+                      or request.url.path.startswith(("/settings/riseup", "/settings/export/"))):
             return PlainTextResponse("Not Found", status_code=404)
         request.state.db = conn
         # Static assets never touch `conn`, so they don't need to queue behind
@@ -1649,7 +1651,28 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         year = date.today().year
         people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
                   for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
-        return render(request, "settings.html", user, values=values, people=people, year=year)
+        return render(request, "settings.html", user, values=values, people=people, year=year,
+                      last_backup=backup.last_good(conn)[:10])
+
+    def send_export(user, kind: str, suffix: str, build) -> FileResponse:
+        handle, path = tempfile.mkstemp(suffix=f".{suffix}")
+        os.close(handle)
+        try:
+            build(conn, path)
+            with transaction(conn):
+                audit(conn, user["name"], "data_exported", {"format": kind})
+        except BaseException:
+            os.unlink(path)
+            raise
+        return FileResponse(path, filename=f"alloc-{db.now()[:10]}.{suffix}", background=BackgroundTask(os.unlink, path))
+
+    @app.post("/settings/export/csv")
+    def export_csv(user=Depends(current_user)):
+        return send_export(user, "csv", "zip", backup.export_zip)
+
+    @app.post("/settings/export/db")
+    def export_db(user=Depends(current_user)):
+        return send_export(user, "database", "db", backup.copy)
 
     # ---- RiseUp --------------------------------------------------------------
 
