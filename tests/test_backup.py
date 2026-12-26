@@ -12,7 +12,7 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from app import alerts, backup, cli, db, estimates, i18n, jobs, main
+from app import alerts, auth, backup, cli, db, estimates, i18n, jobs, main
 from scripts import seed_demo
 
 DAMAGED = "This file is damaged."
@@ -375,6 +375,20 @@ def test_restore_needs_an_empty_app(conn, tmp_path, monkeypatch, statement):
     assert err.value.code == NOT_EMPTY and _rows(new) == before
 
 
+def test_signing_in_or_inviting_first_does_not_block_a_restore(conn, tmp_path, monkeypatch):
+    with db.transaction(conn):
+        conn.execute("INSERT INTO invites VALUES ('old-link', 'Demo One', 'x', 0)")
+    path = _backup_of_demo(conn, tmp_path)
+    new = _new_app(tmp_path, monkeypatch)
+    auth.create_invite(new, "Demo One")
+    with db.transaction(new):
+        new.execute("INSERT INTO auth_challenges VALUES ('h', 'login', 'c', NULL, 'x')")
+    invite = [tuple(r) for r in new.execute("SELECT * FROM invites")]
+    assert backup.restore(new, path)["users"] == 2
+    assert [tuple(r) for r in new.execute("SELECT * FROM invites")] == invite
+    assert new.execute("SELECT COUNT(*) FROM auth_challenges").fetchone()[0] == 1
+
+
 @BAD
 def test_restore_refuses_a_bad_file(conn, tmp_path, monkeypatch, damage, message):
     _fill(conn)
@@ -535,16 +549,21 @@ def test_the_database_download_and_the_audit(client, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("path", ["/settings/export/csv", "/settings/export/db"])
-def test_a_failed_export_leaves_nothing(client, tmp_path, monkeypatch, path):
+@pytest.mark.parametrize("error", [OSError("disk full"), sqlite3.OperationalError("locked"),
+                                   backup.BackupError("This file is damaged.")], ids=["disk", "database", "check"])
+def test_a_failed_export_leaves_nothing(client, tmp_path, monkeypatch, path, error):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     before = set(tmp_path.iterdir())
 
     def broken(*args):
-        raise OSError("disk full")
+        raise error
 
     monkeypatch.setattr(backup, "export_zip" if path.endswith("csv") else "copy", broken)
-    with pytest.raises(OSError):
-        client.post(path)
+    r = client.post(path)
+    assert r.status_code == 503 and "content-disposition" not in r.headers
+    assert "The file couldn&#39;t be made. Nothing was changed. Try again." in r.text and str(error) not in r.text
+    client.cookies.set("lang", "he", domain="testserver.local")  # the error page reads the session, not the override
+    assert "לא הצלחנו להכין את הקובץ" in client.post(path).text
     assert set(tmp_path.iterdir()) == before
     assert not client.db.execute("SELECT 1 FROM audit_log WHERE action = 'data_exported'").fetchone()
 

@@ -23,10 +23,10 @@ UNREADABLE = "That file couldn't be read."
 NOT_EMPTY = "This app already has data. A backup can only be loaded into an empty one."
 NOT_LOADED = "The backup couldn't be loaded, so nothing was changed."
 
-# restore(): public data, settings and alerts don't make an app "used"; every other table does.
+# restore(): every table but these makes an app "used".
 PUBLIC_TABLES = {"market_data", "fx", "source_status", "price_runs", "fund_list", "fund_fees", "fund_tracks"}
-MAY_HAVE_ROWS = PUBLIC_TABLES | {"settings", "alerts", "audit_log"}
 NOT_RESTORED = {"login_sessions", "auth_challenges", "invites"}  # an old sign-in or link must not come back
+MAY_HAVE_ROWS = PUBLIC_TABLES | NOT_RESTORED | {"settings", "alerts", "audit_log"}
 
 # export_zip(): sign-in secrets and half-typed drafts stay out.
 LEFT_OUT = {"credentials", "invites", "login_sessions", "auth_challenges", "riseup_connection"}

@@ -26,7 +26,7 @@
 | --- | --- |
 | Schema version | `db.SCHEMA_VERSION = 1`, stored as `PRAGMA user_version` by `init()`, only ever raised. Backups made before this have 0 and are accepted. |
 | Newer-version file | Refused if its `user_version` is higher, or it has a table, column, trigger, view or index this version doesn't know (so a forgotten bump is still caught). No column has ever been dropped, so old files pass. |
-| "Empty app" | Zero rows in every table except public data (`market_data`, `fx`, `source_status`, `price_runs`, `fund_list`, `fund_fees`, `fund_tracks`), `settings`, `alerts` and `audit_log`; no people yet, and no `setup_draft` setting. A future table counts as data by default. |
+| "Empty app" | Zero rows in every table except public data (`market_data`, `fx`, `source_status`, `price_runs`, `fund_list`, `fund_fees`, `fund_tracks`), `settings`, `alerts`, `audit_log` and the sign-in tables that aren't restored (`login_sessions`, `auth_challenges`, `invites`), so signing in or running `invite` first doesn't block it; no people yet, and no `setup_draft` setting. A future table counts as data by default. |
 | Who you are after a restore | Restore comes before `invite`. Old passkeys work if the address is the same; otherwise `invite <name from the backup>` adds one. |
 | Cut on 2026-12-26 (agreed) | Restoring from the setup screen, and a separate drill script: the drill is `restore` into a throwaway `FD_DB_PATH`. |
 | Not restored | `login_sessions`, `auth_challenges`, `invites` (an old sign-in or link must not come back) and `backup_*` settings. |

@@ -6,6 +6,7 @@ import math
 import os
 import re
 import secrets
+import sqlite3
 import sys
 import tempfile
 import time
@@ -1661,8 +1662,11 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             build(conn, path)
             with transaction(conn):
                 audit(conn, user["name"], "data_exported", {"format": kind})
-        except BaseException:
+        except BaseException as exc:
             os.unlink(path)
+            if isinstance(exc, (OSError, sqlite3.Error, backup.BackupError)):
+                print(f"export failed: {type(exc).__name__}", file=sys.stderr)
+                raise HTTPException(503, "The file couldn't be made. Nothing was changed. Try again.") from exc
             raise
         return FileResponse(path, filename=f"alloc-{db.now()[:10]}.{suffix}", background=BackgroundTask(os.unlink, path))
 
