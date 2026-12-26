@@ -93,7 +93,7 @@ async def request(method: str, url: str, body, content_type: str, tap=None) -> d
             if status not in (301, 302, 303, 307, 308):
                 break
             url, method, sent = headers[b"location"].decode(), "GET", b""
-        return {"status": status, "url": url, "content": content,
+        return {"status": status, "url": url, "method": method, "content": content,
                 "type": headers.get(b"content-type", b"").decode(),
                 "disposition": headers.get(b"content-disposition", b"").decode("latin-1")}
 
