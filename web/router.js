@@ -251,7 +251,11 @@
 
   frame.onload = () => {
     // Before the unlock it is the browser's own doing: going back to the first entry at start loads the frame too.
-    if (!unlocked) return;
+    // Firefox puts the screen that entry showed back into it, and nothing may show or stay behind the lock.
+    if (!unlocked) {
+      if (frame.contentDocument?.body?.childElementCount) frame.srcdoc = '';
+      return;
+    }
     let at, lost;
     try {
       at = frame.contentWindow.location;
