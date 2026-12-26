@@ -308,6 +308,17 @@ try {
   await back('/settings');
   console.log('OK Security drops the screen still on its way');
 
+  await s.app.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+    '<form method="post" action="/accounts/999999/set"><input type="hidden" name="field" value="name"><button id="bad">bad</button></form>'));
+  held = hold();
+  await s.app.locator('#bad').click();
+  await s.app.locator('main a[href="/security"]').click();
+  await s.gate.locator('#open .close').click();
+  await held;
+  await shows('/accounts/999999/set');
+  assert.equal(await overlay.count(), 0);
+  console.log('OK a save refused while Security opens still shows the refusal');
+
   await tap('.tabbar a[href="/more"]', '/more');
   await tap('main a[href="/accounts"]', '/accounts');
   await tap(`a[href="${fund}"]`, fund);
@@ -326,6 +337,19 @@ try {
   await shows(`${fund}?saved=1`);
   assert.equal(await named(), 'Held once');
   assert.equal(await page.evaluate(() => window.posts), 1, 'sent once');
+  // Again from a saved fund page: the answer comes back to the address already shown.
+  await back('/accounts');
+  await tap(`a[href="${fund}"]`, fund);
+  await rename('Held twice');
+  await line.locator('summary').click();
+  await line.locator('input:not([type="hidden"])').fill('Held thrice');
+  held = hold();
+  await line.getByRole('button', { name: 'Save' }).click();
+  await page.goBack();
+  await held;
+  await shows(`${fund}?saved=1`);
+  assert.equal(await named(), 'Held thrice');
+  await back(fund);
   await back('/accounts');
   await back('/more');
   console.log('OK Back during a save still shows its answer, and the next Back the screen before the form');

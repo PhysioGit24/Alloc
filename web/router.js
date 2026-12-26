@@ -159,11 +159,13 @@
     if (path === '/lock') return lock();
     if (path === '/security') {  // a screen of the web layer, not of the app
       if (opened) { history.pushState(step() + 1, ''); visited[step()] = '/security'; }
-      answered = ++latest;  // a screen still on its way must not arrive under it
-      status.textContent = '';
+      if (saving !== latest) {  // a screen still on its way must not arrive under it; a save's answer still must
+        answered = ++latest;
+        status.textContent = '';
+      }
       return showUnlock('#settings');
     }
-    const tap = ++latest;
+    const tap = ++latest, from = step();
     if (method === 'POST') saving = tap;
     status.textContent = 'Loading...';
     return ask(method, url, body, type).then(({ answer, error, plain }) => {
@@ -173,7 +175,8 @@
       if (error) return fail(error);
       const attached = answer.disposition.startsWith('attachment');
       if (answer.type.startsWith('text/html') && !attached) {
-        if (opened && answer.url !== current) history.pushState(step() + 1, '');
+        // Back pressed meanwhile: a new entry even for the address already shown, or the one Back went to is lost.
+        if (opened && (answer.url !== current || step() !== from)) history.pushState(step() + 1, '');
         visited[step()] = answer.method === 'POST' ? current : answer.url;  // an address that took a form can't be opened again
         current = answer.url;
         frame.srcdoc = new TextDecoder().decode(answer.content);
