@@ -193,11 +193,18 @@ def test_sensitive_actions_need_a_fresh_sign_in(raw):
     register(another(raw), Authenticator(b"partner-device-1"), "Partner")
     register(raw, Authenticator())
     open_link(another(raw), Authenticator(b"phone-device-001"), raw.post("/passkeys/add"))
+    exports = ("/settings/export/csv", "/settings/export/db")
+    for path in exports:  # just signed in with a passkey
+        assert "attachment" in raw.post(path).headers["content-disposition"], path
     raw.db.execute("UPDATE login_sessions SET created_at = '2000-01-01T00:00:00+00:00'")
     raw.db.commit()
     before = rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials")
     for path in ("/passkeys/add", f"/passkeys/recover/{row_id(raw.db, 'users', 1)}", f"/passkeys/{row_id(raw.db, "credentials", 2)}/remove"):
         assert "For safety, sign in again first." in raw.post(path).text, path
+    for path in exports:
+        r = raw.post(path)
+        assert "For safety, sign in again first." in r.text and "content-disposition" not in r.headers, path
+    assert rows(raw, "SELECT COUNT(*) FROM audit_log WHERE action = 'data_exported'") == [(2,)]
     assert rows(raw, "SELECT COUNT(*) FROM invites") + rows(raw, "SELECT COUNT(*) FROM credentials") == before
     assert raw.post("/passkeys/reauth", follow_redirects=False).headers["location"] == "/login"
     assert raw.get("/passkeys", follow_redirects=False).status_code == 303

@@ -679,6 +679,18 @@ HE = {
     "Card purchases billed after {date}": "קניות בכרטיס שיחויבו אחרי {date}",
     "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
+    "The file couldn't be made. Nothing was changed. Try again.": "לא הצלחנו להכין את הקובץ. שום דבר לא השתנה. נסו שוב.",
+    "After signing in, come back to Settings to download your data.": "אחרי הכניסה, חזרו להגדרות כדי להוריד את הנתונים.",
+    "Your data and backups": "הנתונים והגיבויים שלכם",
+    "Last good backup: {date}": "הגיבוי התקין האחרון: {date}", "No backup yet": "עדיין אין גיבוי",
+    "Download as CSV files": "הורדה כקובצי CSV", "Download the full database": "הורדת מסד הנתונים המלא",
+    "These files are not encrypted. Anyone who has one can read all your data.":
+        "הקבצים האלה לא מוצפנים. כל מי שמחזיק באחד מהם יכול לקרוא את כל הנתונים שלכם.",
+    "Automatic copies are kept on this computer. Save one somewhere else too.":
+        "עותקים אוטומטיים נשמרים במחשב הזה. כדאי לשמור אחד גם במקום אחר.",
+    "There is no backup yet.": "עדיין אין גיבוי.",
+    "The latest backup didn't work. It is tried again every hour.": "הגיבוי האחרון לא הצליח. ננסה שוב בכל שעה.",
+    "The disk that holds your data or backups is almost full.": "הדיסק שבו נמצאים הנתונים או הגיבויים כמעט מלא.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
@@ -743,6 +755,7 @@ PATTERNS = [
      "{market}: {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
     ("{n} balances need updating: {names}.", "צריך לעדכן {n} יתרות: {names}."),
     ("The RiseUp connection expires on {date}.", "תוקף החיבור ל־RiseUp יפוג ב־{date}."),
+    ("The last good backup is from {date}.", "הגיבוי התקין האחרון הוא מ־{date}."),
     ("Buy {units} units of {fund}", "קנייה של {units} יחידות של {fund}"),
     ("Sell {units} units of {fund}", "מכירה של {units} יחידות של {fund}"),
     ("Buy {fund}", "קנייה: {fund}"), ("Sell {fund}", "מכירה: {fund}"),

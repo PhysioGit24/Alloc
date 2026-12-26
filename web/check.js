@@ -253,8 +253,12 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
       const before = other ? ['alloc.db.enc'] : [];
       other ||= await fresh(true);
       await button(other, 'Start from a backup file').click();
-      await pick(other, 'not a backup');
-      await refused(other, 'not an Alloc backup file');
+      // Not a backup at all, one cut in half, and the computer version's database file.
+      for (const bad of ['not a backup', text.slice(0, text.length / 2), 'SQLite format 3\0\x10\0\x02\x02']) {
+        await gate(other).locator('#error').evaluate(e => { e.textContent = ''; });
+        await pick(other, bad);
+        await refused(other, 'not an Alloc backup file');
+      }
       const damaged = Buffer.from(bytes);
       damaged[damaged.length - 1] ^= 1;
       await pick(other, JSON.stringify({ ...held, db: damaged.toString('base64') }));
@@ -357,6 +361,8 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     // Settings: confirm, then change the passphrase and the passkey. The data file stays as it is.
     await app.locator('a[href="/more"]').first().evaluate(a => { a.href = '/settings'; a.click(); });
     await ready();
+    await app.locator('a[href="/security"]').waitFor();
+    assert.strictEqual(await app.locator('#backups').count(), 0);  // the computer's card; the phone has its own backup file
     await app.locator('a[href="/security"]').click();
     await type(page, PASSPHRASE);
     await choose(page, '#change-passphrase', NEXT, NEXT, 'Change passphrase');

@@ -7,7 +7,7 @@ import os
 import urllib.request
 from datetime import date, timedelta
 
-from . import estimates, exposure, logic, returns, riseup, sources
+from . import backup, estimates, exposure, logic, returns, riseup, sources
 from .db import app_name, get_setting, local_mode, now, transaction
 
 STALE_SOURCE_DAYS = 3
@@ -15,6 +15,7 @@ STALE_BALANCE_DAYS = 45
 STALE_PRICE_DAYS = 10  # longer than any holiday closing
 SESSION_DUE_DAY = 5
 RISEUP_WARN_DAYS = 5
+BACKUP_OLD_DAYS = 2
 
 
 def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
@@ -133,6 +134,19 @@ def evaluate(conn, today: date | None = None) -> dict[str, tuple[str, str]]:
             found["riseup:expiring"] = (
                 "stale", f"The RiseUp connection expires on {logic.fmt_date_label(expires.isoformat())}.")
 
+    if not local_mode():
+        last = backup.last_good(conn)[:10]
+        since = (today - timedelta(days=BACKUP_OLD_DAYS)).isoformat()
+        if last:
+            if last < since:
+                found["backup:old"] = ("stale", f"The last good backup is from {logic.fmt_date_label(last)}.")
+        elif (conn.execute("SELECT MIN(created_at) FROM users").fetchone()[0] or since)[:10] < since:
+            found["backup:old"] = ("stale", "There is no backup yet.")
+        if get_setting(conn, "backup_last_error"):
+            found["backup:failed"] = ("stale", "The latest backup didn't work. It is tried again every hour.")
+        if backup.disk_low():
+            found["backup:disk"] = ("stale", "The disk that holds your data or backups is almost full.")
+
     return found
 
 
@@ -172,6 +186,8 @@ def _href(key: str) -> str:
         return "/exposure"
     if kind == "riseup":
         return "/settings/riseup"
+    if kind == "backup":
+        return "/settings#backups"
     return ""  # public data that is late: nothing for the reader to fix
 
 

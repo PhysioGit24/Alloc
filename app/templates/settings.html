@@ -54,5 +54,23 @@
   <label>{{ _('Alert when one market is above (% of all your money)') }} <input name="exposure_max_pct" inputmode="decimal" {{ NUMBER_RULE }} value="{{ values.exposure_max_pct }}"></label>
   <button class="primary">{{ _('Save') }}</button>
 </form>
+{% if not LOCAL_MODE %}
+<section class="card stack" id="backups">
+  <h2>{{ _('Your data and backups') }}</h2>
+  <p>{% if last_backup %}{{ _('Last good backup: {date}', date=last_backup|date_label) }}{% else %}{{ _('No backup yet') }}{% endif %}</p>
+  {% if fresh %}
+  <form method="post" action="/settings/export/csv"><button class="secondary">{{ _('Download as CSV files') }}</button></form>
+  <form method="post" action="/settings/export/db"><button class="secondary">{{ _('Download the full database') }}</button></form>
+  {% else %}
+  <form method="post" action="/passkeys/reauth">
+    <p>{{ _("For safety, sign in again first.") }}</p>
+    <p class="muted">{{ _("After signing in, come back to Settings to download your data.") }}</p>
+    <button class="secondary">{{ _("Sign out and sign in again") }}</button>
+  </form>
+  {% endif %}
+  <p class="muted">{{ _('These files are not encrypted. Anyone who has one can read all your data.') }}</p>
+  <p class="muted">{{ _('Automatic copies are kept on this computer. Save one somewhere else too.') }}</p>
+</section>
+{% endif %}
 {% include "_disclaimer.html" %}
 {% endblock %}

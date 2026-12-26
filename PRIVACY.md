@@ -41,5 +41,6 @@ The app can also run inside the phone's browser, without a server. The sections 
 ## Limits
 
 - Anyone who can read the database file, or an unencrypted backup, can read every balance. Use the encrypted volume and encrypted backups described in `deploy/SETUP.md`.
+- The app does not encrypt the files you download from Settings or the daily copies it keeps next to the database. Anyone who has one can read your data.
 - The RiseUp code is encrypted with a key made from the app's secret key. That protects a copied database or backup, as long as the key wasn't copied with it (by default the key is a file next to the database). It doesn't protect a server someone has taken over.
 - Activity log rows written before this change keep their old details (amounts and raw IP addresses), because the log is append-only.
