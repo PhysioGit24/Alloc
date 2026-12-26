@@ -42,8 +42,8 @@ instead of leaving Alloc.
   - Security, Back: closed, same screen; Security, Close, Back: the screen before
   - reload with several entries: the lock screen stays on Back, and no screen shows
   - the swipe: with an iPhone user agent it does nothing in the phone version; otherwise it goes back once
-- [ ] 4. **Other engines:** the same taps in Playwright's WebKit and Firefox, on the real build if it runs there, else on a small page
+- [x] 4. **Other engines:** the same taps in Playwright's WebKit and Firefox, on the real build if it runs there, else on a small page
   with the same frame and history calls. Not added to CI.
-- [ ] 5. **Server version:** `web/check-server.mjs` passes, and the swipe still works there with an iPhone user agent.
-- [ ] 6. **All checks** on a fresh build: `check.js`, `check-phone.mjs`, `check-net.mjs`, `check-prices.mjs`, the test suite.
+- [x] 5. **Server version:** `web/check-server.mjs` passes, and the swipe still works there with an iPhone user agent.
+- [x] 6. **All checks** on a fresh build: `check.js`, `check-phone.mjs`, `check-net.mjs`, `check-prices.mjs`, the test suite.
 - [ ] 7. Review, fixes, changelog, one PR with the list to try on real phones. No merge, no deploy.
