@@ -92,7 +92,8 @@ async function opened(open) {
       await navigator.share({ files: [made] })
         .catch(() => { throw new Error('The backup was not saved. Tap Download backup to try again.'); });
     } else {
-      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(made), download: name });
+      // The app page's link: in this frame, Safari's engine blocks the download and says nothing.
+      const link = Object.assign(parent.document.createElement('a'), { href: URL.createObjectURL(made), download: name });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }

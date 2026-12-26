@@ -34,7 +34,8 @@ export async function exists() {
 // A restore is staged, then its keys are saved, then it is renamed into place.
 export const stageRestore = data => write(RESTORE, TEMP, data);
 export async function finishRestore() {
-  await (await (await navigator.storage.getDirectory()).getFileHandle(RESTORE)).move(FILE);
+  const dir = await navigator.storage.getDirectory();
+  await (await dir.getFileHandle(RESTORE)).move(dir, FILE);
 }
 
 /** Deletes database files that have no keys left to open them. */
@@ -85,7 +86,8 @@ export const saveKeys = keys => write(KEYS, 'alloc.keys.tmp', new TextEncoder().
 
 /** Writes beside the real file and renames over it, so a save cut off half-way keeps the last good copy. */
 async function write(name, tempName, data) {
-  const temp = await (await navigator.storage.getDirectory()).getFileHandle(tempName, { create: true });
+  const dir = await navigator.storage.getDirectory();
+  const temp = await dir.getFileHandle(tempName, { create: true });
   const handle = await temp.createSyncAccessHandle();
   try {
     handle.truncate(0);
@@ -94,5 +96,6 @@ async function write(name, tempName, data) {
   } finally {
     handle.close();
   }
-  await temp.move(name);
+  // Safari's engine needs the folder as well as the name; from iOS 17 it replaces the old file in one step.
+  await temp.move(dir, name);
 }
