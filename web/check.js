@@ -72,6 +72,20 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
       assert.strictEqual(await gate(first).locator(`[data-lang="${lang}"]`).getAttribute('aria-pressed'), 'true');
     };
     await shows('he', 'rtl', 'בחרו ביטוי סיסמה');
+    first.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()); });
+    // The legal pages open from the first screen, offline too, and lead back to it.
+    const legal = async () => {
+      await gate(first).locator('.legal a[lang="he"]').click();
+      await first.getByRole('heading', { level: 1, name: 'פרטיות, תנאים ונגישות' }).waitFor();
+      await first.getByRole('link', { name: 'חזרה ל־Alloc' }).click();
+      await shows('he', 'rtl', 'בחרו ביטוי סיסמה');
+    };
+    await legal();
+    await first.evaluate(() => navigator.serviceWorker.ready);
+    await first.context().setOffline(true);
+    await legal();
+    await first.context().setOffline(false);
+    console.log('OK the legal pages open from the first screen, offline too');
     await gate(first).locator('[data-lang="en"]').click();
     await shows('en', 'ltr', 'Choose a passphrase');
     await first.waitForFunction(() => document.documentElement.lang === 'en');
@@ -357,7 +371,16 @@ export const save = async bytes => broken === 'hang' ? new Promise(() => {}) : b
     // Settings: confirm, then change the passphrase and the passkey. The data file stays as it is.
     await app.locator('a[href="/more"]').first().evaluate(a => { a.href = '/settings'; a.click(); });
     await ready();
+    // The legal page shows inside the unlocked app, and its Back link returns to the Overview.
+    await click(app.locator('a[href="/static/legal/en.html"]'));
+    await app.getByRole('heading', { level: 1, name: 'Privacy, terms and accessibility' }).waitFor();
+    await click(app.getByRole('link', { name: 'Back to Alloc' }));
+    assert.strictEqual(await page.getAttribute('#page', 'data-url'), '/');
+    console.log('OK the legal page opens from Settings and leads back');
+    await app.locator('a[href="/more"]').first().evaluate(a => { a.href = '/settings'; a.click(); });
+    await ready();
     await app.locator('a[href="/security"]').click();
+    await gate(page).locator('.legal').waitFor({ state: 'detached' });
     await type(page, PASSPHRASE);
     await choose(page, '#change-passphrase', NEXT, NEXT, 'Change passphrase');
     await gate(page).getByText('Passphrase changed.').waitFor();

@@ -214,6 +214,8 @@ async function firstStart() {
   });
 }
 
+// Over the open app, leaving for the legal pages would lock it.
+if (settings) document.querySelector('.legal').remove();
 document.querySelectorAll('.close').forEach(button => button.addEventListener('click', () => alloc.close()));
 
 try {
