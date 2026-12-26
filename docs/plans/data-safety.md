@@ -129,9 +129,9 @@ Message: `This app already has data. A backup can only be loaded into an empty o
 
 **Files:** `web/check.js` only if a case is missing; `web/*` only if something fails.
 
-- [ ] 1. In `web/`: build, then run `check.js`, `check-net.mjs` and `check-prices.mjs` as CI does. The first covers the reminder, the download, starting from the file, and text that isn't a backup.
-- [ ] 2. Add only the missing cases to `check.js`: a backup cut in half, one with a changed byte in `db`, and a computer-version `.db` file are refused and leave the start screen usable. Confirm the phone's Settings shows no computer backup card.
-- [ ] 3. Fix only what fails; commit.
+- [x] 1. In `web/`: build, then run `check.js`, `check-net.mjs` and `check-prices.mjs` as CI does. The first covers the reminder, the download, starting from the file, and text that isn't a backup.
+- [x] 2. Add only the missing cases to `check.js`: a backup cut in half, one with a changed byte in `db`, and a computer-version `.db` file are refused and leave the start screen usable. Confirm the phone's Settings shows no computer backup card.
+- [x] 3. Fix only what fails; commit.
 
 ### Task 6: Docs
 
