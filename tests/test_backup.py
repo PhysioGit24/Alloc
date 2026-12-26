@@ -613,6 +613,7 @@ def test_who_can_export(client, tmp_path, monkeypatch, path):
 def test_the_settings_card(client):
     page = client.get("/settings").text
     assert 'id="backups"' in page and "No backup yet" in page
+    assert page.count('<button class="secondary">Download') == 2  # a plain button gets no style and a small tap target
     with db.transaction(client.db):
         db.set_setting(client.db, "backup_last_ok", "2026-03-08T10:00:00+00:00")
     assert "Last good backup: 8 Mar 2026" in client.get("/settings").text
