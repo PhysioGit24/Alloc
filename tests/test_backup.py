@@ -354,6 +354,8 @@ def test_the_drill(conn, tmp_path, monkeypatch, capsys):
     cli.main(["restore", str(path)])
     out = capsys.readouterr().out
     assert re.search(r"accounts +8\b", out) and "invite" in out and "Demo" not in out
+    assert ("Passkeys removed since this backup work again. Check Settings, Your passkeys, and remove any you don't "
+            "recognise or no longer have.") in out.splitlines()
     restored = _rows(new)
 
     assert set(restored) == set(source)

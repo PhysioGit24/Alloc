@@ -139,6 +139,8 @@ def cmd_restore(conn, args):
     for table, rows in counts.items():
         print(f"{table:<20} {rows}")
     print("Loaded. If the app's address has changed, run `invite <name>` to add a passkey.")
+    print("Passkeys removed since this backup work again. Check Settings, Your passkeys, and remove any you don't "
+          "recognise or no longer have.")
 
 
 def main(argv=None):
