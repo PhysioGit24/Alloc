@@ -60,7 +60,7 @@
 - `keep(days: list[date]) -> set[date]`: the newest 7 days, plus the newest day in each of the latest 4 ISO weeks and each of the latest 12 months that have copies.
 
 Messages, exact:
-- `This file is damaged, so nothing was loaded.`
+- `This file is damaged.`
 - `This isn't an Alloc backup.`
 - `This backup was made by a newer version of Alloc. Update Alloc first, then try again.`
 
@@ -105,8 +105,8 @@ Alerts, all kind `stale`, linking to `/settings#backups`:
 
 Message: `This app already has data. A backup can only be loaded into an empty one.`
 
-- [ ] 1. Failing tests: **the drill** (demo data, `copy`, restore into a fresh app through the CLI, every row of every table equal except what Decisions says isn't restored and the new audit row, and the main pages answer 200 with the same total); approved months arrive and are still locked; changing a restored snapshot or audit row still fails; refused with one user, one account or one net-worth item present, changing nothing; each bad file from Task 1 is refused and leaves the app empty; a failure on the last table rolls back; a backup with one `MIGRATIONS` column missing restores and its bytes are unchanged; old login sessions and invites don't come back; public data already fetched in the new app doesn't get in the way; a new row after a restore gets a higher ID.
-- [ ] 2. Implement; tests pass; commit.
+- [x] 1. Failing tests: **the drill** (demo data, `copy`, restore into a fresh app through the CLI, every row of every table equal except what Decisions says isn't restored and the new audit row, and the main pages answer 200 with the same total); approved months arrive and are still locked; changing a restored snapshot or audit row still fails; refused with one user, one account or one net-worth item present, changing nothing; each bad file from Task 1 is refused and leaves the app empty; a failure on the last table rolls back; a backup with one `MIGRATIONS` column missing restores and its bytes are unchanged; old login sessions and invites don't come back; public data already fetched in the new app doesn't get in the way; a new row after a restore gets a higher ID.
+- [x] 2. Implement; tests pass; commit.
 
 ### Task 4: Exports and the backup date in Settings
 

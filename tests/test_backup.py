@@ -1,13 +1,17 @@
 import re
 import shutil
 import sqlite3
+from collections import Counter
 from datetime import date, timedelta
 
 import pytest
 
-from app import alerts, backup, db, i18n, jobs
+from fastapi.testclient import TestClient
 
-DAMAGED = "This file is damaged, so nothing was loaded."
+from app import alerts, backup, cli, db, estimates, i18n, jobs, main
+from scripts import seed_demo
+
+DAMAGED = "This file is damaged."
 FOREIGN = "This isn't an Alloc backup."
 NEWER = "This backup was made by a newer version of Alloc. Update Alloc first, then try again."
 
@@ -67,7 +71,7 @@ def _another_app(path):
     _sql("CREATE TABLE notes (t TEXT)")(path)
 
 
-@pytest.mark.parametrize("damage, message", [
+BAD = pytest.mark.parametrize("damage, message", [
     (lambda p: p.write_bytes(p.read_bytes()[:p.stat().st_size // 2]), DAMAGED),
     (_overwrite, DAMAGED),
     (lambda p: p.write_text("date,balance\n"), FOREIGN),
@@ -77,6 +81,9 @@ def _another_app(path):
     (_sql("ALTER TABLE accounts ADD COLUMN from_the_future TEXT"), NEWER),
     (_sql("CREATE INDEX from_the_future ON accounts(name)"), NEWER),
 ], ids=["truncated", "overwritten", "text", "empty", "another_app", "version", "column", "index"])
+
+
+@BAD
 def test_check_refuses(conn, tmp_path, damage, message):
     _fill(conn)
     path = tmp_path / "copy.db"
@@ -259,3 +266,167 @@ def test_backup_alerts_in_hebrew_and_the_push_says_nothing(conn, monkeypatch):
     monkeypatch.setattr(alerts, "_push", sent.append)
     alerts.refresh(conn, date(2026, 3, 10))
     assert alerts.notify(conn) and re.fullmatch(r"Alloc: \d+ new alerts\. Open the app to see them\.", sent[0])
+
+
+# Task 3: restore into an empty app
+
+NOT_EMPTY = "This app already has data. A backup can only be loaded into an empty one."
+PUBLIC = ("market_data", "fx", "source_status", "price_runs", "fund_list", "fund_fees", "fund_tracks")
+
+
+def _rows(conn) -> dict[str, Counter]:
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+    out = {}
+    for t in tables:
+        columns = ", ".join(sorted(r[1] for r in conn.execute(f"PRAGMA table_info({t})")))
+        out[t] = Counter(tuple(r) for r in conn.execute(f"SELECT {columns} FROM {t}"))
+    return out
+
+
+def _new_app(tmp_path, monkeypatch):
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "new" / "finance.db"))
+    new = db.connect()
+    db.init(new)
+    return new
+
+
+def _backup_of_demo(conn, tmp_path):
+    seed_demo.seed(conn)
+    path = tmp_path / "copy.db"
+    backup.copy(conn, path)
+    return path
+
+
+def test_the_drill(conn, tmp_path, monkeypatch, capsys):
+    seed_demo.seed(conn)
+    user = conn.execute("SELECT id, name, language FROM users ORDER BY id").fetchone()
+    with db.transaction(conn):
+        conn.execute("INSERT INTO credentials (user_id, credential_id, public_key, created_at) VALUES (?, x'01', x'02', 'x')", (user["id"],))
+        conn.execute("INSERT INTO login_sessions (token_hash, user_id, created_at, expires_at) VALUES ('h', ?, 'x', 'x')", (user["id"],))
+        conn.execute("INSERT INTO invites VALUES ('h', 'Demo One', 'x', 0)")
+        conn.execute("INSERT INTO auth_challenges VALUES ('h', 'login', 'c', NULL, 'x')")
+        conn.execute("INSERT INTO fx VALUES ('2026-01-01', 'USD', 3.5)")
+        conn.execute("INSERT INTO alerts (key, kind, message, created_at) VALUES ('k', 'stale', 'm', 'x')")
+        db.set_setting(conn, "backup_last_ok", "2026-01-01")
+    total = sum(v for v, _ in estimates.current_values(conn).values())
+    path = tmp_path / "copy.db"
+    backup.copy(conn, path)
+    db.init(conn)  # as at any start: fills the blank tax methods the seed leaves
+    source = _rows(conn)
+
+    monkeypatch.setenv("FD_DB_PATH", str(tmp_path / "new" / "finance.db"))
+    app = main.create_app()
+    new = db.connect()
+    before = _rows(new)
+    cli.main(["restore", str(path)])
+    out = capsys.readouterr().out
+    assert re.search(r"accounts +8\b", out) and "invite" in out and "Demo" not in out
+    restored = _rows(new)
+
+    assert set(restored) == set(source)
+    for table in source:
+        if table in ("login_sessions", "invites", "auth_challenges"):
+            assert not restored[table], table
+        elif table == "settings":
+            assert restored[table] == Counter({r: n for r, n in source[table].items() if not r[0].startswith("backup_")})
+        elif table == "audit_log":
+            added = restored[table] - source[table] - before[table]
+            assert not source[table] - restored[table] and len(added) == 1
+            action = new.execute("SELECT action FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()[0]
+            assert action == "backup_restored"
+        elif table in PUBLIC + ("alerts",):
+            assert not source[table] - restored[table], table
+        else:
+            assert restored[table] == source[table], table
+    assert restored["users"] and restored["sessions"] and restored["allocations"] and restored["snapshots"]
+
+    app.dependency_overrides[app.state.current_user] = lambda: dict(user)
+    client = TestClient(app, headers={"Origin": "http://testserver"})
+    for page in ("/", "/accounts", "/goals", "/networth", "/retirement", "/session", "/log", "/settings"):
+        assert client.get(page).status_code == 200, page
+    assert sum(v for v, _ in estimates.current_values(new).values()) == total
+
+    assert new.execute("SELECT 1 FROM sessions WHERE status = 'approved'").fetchone()
+    for statement in ("UPDATE sessions SET notes = 'x' WHERE status = 'approved'",
+                      "UPDATE snapshots SET balance = 0", "DELETE FROM audit_log"):
+        with pytest.raises(sqlite3.IntegrityError):
+            new.execute(statement)
+
+
+@pytest.mark.parametrize("statement", [
+    "INSERT INTO users (name, created_at) VALUES ('New', 'x')",
+    "INSERT INTO accounts (name, bucket) VALUES ('New', 'emergency')",
+    "INSERT INTO net_items (name, kind) VALUES ('Home', 'asset')",
+    "INSERT INTO settings (key, value) VALUES ('setup_draft', '{}')",
+])
+def test_restore_needs_an_empty_app(conn, tmp_path, monkeypatch, statement):
+    path = _backup_of_demo(conn, tmp_path)
+    new = _new_app(tmp_path, monkeypatch)
+    with db.transaction(new):
+        new.execute(statement)
+    db.init(new)  # the command runs it first
+    before = _rows(new)
+    with pytest.raises(SystemExit) as err:
+        cli.main(["restore", str(path)])
+    assert err.value.code == NOT_EMPTY and _rows(new) == before
+
+
+@BAD
+def test_restore_refuses_a_bad_file(conn, tmp_path, monkeypatch, damage, message):
+    _fill(conn)
+    path = tmp_path / "copy.db"
+    backup.copy(conn, path)
+    damage(path)
+    new = _new_app(tmp_path, monkeypatch)
+    before = _rows(new)
+    with pytest.raises(backup.BackupError) as err:
+        backup.restore(new, path)
+    assert str(err.value) == message and _rows(new) == before
+
+
+def test_a_restore_that_fails_half_way_changes_nothing(conn, tmp_path, monkeypatch):
+    path = _backup_of_demo(conn, tmp_path)
+    new = _new_app(tmp_path, monkeypatch)
+    before = _rows(new)
+    new.execute("CREATE TEMP TRIGGER boom BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'x'); END")  # the last table
+    with pytest.raises(backup.BackupError):
+        backup.restore(new, path)
+    assert _rows(new) == before and not new.in_transaction
+
+
+def test_an_older_backup_restores_and_is_not_written(conn, tmp_path, monkeypatch):
+    path = _backup_of_demo(conn, tmp_path)
+    _sql("ALTER TABLE users DROP COLUMN language")(path)
+    _sql("PRAGMA user_version = 0")(path)
+    before = path.read_bytes()
+    new = _new_app(tmp_path, monkeypatch)
+    assert backup.restore(new, path)["users"] == 2
+    assert {r[0] for r in new.execute("SELECT language FROM users")} == {"en"} and path.read_bytes() == before
+
+
+def test_what_the_new_app_already_has(conn, tmp_path, monkeypatch):
+    with db.transaction(conn):
+        conn.execute("INSERT INTO fx VALUES ('2026-01-01', 'USD', 3.5)")
+        conn.execute("INSERT INTO alerts (id, key, kind, message, created_at) VALUES (7, 'k', 'stale', 'old app', 'x')")
+        conn.execute("INSERT INTO goals (id, bucket, name, target_amount) VALUES (?, 'short_term', 'Car', 1)", (2**52,))
+        db.set_setting(conn, "monthly_expenses", "123")
+    path = tmp_path / "copy.db"
+    backup.copy(conn, path)
+    new = _new_app(tmp_path, monkeypatch)
+    with db.transaction(new):
+        new.execute("INSERT INTO fx VALUES ('2026-01-01', 'USD', 4.0)")
+        new.execute("INSERT INTO alerts (id, key, kind, message, created_at) VALUES (8, 'k', 'stale', 'new app', 'x')")
+    monkeypatch.setattr(db, "_last_id", 0)
+    backup.restore(new, path)
+    assert new.execute("SELECT rate FROM fx").fetchone()[0] == 4.0
+    assert [tuple(r) for r in new.execute("SELECT id, message FROM alerts")] == [(7, "old app")]
+    assert db.get_setting(new, "monthly_expenses") == "123"
+    assert db.new_id() > 2**52
+
+
+def test_a_path_that_cannot_be_used_is_one_line(conn, tmp_path):
+    for command in (["restore", str(tmp_path / "missing.db")], ["restore", str(tmp_path)],
+                    ["backup", str(tmp_path / "missing" / "copy.db")], ["backup", str(tmp_path)]):
+        with pytest.raises(SystemExit) as err:
+            cli.main(command)
+        assert isinstance(err.value.code, str) and "\n" not in err.value.code, command

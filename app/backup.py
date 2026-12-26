@@ -1,4 +1,4 @@
-"""Checked copies of the database: the daily one, and which of the old ones to keep."""
+"""Checked copies of the database: the daily one, which old ones to keep, and loading one back."""
 import contextlib
 import os
 import re
@@ -10,12 +10,20 @@ from datetime import date
 from pathlib import Path
 
 from . import db
-from .db import get_setting, now, set_setting, transaction
+from .db import audit, get_setting, now, set_setting, transaction
 
 CORE_TABLES = {"users", "accounts", "snapshots", "sessions", "settings", "audit_log"}
-DAMAGED = "This file is damaged, so nothing was loaded."
+DAMAGED = "This file is damaged."
 FOREIGN = "This isn't an Alloc backup."
 NEWER = "This backup was made by a newer version of Alloc. Update Alloc first, then try again."
+UNREADABLE = "That file couldn't be read."
+NOT_EMPTY = "This app already has data. A backup can only be loaded into an empty one."
+NOT_LOADED = "The backup couldn't be loaded, so nothing was changed."
+
+# restore(): public data, settings and alerts don't make an app "used"; every other table does.
+PUBLIC_TABLES = {"market_data", "fx", "source_status", "price_runs", "fund_list", "fund_fees", "fund_tracks"}
+MAY_HAVE_ROWS = PUBLIC_TABLES | {"settings", "alerts", "audit_log"}
+NOT_RESTORED = {"login_sessions", "auth_challenges", "invites"}  # an old sign-in or link must not come back
 
 
 class BackupError(Exception):
@@ -34,13 +42,23 @@ def _schema(conn) -> tuple[set, set]:
     return objects, columns
 
 
-def check(path) -> dict[str, int]:
-    """Row count per table, or BackupError. The file itself is never opened by SQLite, so never changed."""
+@contextlib.contextmanager
+def _private_copy(path):
+    """A working copy in a private temporary folder, so SQLite never opens (or changes) the file itself."""
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp) / "check.db"
-        shutil.copyfile(path, work)
-        if os.path.exists(f"{path}-wal"):  # a raw copy of a live database keeps its newest rows there
-            shutil.copyfile(f"{path}-wal", f"{work}-wal")
+        work = Path(tmp) / "copy.db"
+        try:
+            shutil.copyfile(path, work)
+            if os.path.exists(f"{path}-wal"):  # a raw copy of a live database keeps its newest rows there
+                shutil.copyfile(f"{path}-wal", f"{work}-wal")
+        except OSError as exc:
+            raise BackupError(UNREADABLE) from exc
+        yield work
+
+
+def check(path) -> dict[str, int]:
+    """Row count per table, or BackupError."""
+    with _private_copy(path) as work:
         with open(work, "rb") as f:
             if f.read(16) != b"SQLite format 3\x00":
                 raise BackupError(FOREIGN)
@@ -80,6 +98,59 @@ def copy(conn, dest) -> dict[str, int]:
     finally:
         for suffix in ("", "-wal", "-shm", "-journal"):
             Path(tmp + suffix).unlink(missing_ok=True)
+
+
+def restore(conn, path) -> dict[str, int]:
+    """Load a backup into an empty app, all of it or nothing. -> rows loaded per table."""
+    with _private_copy(path) as work:
+        check(work)
+        try:
+            with contextlib.closing(db.connect(str(work))) as source:
+                source.execute("PRAGMA trusted_schema = OFF")
+                db.init(source)  # adds what an older backup lacks, to the copy
+                counts = _load(conn, source)
+        except sqlite3.Error as exc:
+            raise BackupError(NOT_LOADED) from exc
+    db.init(conn)  # new IDs stay above the restored ones
+    return counts
+
+
+def _load(conn, source) -> dict[str, int]:
+    def count(table: str) -> int:
+        return conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+
+    counts = {}
+    with transaction(conn):
+        conn.execute("BEGIN IMMEDIATE")  # nobody writes between the emptiness check and the commit
+        conn.execute("PRAGMA defer_foreign_keys = ON")
+        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+                                             "AND name NOT LIKE 'sqlite_%'")]
+        if (any(count(t) for t in tables if t not in MAY_HAVE_ROWS)
+                or get_setting(conn, "setup_draft")):
+            raise BackupError(NOT_EMPTY)
+        # sessions last: the triggers that lock an approved month pass while its session isn't there yet
+        for table in sorted(tables, key=lambda t: t == "sessions"):
+            if table in NOT_RESTORED:
+                continue
+            columns = [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')]
+            listed = ", ".join(f'"{c}"' for c in columns)
+            rows = [tuple(r) for r in source.execute(f'SELECT {listed} FROM "{table}"')]
+            how = "INSERT"
+            if table == "settings":
+                rows = [r for r in rows if not r[columns.index("key")].startswith("backup_")]
+            if table in ("settings", "alerts"):
+                how = "INSERT OR REPLACE"  # the backup wins
+            elif table in PUBLIC_TABLES:
+                how = "INSERT OR IGNORE"  # what the new app fetched stays
+            before = count(table)
+            conn.executemany(f'{how} INTO "{table}" ({listed}) VALUES ({", ".join("?" * len(columns))})', rows)
+            if how == "INSERT" and count(table) - before != len(rows):
+                raise BackupError(NOT_LOADED)
+            counts[table] = len(rows)
+        if conn.execute("PRAGMA foreign_key_check").fetchone():
+            raise BackupError(NOT_LOADED)
+        audit(conn, "server", "backup_restored", {"rows": sum(counts.values()), "tables": len(counts)})
+    return counts
 
 
 def keep(days: list[date]) -> set[date]:

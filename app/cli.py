@@ -3,12 +3,14 @@
     docker compose exec app python -m app.cli invite <name>
     docker compose exec app python -m app.cli import-csv /data/import/history.csv
     docker compose exec app python -m app.cli backup /data/backup/finance.db
+    docker compose exec app python -m app.cli restore /data/backup/finance.db    (empty app only)
     docker compose exec app python -m app.cli load-holdings /data/import/holdings.json [--dry-run]
 """
 import argparse
 import csv
 import json
 import os
+import sqlite3
 import sys
 from datetime import date
 
@@ -121,7 +123,20 @@ def cmd_backup(conn, args):
         backup.copy(conn, args.path)
     except backup.BackupError as exc:
         sys.exit(str(exc))
+    except (OSError, sqlite3.Error):
+        sys.exit(f"Couldn't write a backup to {args.path}")
     print(f"Backed up to {args.path}")
+
+
+def cmd_restore(conn, args):
+    """Load a backup into an empty app."""
+    try:
+        counts = backup.restore(conn, args.path)
+    except backup.BackupError as exc:
+        sys.exit(str(exc))
+    for table, rows in counts.items():
+        print(f"{table:<20} {rows}")
+    print("Loaded. If the app's address has changed, run `invite <name>` to add a passkey.")
 
 
 def main(argv=None):
@@ -134,6 +149,8 @@ def main(argv=None):
     imp.add_argument("path")
     bak = sub.add_parser("backup", help="write a consistent copy of the database")
     bak.add_argument("path")
+    res = sub.add_parser("restore", help="load a backup into an empty app")
+    res.add_argument("path")
     hold = sub.add_parser("load-holdings", help="load current holdings (amounts, targets) from JSON")
     hold.add_argument("path")
     hold.add_argument("--dry-run", action="store_true", help="show what would change without saving")
@@ -141,7 +158,7 @@ def main(argv=None):
     conn = db.connect()
     db.init(conn)
     {"invite": cmd_invite, "import-csv": cmd_import_csv, "backup": cmd_backup,
-     "load-holdings": cmd_load_holdings}[args.cmd](conn, args)
+     "restore": cmd_restore, "load-holdings": cmd_load_holdings}[args.cmd](conn, args)
 
 
 if __name__ == "__main__":
