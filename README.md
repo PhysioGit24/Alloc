@@ -130,7 +130,7 @@ The relay itself speaks plain `ws://`. A page served over HTTPS needs a `wss://`
 FD_RELAY_URL=wss://relay.example.com python web/build.py
 ```
 
-It has to be served from an HTTPS address, and there is no public address yet. To build and check it (the build needs Docker):
+It has to be served from the root of an HTTPS address, and there is no public address yet ([the plan](docs/plans/deployment.md)). To build and check it (the build needs Docker):
 
 ```bash
 python web/build.py                                      # writes web/dist
@@ -147,7 +147,7 @@ It is built with [Pyodide](https://pyodide.org) (MPL-2.0).
 - RiseUp is optional and off until connected. The server then calls `input.riseup.co.il`, only when you connect and when you tap "Suggest from RiseUp".
 - Phone notifications are off unless you set them up, and never contain amounts or account names.
 
-See [PRIVACY.md](PRIVACY.md) for the full list and its limits.
+See [PRIVACY.md](PRIVACY.md) for the full list and its limits. The app links to its privacy policy, terms, cookie and accessibility pages (drafts for now) before sign-in and in Settings.
 
 ## Data sources
 

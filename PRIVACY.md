@@ -1,11 +1,12 @@
 # Privacy
 
-What this project does and does not do with your data.
+What this project does and does not do with your data. This is the technical description. The privacy policy, terms, cookies and accessibility statement are drafts in [`app/static/legal/`](app/static/legal/en.html) until the phone version has a public address.
 
 ## What it promises
 
-- The project runs no server and never receives your data. Your data is one SQLite file on your own server.
-- No analytics, telemetry or error reporting. The browser loads nothing from other sites.
+- The project never receives your financial data. On a self-hosted server it is one SQLite file that only you hold; in the phone version it is one encrypted file on your phone.
+- A self-hosted server doesn't use any server of ours. The phone version downloads its files from a web host and, when built with one, gets prices through a [relay](#the-phone-version). There is no public address yet; when there is, the project will run that relay.
+- No analytics, telemetry or error reporting. The browser loads nothing from other sites. The public relay will be watched through its host's own totals and a test request for one fixed public price; phones send nothing for that.
 - Apart from the optional RiseUp connection below and the optional phone notifications, the server only asks for public data.
 - The server asks public price sources for prices. They see which funds it asks about, and the server's IP address. They never see your units or amounts. A fund's name is not sent, but whatever reads as a fund number or ticker where one is expected is, so a single short word typed there is sent too.
 - The activity log records who did what, never amounts. It stores only a keyed hash of IP addresses, used to limit failed sign-in attempts.
