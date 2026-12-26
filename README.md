@@ -120,8 +120,6 @@ docker compose restart app
 
 Your old passkeys work if the app has the same address. If the address changed, run `docker compose exec app python -m app.cli invite <name>` with a name from the backup. The secret key is not part of a backup, so with a new key, connect RiseUp again.
 
-If you start over on the same volume, copy the file you want out of `/data/backup` first: the new, empty app makes its own copy for today, which replaces today's file.
-
 **Try it once.** This loads a copy into a throwaway database, compares the row counts and leaves your data alone:
 
 ```bash

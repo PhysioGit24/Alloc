@@ -272,6 +272,8 @@ def run_daily(conn) -> bool:
     try:
         if last_good(conn)[:10] == now()[:10]:
             return False
+        if not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            return False  # a new, empty app must not replace today's copy in a folder it inherited
         had_failed = bool(get_setting(conn, "backup_last_error"))
         try:
             _daily_copy(conn)

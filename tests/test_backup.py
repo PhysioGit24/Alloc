@@ -143,7 +143,32 @@ def _backup_alerts(conn, today):
     return {k: m for k, (_, m) in alerts.evaluate(conn, today).items() if k.startswith("backup:")}
 
 
+def _user(conn):
+    with db.transaction(conn):
+        conn.execute("INSERT INTO users (name, created_at) VALUES ('Alex', 'x')")
+
+
+def test_no_copy_before_there_is_anyone(conn, tmp_path, monkeypatch):
+    _clock(monkeypatch, "2026-03-01")
+    backup.folder().mkdir()
+    kept = backup.folder() / "alloc-2026-03-01.db"
+    kept.write_bytes(b"yesterday's install")
+    assert backup.run_daily(conn) is False
+    assert kept.read_bytes() == b"yesterday's install" and backup.last_good(conn) == ""
+
+
+def test_a_restored_app_is_copied_the_same_day(conn, tmp_path, monkeypatch):
+    path = _backup_of_demo(conn, tmp_path)
+    new = _new_app(tmp_path, monkeypatch)
+    _clock(monkeypatch, "2026-03-01")
+    backup.run_daily(new)  # the price service, before the restore
+    backup.restore(new, path)
+    backup.run_daily(new)
+    assert backup.check(backup.folder() / "alloc-2026-03-01.db")["users"] == 2
+
+
 def test_one_copy_a_day(conn, monkeypatch):
+    _user(conn)
     _clock(monkeypatch, "2026-03-01")
     assert backup.run_daily(conn) is False  # good, and nothing had failed
     assert backup.last_good(conn) == "2026-03-01T10:00:00+00:00"
@@ -154,6 +179,7 @@ def test_one_copy_a_day(conn, monkeypatch):
 
 
 def test_retention_leaves_other_files_alone(conn, monkeypatch):
+    _user(conn)
     backup.folder().mkdir()
     for name in ["finance.db", "alloc-notes.db"] + [f"alloc-2025-01-{d:02d}.db" for d in range(1, 21)]:
         (backup.folder() / name).write_bytes(b"x")
@@ -236,6 +262,7 @@ def test_nearly_full_disk(conn, monkeypatch):
 
 
 def test_unwritable_folder(conn, tmp_path, monkeypatch):
+    _user(conn)
     (tmp_path / "file").write_text("")
     monkeypatch.setenv("FD_BACKUP_DIR", str(tmp_path / "file" / "backup"))
     assert backup.run_daily(conn) is True

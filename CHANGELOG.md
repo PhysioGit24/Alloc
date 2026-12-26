@@ -11,7 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Settings: the last good backup date, and downloads of all your data as CSV files or as the full database
 - `python -m app.cli restore` loads a backup into an empty app, after checking it
 - The `backup` command now checks its copy before it replaces the file
-- Test suite: 884 tests
+- Test suite: 886 tests
 
 ### New look
 
