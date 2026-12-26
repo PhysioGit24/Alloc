@@ -59,7 +59,7 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
   *Test:* `tests/test_local_mode.py` both ways, and Playwright.
 - [x] 6. **Docs.** README (what works, how to run the relay), PRIVACY.md (what the relay
   and the sources see), CHANGELOG.
-- [ ] 7. Full tests, code review and fixes, a preview over home Wi-Fi with the relay on the
+- [x] 7. Full tests, code review and fixes, a preview over home Wi-Fi with the relay on the
   same computer, Playwright, PR.
   - [x] Full tests, and an independent review with everything it found fixed (`c70361f` to `bf72576`).
   - [x] Preview checked in a phone-sized browser against the real price sites: a US ticker, a
@@ -72,7 +72,7 @@ Hebrew on the unlock screens (its own thread), yearly fund fees (hundreds of req
     Source of the unit: the Israel Securities Authority guide says a fund launches at its face
     value, usually 1 shekel, and Maya's first price for a new fund is 100.0.
   - [x] All suites again, rebuild `web/dist`, and check fund 5112628 shows about 4.40 shekels a unit.
-  - [ ] Open the PR. Merging waits for an OK after the preview.
+  - [x] Open the PR. Merging waits for an OK after the preview.
 
 ## Open before customers use it
 

@@ -58,6 +58,8 @@
     "Loading...": "בטעינה...",
     "Failed: {x}": "נכשל: {x}",
     "the app did not load": "האפליקציה לא נטענה",
+    "Something went wrong. Your saved data is safe. Go back and try again.": "משהו השתבש. הנתונים השמורים שלכם בטוחים. חזרו אחורה ונסו שוב.",
+    "Alloc couldn't open your data. It is still saved on this phone. Download a backup before you do anything else.": "Alloc לא הצליח לפתוח את הנתונים. הם עדיין שמורים בטלפון. הורידו גיבוי לפני כל דבר אחר.",
     "Alloc stopped": "Alloc הפסיק לפעול",
     "Alloc stopped.": "Alloc הפסיק לפעול.",
     "Reload": "טעינה מחדש",
@@ -67,7 +69,7 @@
     "Your data is only on this phone, with no backup started in the last 30 days.": "הנתונים נמצאים רק בטלפון הזה, ולא התחיל גיבוי ב־30 הימים האחרונים.",
     "Alloc is open in another tab. Close it there to use it here.": "Alloc פתוח בלשונית אחרת. סגרו אותו שם כדי להשתמש בו כאן.",
     "Please update your browser": "עדכנו את הדפדפן",
-    "Alloc needs iOS 16.4, Safari 16.4, Chrome 112 or Firefox 114, or newer.": "Alloc דורש iOS 16.4,‏ Safari 16.4,‏ Chrome 112 או Firefox 114, או גרסה חדשה יותר."
+    "Alloc needs iOS 17, Safari 17, Chrome 112 or Firefox 114, or newer.": "Alloc דורש iOS 17,‏ Safari 17,‏ Chrome 112 או Firefox 114, או גרסה חדשה יותר."
   };
   var ATTRIBUTES = ['title', 'aria-label', 'placeholder'];
 

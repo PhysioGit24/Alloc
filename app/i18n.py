@@ -522,9 +522,12 @@ HE = {
     "That can't be changed": "אי אפשר לשנות את זה", "Back to the overview": "חזרה לסקירה",
     "save the split before approving": "צריך לשמור את החלוקה לפני האישור.",
     "Check the units and amount": "כדאי לבדוק את היחידות ואת הסכום.",
+    "That fund doesn't exist": "הקרן הזו לא קיימת.",
     "Type an amount such as 1,250 or 12.50.": "הקלידו סכום כמו 1,250 או 12.50.",
     "Type a number such as 1,250 or 12.50.": "הקלידו מספר כמו 1,250 או 12.50.",
     "That number is too large.": "המספר גדול מדי.",
+    "That couldn't be saved right now. Try again in a minute.": "לא הצלחנו לשמור כרגע. נסו שוב בעוד דקה.",
+    "The app couldn't read its data right now. Try again in a minute.": "לא הצלחנו לקרוא את הנתונים כרגע. נסו שוב בעוד דקה.",
     "An amount such as 1,250 or 12.50": "סכום כמו 1,250 או 12.50", "A number such as 12 or 12.5": "מספר כמו 12 או 12.5", "amounts cannot be negative": "סכום לא יכול להיות שלילי.",
     # Trading layout: tabs, today's map, the Funds table, a fund's page and the session's confirm step
     "Month": "החודש", "Exit": "יציאה", "Cancel": "ביטול", "All": "הכל", "Short": "קצר", "Long": "ארוך",
@@ -564,6 +567,7 @@ HE = {
     "Targets are set on each bucket's Edit funds page.": "היעדים נקבעים בעמוד עריכת הקרנות של כל ייעוד.",
     "Copy for broker": "העתקה לברוקר", "Copied": "הועתק", "Copy failed: select the orders by hand": "ההעתקה לא הצליחה: סמנו את הפקודות ידנית",
     "Approve {n} orders?": "לאשר {n} פקודות?", "Approve {n} orders · {amount}": "אישור {n} פקודות · {amount}",
+    "Approve 1 order?": "לאשר פקודה אחת?", "Approve 1 order · {amount}": "אישור פקודה אחת · {amount}",
     "This saves them to the decision log and, once you approve, locks {month}. You can't edit it afterwards.":
         "הפקודות נשמרות ביומן ההחלטות, ואחרי האישור, {month} ננעל. אי אפשר לערוך אותו אחר כך.",
     # Importing a broker file
@@ -680,10 +684,23 @@ HE = {
     "Card purchases billed after {date}": "קניות בכרטיס שיחויבו אחרי {date}",
     "RiseUp has no plan for this month's everyday spending yet, so there is no suggestion.": "ב־RiseUp עדיין אין תכנון להוצאות השוטפות של החודש, ולכן אין הצעה.",
     "Accounts RiseUp hasn't updated in the last 2 days are left out.": "חשבונות ש־RiseUp לא עדכנו ביומיים האחרונים לא נכללים.",
+    "The file couldn't be made. Nothing was changed. Try again.": "לא הצלחנו להכין את הקובץ. שום דבר לא השתנה. נסו שוב.",
+    "After signing in, come back to Settings to download your data.": "אחרי הכניסה, חזרו להגדרות כדי להוריד את הנתונים.",
+    "Your data and backups": "הנתונים והגיבויים שלכם",
+    "Last good backup: {date}": "הגיבוי התקין האחרון: {date}", "No backup yet": "עדיין אין גיבוי",
+    "Download as CSV files": "הורדה כקובצי CSV", "Download the full database": "הורדת מסד הנתונים המלא",
+    "These files are not encrypted. Anyone who has one can read all your data.":
+        "הקבצים האלה לא מוצפנים. כל מי שמחזיק באחד מהם יכול לקרוא את כל הנתונים שלכם.",
+    "Automatic copies are kept on this computer. Save one somewhere else too.":
+        "עותקים אוטומטיים נשמרים במחשב הזה. כדאי לשמור אחד גם במקום אחר.",
+    "There is no backup yet.": "עדיין אין גיבוי.",
+    "The latest backup didn't work. It is tried again every hour.": "הגיבוי האחרון לא הצליח. ננסה שוב בכל שעה.",
+    "The disk that holds your data or backups is almost full.": "הדיסק שבו נמצאים הנתונים או הגיבויים כמעט מלא.",
 }
 
 # What the page scripts write while someone types (static/fund-lookup.js, static/add-several.js).
 JS = {
+    "That couldn't be saved right now. Try again in a minute.": "לא הצלחנו לשמור כרגע. נסו שוב בעוד דקה.",
     "fund": "קרן", "ETF": "קרן סל", "stock": "מניה",
     "The TASE number from your broker's app, or a ticker like VOO.": "מספר הקרן בבורסה מהאפליקציה של בית ההשקעות, או טיקר כמו VOO.",
     "A deposit or cash: type its name and how much is in it today.": "פיקדון או מזומן: הקלידו שם וכמה כסף יש בו היום.",
@@ -744,6 +761,7 @@ PATTERNS = [
      "{market}: {pct}% מהכסף שלכם, מעל ההגדרה של {limit}%."),
     ("{n} balances need updating: {names}.", "צריך לעדכן {n} יתרות: {names}."),
     ("The RiseUp connection expires on {date}.", "תוקף החיבור ל־RiseUp יפוג ב־{date}."),
+    ("The last good backup is from {date}.", "הגיבוי התקין האחרון הוא מ־{date}."),
     ("Buy {units} units of {fund}", "קנייה של {units} יחידות של {fund}"),
     ("Sell {units} units of {fund}", "מכירה של {units} יחידות של {fund}"),
     ("Buy {fund}", "קנייה: {fund}"), ("Sell {fund}", "מכירה: {fund}"),

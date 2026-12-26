@@ -6,9 +6,11 @@ import math
 import os
 import re
 import secrets
+import sqlite3
 import sys
+import tempfile
 import time
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, closing, suppress
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -17,15 +19,16 @@ from types import SimpleNamespace
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as AnyHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import i18n
-from . import alerts, auth, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
+from . import alerts, auth, backup, brokers, calculator, charts, db, estimates, exposure, funds_list, gains, history, logic, lookup, makeup, planner, projection, returns, riseup, setup, tax, track_list, watch, year as year_module
 from . import portfolio as pm
 from .charts import band_chart, percents, pie_chart, year_bars, stacked_bar
 from .db import BUCKETS, audit, transaction
@@ -51,6 +54,8 @@ def _secret_key() -> str:
         return key
     # None given: make one on the first start and keep it next to the database.
     made = Path(db.db_path()).with_name("secret_key")
+    if made.exists() and not made.read_text().strip():  # an empty key would sign every cookie with nothing
+        made.unlink()
     if not made.exists():
         made.parent.mkdir(parents=True, exist_ok=True)
         with open(os.open(made, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as f:
@@ -218,16 +223,18 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             if sent != auth.origin():
                 return PlainTextResponse("Cross-origin request blocked.", status_code=403)
         if local and (request.url.path.split("/")[1] in ("login", "register", "auth", "passkeys")
-                      or request.url.path.startswith("/settings/riseup")):
+                      or request.url.path.startswith(("/settings/riseup", "/settings/export/"))):
             return PlainTextResponse("Not Found", status_code=404)
         request.state.db = conn
         # Static assets never touch `conn`, so they don't need to queue behind
         # whatever dynamic request is currently holding the lock.
-        if request.url.path.startswith("/static/"):
+        if request.url.path.startswith("/static/") or request.url.path == "/healthz":
             response = await call_next(request)
         else:
             async with one_at_a_time:
-                response = await call_next(request)
+                # One deadline for all the lookups of a request, so a site that hangs can't hold the lock for minutes.
+                with sources.limited(sources.Budget()):
+                    response = await call_next(request)
         response.headers["Content-Security-Policy"] = CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
         # "no-referrer" would make browsers send "Origin: null" on form posts and break the origin check.
@@ -236,7 +243,9 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        response.headers["Cache-Control"] = "no-store"
+        # Static files may be kept, and are asked about each time (304). Their error pages can name the person.
+        kept = request.url.path.startswith("/static/") and response.status_code in (200, 304)
+        response.headers["Cache-Control"] = "no-cache" if kept else "no-store"
         if auth.origin().startswith("https://"):
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
@@ -291,6 +300,17 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     async def too_large(request: Request, exc: OverflowError):
         return error_page(request, 400, "That number is too large.")
 
+    @app.exception_handler(sqlite3.OperationalError)
+    async def database_trouble(request: Request, exc: sqlite3.OperationalError):
+        # Only trouble that can pass. "no such table" is a bug: it stays a crash, which the phone version watches for.
+        if getattr(exc, "sqlite_errorcode", 0) & 0xff not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_READONLY,
+                                                              sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN):
+            raise exc
+        print(f"database: {exc}", file=sys.stderr)
+        conn.rollback()  # a write made outside transaction() must not stay open
+        return error_page(request, 503, "The app couldn't read its data right now. Try again in a minute."
+                          if request.method in ("GET", "HEAD") else "That couldn't be saved right now. Try again in a minute.")
+
     def current_user(request: Request) -> dict:
         user = user_of(request)
         if not user:
@@ -330,8 +350,16 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"},
                       {"src": "/static/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, media_type="application/manifest+json")
 
+    database = Path(db.db_path()).resolve().as_uri() + "?mode=ro"
+
     @app.get("/healthz")
     def healthz():
+        # Its own connection: the shared one may be busy, and it still answers after the file is gone.
+        try:
+            with closing(sqlite3.connect(database, uri=True, timeout=1)) as probe:
+                probe.execute("SELECT 1 FROM settings LIMIT 1").fetchone()
+        except sqlite3.Error:
+            return PlainTextResponse("database unavailable", status_code=503)
         return PlainTextResponse("ok")
 
     @app.get("/login", response_class=HTMLResponse)
@@ -427,7 +455,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         timeline = projection.savings_timeline(conn, exclude=locked)
         # One change: since the last approved month, or this month's before any was approved.
         approved = conn.execute("SELECT MAX(approved_at) FROM sessions WHERE status = 'approved'").fetchone()[0]
-        before = [p for p in timeline if approved and p[0] <= approved[:10]]
+        approved_on = approved and datetime.fromisoformat(approved).astimezone().date().isoformat()  # stored in UTC
+        before = [p for p in timeline if approved and p[0] <= approved_on]
         if before:
             since, value = before[-1]
             changes = [{"label": None, "since": since, "amount": ours - value}] if ours != value else []
@@ -618,8 +647,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                 withdrawal = (form.get("withdraw_bucket", ""), logic.parse_money(form.get("withdraw_amount")),
                               form.get("withdraw_note", "").strip())
             # The amount step sends no split: keep the saved one unless the amount changed.
+            kept = None
             if savings == session["savings_amount"] and not any(k.startswith("alloc_") for k in form):
-                allocation = logic.allocations(conn, session["id"]) or allocation
+                kept = logic.allocations(conn, session["id"])
+                allocation = kept or allocation
             logic.save_plan(conn, session, savings, allocation, {}, form.get("notes", ""), user["name"],
                             withdrawal, set(form.getlist("withdraw_remove")))
         except ValueError as exc:
@@ -628,7 +659,9 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         next_step = form.get("next") if form.get("next") in SESSION_STEPS else "buy"
         if not savings:
             next_step = "approve"
-        return RedirectResponse(f"/session/{month}?step={next_step}", status_code=303)
+        # fresh: the split was just filled in, not chosen, so the split step may preselect the suggestion.
+        fresh = "&fresh=1" if next_step == "split" and not kept else ""
+        return RedirectResponse(f"/session/{month}?step={next_step}{fresh}", status_code=303)
 
     @app.post("/session/{month}/apply-suggestion")
     def session_apply_suggestion(month: str, user=Depends(current_user)):
@@ -663,7 +696,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         if not row:
             raise HTTPException(404)
         units = amount = None
-        fund_id = int(form["fund_id"]) if str(form.get("fund_id", "")).isdigit() else None
+        fund_id = int(form["fund_id"]) if str(form.get("fund_id", "")).isdecimal() else None
         try:
             if str(form.get("units", "")).strip():
                 units = logic.parse_number(str(form["units"]), logic.MAX_UNITS)
@@ -671,7 +704,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                 amount = logic.parse_money(str(form["amount"]))
         except ValueError:
             return RedirectResponse(f"/session/{row['month']}?error=Check+the+units+and+amount#transfers", status_code=303)
-        logic.mark_transfer(conn, transfer_id, form.get("done") == "1", user["name"], units, amount, fund_id)
+        try:
+            logic.mark_transfer(conn, transfer_id, form.get("done") == "1", user["name"], units, amount, fund_id)
+        except ValueError:
+            return RedirectResponse(f"/session/{row['month']}?error=That+fund+doesn%27t+exist#transfers", status_code=303)
         return RedirectResponse(f"/session/{row['month']}#transfers", status_code=303)
 
     # ---- decision log & audit --------------------------------------------------
@@ -805,7 +841,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         form = await request.form()
         checked = {k for k in form if k.startswith("item_")}
         year_module.save_checklist(conn, year, {k[5:] for k in checked})
-        audit(conn, user["name"], "year_checklist_saved", {"year": year})
+        with transaction(conn):
+            audit(conn, user["name"], "year_checklist_saved", {"year": year})
         return RedirectResponse(f"/year/{year}", status_code=303)
 
     @app.post("/year/{year}/income")
@@ -837,8 +874,8 @@ def create_app(watch_updater: bool = False) -> FastAPI:
                 cur = conn.execute("INSERT INTO net_items (id, name, kind) VALUES (new_id(), ?, ?)", (name.strip(), kind))
                 id = cur.lastrowid
             conn.execute(
-                "INSERT INTO net_values (id, item_id, date, value, created_at) VALUES (new_id(), ?, date('now'), ?, ?)",
-                (id, amount, db.now()),
+                "INSERT INTO net_values (id, item_id, date, value, created_at) VALUES (new_id(), ?, ?, ?, ?)",
+                (id, date.today().isoformat(), amount, db.now()),
             )
             audit(conn, user["name"], "net_item_saved", {"item": id})
         return RedirectResponse("/networth", status_code=303)
@@ -1305,7 +1342,10 @@ def create_app(watch_updater: bool = False) -> FastAPI:
     async def account_add_several(request: Request, user=Depends(current_user)):
         """Several funds of one bucket at once: number or ticker, units, invested and target
         per row. Each row is saved exactly like the one-fund form, lookup included."""
-        form = await request.form()
+        # Lookups wait on other sites, so everything after the form runs off the event loop.
+        return await run_in_threadpool(add_several, await request.form(), user)
+
+    def add_several(form, user):
         group = str(form.get("bucket", ""))
         if group not in pm.GROUPS:
             raise HTTPException(400, "Unknown bucket.")
@@ -1642,13 +1682,43 @@ def create_app(watch_updater: bool = False) -> FastAPI:
             audit(conn, user["name"], "calculator_rules_saved")
         return RedirectResponse("/calculator", status_code=303)
 
+    def passkey_fresh(request: Request) -> bool:
+        # A session made without a passkey (a sign-in bypass) also looks fresh.
+        return auth.fresh_sign_in(request) and auth.current_passkey(request) is not None
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, user=Depends(current_user)):
         values = {k: db.get_setting(conn, k) for k in db.DEFAULT_SETTINGS}
         year = date.today().year
         people = [(u["id"], u["name"], db.get_setting(conn, tax.other_income_key(year, u["id"])))
                   for u in conn.execute("SELECT id, name FROM users ORDER BY id")]
-        return render(request, "settings.html", user, values=values, people=people, year=year)
+        return render(request, "settings.html", user, values=values, people=people, year=year,
+                      last_backup=backup.last_good(conn)[:10], fresh=passkey_fresh(request))
+
+    def send_export(request: Request, user, kind: str, suffix: str, build):
+        if not passkey_fresh(request):
+            return RedirectResponse("/settings#backups", status_code=303)  # the card asks to sign in again
+        handle, path = tempfile.mkstemp(suffix=f".{suffix}")
+        os.close(handle)
+        try:
+            build(conn, path)
+            with transaction(conn):
+                audit(conn, user["name"], "data_exported", {"format": kind})
+        except BaseException as exc:
+            os.unlink(path)
+            if isinstance(exc, (OSError, sqlite3.Error, backup.BackupError)):
+                print(f"export failed: {type(exc).__name__}", file=sys.stderr)
+                raise HTTPException(503, "The file couldn't be made. Nothing was changed. Try again.") from exc
+            raise
+        return FileResponse(path, filename=f"alloc-{db.now()[:10]}.{suffix}", background=BackgroundTask(os.unlink, path))
+
+    @app.post("/settings/export/csv")
+    def export_csv(request: Request, user=Depends(current_user)):
+        return send_export(request, user, "csv", "zip", backup.export_zip)
+
+    @app.post("/settings/export/db")
+    def export_db(request: Request, user=Depends(current_user)):
+        return send_export(request, user, "database", "db", backup.copy)
 
     # ---- RiseUp --------------------------------------------------------------
 
@@ -1658,10 +1728,6 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     def riseup_back(query: str = ""):
         return RedirectResponse(f"/settings/riseup{query}", status_code=303)
-
-    def riseup_fresh(request: Request) -> bool:
-        # A session made without a passkey (a sign-in bypass) also looks fresh.
-        return auth.fresh_sign_in(request) and auth.current_passkey(request) is not None
 
     @app.get("/settings/riseup", response_class=HTMLResponse)
     def riseup_page(request: Request, user=Depends(current_user)):
@@ -1675,7 +1741,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
         return render(
             request, "riseup.html", user, connected=row,
             expires=(date.fromisoformat(row["connected_at"][:10]) + timedelta(days=riseup.TOKEN_DAYS)).isoformat() if row else None,
-            fresh=riseup_fresh(request), error=error,
+            fresh=passkey_fresh(request), error=error,
             note=riseup.CODE_WORKS.get(request.query_params.get("note")),
             cushion_text=(logic.fmt_money_input(int(own)) or "0") if own else "",
             monthly_expenses=int(db.get_setting(conn, "monthly_expenses")),
@@ -1683,7 +1749,7 @@ def create_app(watch_updater: bool = False) -> FastAPI:
 
     @app.post("/settings/riseup/connect")
     def riseup_connect(request: Request, user=Depends(current_user), token: str = Form("")):
-        if not riseup_fresh(request):
+        if not passkey_fresh(request):
             return riseup_back()  # the page asks to sign in again
         token = token.strip()
         if not re.fullmatch(riseup.TOKEN_RULE, token):

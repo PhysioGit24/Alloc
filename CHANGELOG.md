@@ -9,6 +9,27 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Draft privacy policy, terms of use, cookie list and accessibility statement in Hebrew and English, linked before sign-in, on the phone version's first screens and in Settings
 - A plan for putting the phone version online, its reviews, and a list of what each service covers (`docs/plans/deployment.md`, `docs/security-coverage.md`)
 
+### Release check
+
+- After the upgrade, a mutual fund whose cost came from the old prices (100 times too high) no longer shows a false 99% loss
+- A fund saved while the price site was down gets its value once a price arrives, and prices refresh even if the app only runs before 05:00 UTC
+- Pressing Save twice saves once, and going back to the split step no longer replaces the saved split
+- "Today" is the Israel date in the Docker image, not the UTC one
+- One slow price site no longer freezes the server, and saving while the database is locked, full or read-only gives a plain message
+- A night when the price site is down no longer erases known fund fees, and a cut-off answer no longer replaces the fund list
+- An address with a trailing slash or `:443` no longer refuses every sign-in, and a Hebrew app name no longer stops phone alerts
+- New checks: an upgrade and rollback rehearsal, a smoke test, a load test, and browser checks of the server and phone versions
+- Test suite: 1057 tests
+
+### Backups, restore and export
+
+- A checked copy of the database every day, without any setup: 7 daily, 4 weekly and 12 monthly copies are kept (`FD_BACKUP_DIR` puts them elsewhere)
+- Alerts when the last good backup is more than 2 days old, a copy fails or the disk is almost full
+- Settings: the last good backup date, and downloads of all your data as CSV files or as the full database, after signing in with a passkey again
+- `python -m app.cli restore` loads a backup into an empty app, after checking it
+- The `backup` command now checks its copy before it replaces the file
+- Test suite: 890 tests
+
 ### New look
 
 - A darker green-grey palette with a matching light theme, new self-hosted fonts, a banner with the last update date on every page, and redesigned pages for phone and desktop, including sign-in, setup and the phone version
@@ -24,7 +45,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ### On a phone, without a server
 
-- The app can run inside the phone's browser, offline, with its data encrypted on that phone (`web/`).
+- The app can run inside the phone's browser, offline, with its data encrypted on that phone (`web/`). On iPhone and iPad it needs iOS 17 or later.
 - With a price relay (`relay/`, `FD_RELAY_URL` at build time), funds are added by number or ticker and prices, fund returns and exchange rates update once a day on opening, without the relay seeing which funds; offline the last prices stay with their date
 - Without one, funds are kept by their balance: no prices or names are looked up, and the pages say so
 

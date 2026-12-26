@@ -80,7 +80,7 @@ not go through Cloudflare's proxy: use a DNS-only record.
   Database changes only add, so older code must open newer data.
   *Test:* old, new, old again with the same saved data, on a real phone. Time how long it takes to
   reach a phone that stays open.
-- [ ] 7. **Real phones.** iPhone Safari first, then Android Chrome, then an older phone (floor: iOS 16.4,
+- [ ] 7. **Real phones.** iPhone Safari first, then Android Chrome, then an older phone (floor: iOS 17,
   Chrome 112, Firefox 114). First open with an empty cache, Home Screen, passphrase, passkey, prices,
   airplane mode, backup, restore on another phone, update, lock after 15 minutes, Hebrew.
   *Test:* a written pass or fail for each line on each phone.
